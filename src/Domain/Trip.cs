@@ -16,6 +16,8 @@ public class Trip
     public decimal TargetProfit { get; set; }
     public List<Cost> Costs { get; set; } = [];
     public List<Participant> Participants { get; set; } = [];
+    public List<Flight> Flights { get; set; } = [];
+    public List<Hotel> Hotels { get; set; } = [];
 }
 
 public class Cost
@@ -38,6 +40,8 @@ public class Participant
     /// <summary>Indywidualna kwota; null – obowiązuje cena od osoby wyjazdu.</summary>
     public decimal? AmountDue { get; set; }
     public List<Payment> Payments { get; set; } = [];
+    /// <summary>Loty wyjazdu, którymi leci uczestnik (może mieć kilka, np. dolot z innego miasta).</summary>
+    public List<Flight> Flights { get; set; } = [];
 }
 
 public class Payment

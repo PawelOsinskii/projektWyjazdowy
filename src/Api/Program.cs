@@ -1,10 +1,17 @@
 using Api.Data;
 using Api.Endpoints;
+using Api.External;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddDbContext<Db>(o => o.UseNpgsql(builder.Configuration.GetConnectionString("Db")));
 builder.Services.AddProblemDetails();
+
+// Usługi zewnętrzne; klucze w user-secrets (dotnet user-secrets set "AeroDataBox:ApiKey" "...", "GooglePlaces:ApiKey").
+builder.Services.Configure<AeroDataBoxOptions>(builder.Configuration.GetSection("AeroDataBox"));
+builder.Services.Configure<GooglePlacesOptions>(builder.Configuration.GetSection("GooglePlaces"));
+builder.Services.AddHttpClient<IFlightLookup, AeroDataBoxFlightLookup>(c => c.Timeout = TimeSpan.FromSeconds(15));
+builder.Services.AddHttpClient<IPlaceSearch, GooglePlaceSearch>(c => c.Timeout = TimeSpan.FromSeconds(15));
 var app = builder.Build();
 
 using (var scope = app.Services.CreateScope())
@@ -17,6 +24,7 @@ app.MapTripEndpoints();
 app.MapCostEndpoints();
 app.MapCategoryEndpoints();
 app.MapParticipantEndpoints();
+app.MapPlanEndpoints();
 
 app.Run();
 

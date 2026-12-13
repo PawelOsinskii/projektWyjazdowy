@@ -10,8 +10,18 @@ public record TripInput(string? Name, bool Organized, int PlannedPayers, int Org
 /// <summary>Pusta nazwa = nazwa rodzaju.</summary>
 public record CostInput(Guid CategoryId, string? Name, decimal Amount, bool InEur, bool PerPerson);
 
-/// <summary>AmountDue = null – obowiązuje cena od osoby wyjazdu.</summary>
-public record ParticipantInput(string? FullName, decimal? AmountDue);
+/// <summary>AmountDue = null – obowiązuje cena od osoby wyjazdu. FlightIds = null – loty bez zmian.</summary>
+public record ParticipantInput(string? FullName, decimal? AmountDue, Guid[]? FlightIds = null);
+
+public record FlightInput(string? Number, string? Airline, string? FromCode, string? FromCity, string? ToCode, string? ToCity,
+    DateOnly? DepartureDate, TimeOnly? DepartureTime, DateOnly? ArrivalDate, TimeOnly? ArrivalTime);
+
+public record FlightLookupInput(string? Number, DateOnly? Date);
+
+public record HotelInput(string? Name, string? Address, string? City, DateOnly? CheckIn, DateOnly? CheckOut,
+    string? GooglePlaceId, string? MapsUrl);
+
+public record PlaceSearchInput(string? Query);
 
 /// <summary>PaidOn = null – dzisiaj.</summary>
 public record PaymentInput(decimal Amount, DateOnly? PaidOn);
@@ -24,7 +34,8 @@ public record TripListItem(Guid Id, string Name, bool Organized, Summary Summary
 
 public record TripDetails(Guid Id, string Name, bool Organized, int PlannedPayers, int Organizers,
     decimal EurRate, decimal PricePerPerson, decimal TargetProfit, Summary Summary,
-    IEnumerable<CostDto> Costs, IEnumerable<ParticipantDto> Participants)
+    IEnumerable<CostDto> Costs, IEnumerable<ParticipantDto> Participants,
+    IEnumerable<FlightDto> Flights, IEnumerable<HotelDto> Hotels)
 {
     public static TripDetails From(Trip t, IReadOnlyCollection<CostCategory> categories) => new(
         t.Id, t.Name, t.Organized, t.PlannedPayers, t.Organizers, t.EurRate, t.PricePerPerson, t.TargetProfit,
@@ -36,15 +47,35 @@ public record TripDetails(Guid Id, string Name, bool Organized, int PlannedPayer
         {
             var b = TripCalculator.Balance(p, t);
             return new ParticipantDto(p.Id, p.FullName, p.AmountDue, b.Due, b.Paid, b.Remaining,
-                p.Payments.OrderBy(x => x.PaidOn).Select(x => new PaymentDto(x.Id, x.Amount, x.PaidOn)));
-        }));
+                p.Payments.OrderBy(x => x.PaidOn).Select(x => new PaymentDto(x.Id, x.Amount, x.PaidOn)),
+                TripPlan.SortedFlights(t).Where(f => p.Flights.Any(x => x.Id == f.Id)).Select(f => f.Id));
+        }),
+        TripPlan.SortedFlights(t).Select(f => new FlightDto(f.Id, f.Number, f.Airline, f.FromCode, f.FromCity, f.ToCode, f.ToCity,
+            f.DepartureDate, f.DepartureTime, f.ArrivalDate, f.ArrivalTime,
+            TripPlan.FlightTime(f), TripPlan.Route(f), TripPlan.FlightLink(f),
+            TripPlan.Passengers(t, f).Select(p => p.FullName))),
+        TripPlan.SortedHotels(t).Select(h => new HotelDto(h.Id, h.Name, h.Address, h.City, h.CheckIn, h.CheckOut,
+            h.GooglePlaceId, h.MapsUrl, TripPlan.FullAddress(h), TripPlan.MapsLink(h),
+            h.GooglePlaceId is null ? null : $"/api/places/{h.GooglePlaceId}/photo")));
 }
 
 public record CostDto(Guid Id, Guid CategoryId, string CategoryName, string Name, decimal Amount, bool InEur,
     bool PerPerson, decimal UnitPln, int Multiplier, decimal TotalPln);
 
 public record ParticipantDto(Guid Id, string FullName, decimal? AmountDue, decimal Due, decimal Paid,
-    decimal Remaining, IEnumerable<PaymentDto> Payments);
+    decimal Remaining, IEnumerable<PaymentDto> Payments, IEnumerable<Guid> FlightIds);
+
+/// <summary>Lot z gotowymi tekstami (czas, trasa), linkiem do Flightradar24 i lecącymi uczestnikami.</summary>
+public record FlightDto(Guid Id, string Number, string Airline, string FromCode, string FromCity, string ToCode, string ToCity,
+    DateOnly DepartureDate, TimeOnly? DepartureTime, DateOnly? ArrivalDate, TimeOnly? ArrivalTime,
+    string TimeText, string RouteText, string Link, IEnumerable<string> Passengers);
+
+public record HotelDto(Guid Id, string Name, string Address, string City, DateOnly? CheckIn, DateOnly? CheckOut,
+    string? GooglePlaceId, string? MapsUrl, string FullAddress, string MapsLink, string? PhotoUrl);
+
+public record PlaceDto(string PlaceId, string Name, string Address, string City, string? MapsUrl, string? PhotoUrl);
+
+public record MessageDto(string Text);
 
 public record PaymentDto(Guid Id, decimal Amount, DateOnly PaidOn);
 

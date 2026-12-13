@@ -1,6 +1,8 @@
 using Api.Data;
+using Api.External;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -19,8 +21,16 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         Environment.GetEnvironmentVariable("WYJAZDY_TEST_DB")
         ?? "Host=localhost;Database=wyjazdy_tests;Username=postgres;Password=dev";
 
-    protected override void ConfigureWebHost(IWebHostBuilder builder) =>
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
         builder.UseSetting("ConnectionStrings:Db", ConnectionString);
+        // Testy nigdy nie łączą się z prawdziwymi usługami zewnętrznymi.
+        builder.ConfigureTestServices(s =>
+        {
+            s.AddSingleton<IFlightLookup, FakeFlightLookup>();
+            s.AddSingleton<IPlaceSearch, FakePlaceSearch>();
+        });
+    }
 
     public async Task InitializeAsync()
     {

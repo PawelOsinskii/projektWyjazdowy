@@ -22,6 +22,25 @@ public class Db(DbContextOptions<Db> options) : DbContext(options)
             e.Property(x => x.EurRate).HasPrecision(12, 4);
             e.HasMany(x => x.Costs).WithOne().HasForeignKey("TripId").IsRequired().OnDelete(DeleteBehavior.Cascade);
             e.HasMany(x => x.Participants).WithOne().HasForeignKey("TripId").IsRequired().OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(x => x.Flights).WithOne().HasForeignKey("TripId").IsRequired().OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(x => x.Hotels).WithOne().HasForeignKey("TripId").IsRequired().OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<Flight>(e =>
+        {
+            e.Property(x => x.Number).HasMaxLength(20);
+            e.Property(x => x.Airline).HasMaxLength(100);
+            e.Property(x => x.FromCode).HasMaxLength(4);
+            e.Property(x => x.ToCode).HasMaxLength(4);
+            e.Property(x => x.FromCity).HasMaxLength(100);
+            e.Property(x => x.ToCity).HasMaxLength(100);
+        });
+        b.Entity<Hotel>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(200);
+            e.Property(x => x.Address).HasMaxLength(300);
+            e.Property(x => x.City).HasMaxLength(100);
+            e.Property(x => x.GooglePlaceId).HasMaxLength(300);
+            e.Property(x => x.MapsUrl).HasMaxLength(1000);
         });
         b.Entity<Cost>(e =>
         {
@@ -39,6 +58,8 @@ public class Db(DbContextOptions<Db> options) : DbContext(options)
         {
             e.Property(x => x.FullName).HasMaxLength(200);
             e.HasMany(x => x.Payments).WithOne().HasForeignKey("ParticipantId").IsRequired().OnDelete(DeleteBehavior.Cascade);
+            // Przypięcie do lotów wyjazdu; usunięcie lotu lub uczestnika usuwa tylko powiązanie.
+            e.HasMany(x => x.Flights).WithMany().UsingEntity("ParticipantFlight");
         });
 
         // Identyfikatory nadaje aplikacja (Guid.NewGuid), nie baza – dzięki temu EF poprawnie

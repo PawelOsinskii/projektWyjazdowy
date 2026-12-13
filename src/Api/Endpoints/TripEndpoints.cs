@@ -73,7 +73,12 @@ public static class TripEndpoints
     // --- Pomocnicze, wspólne dla endpointów pod /api/trips/{id} ---
 
     public static IQueryable<Trip> WithEverything(this IQueryable<Trip> q) =>
-        q.Include(t => t.Costs).Include(t => t.Participants).ThenInclude(p => p.Payments).AsSplitQuery();
+        q.Include(t => t.Costs)
+         .Include(t => t.Participants).ThenInclude(p => p.Payments)
+         .Include(t => t.Participants).ThenInclude(p => p.Flights)
+         .Include(t => t.Flights)
+         .Include(t => t.Hotels)
+         .AsSplitQuery();
 
     public static Task<Trip?> LoadTrip(this Db db, Guid id) => db.Trips.WithEverything().FirstOrDefaultAsync(t => t.Id == id);
 

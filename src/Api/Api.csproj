@@ -1,5 +1,6 @@
-<Project Sdk="Microsoft.NET.Sdk.Web">
-  <PropertyGroup><TargetFramework>net10.0</TargetFramework><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup><TargetFramework>net10.0</TargetFramework><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings>  <UserSecretsId>a8ca6f77-2b99-4975-bb52-0b75d27bce56</UserSecretsId>
+  </PropertyGroup>
   <ItemGroup>
     <!-- Wersje przypięte: EF Core i Design muszą być identyczne w API i w testach. -->
     <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.16" />

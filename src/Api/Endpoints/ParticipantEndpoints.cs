@@ -14,9 +14,11 @@ public static class ParticipantEndpoints
         {
             if (await db.LoadTrip(tripId) is not { } t) return Validation.NotFound("wyjazd");
             if (!t.Organized) return FamilyTrip();
-            var v = Validate(n);
+            var v = Validate(n, t);
             if (!v.IsValid) return v.Problem();
-            t.Participants.Add(new Participant { FullName = n.FullName!.Trim(), AmountDue = n.AmountDue });
+            var p = new Participant { FullName = n.FullName!.Trim(), AmountDue = n.AmountDue };
+            SetFlights(p, n, t);
+            t.Participants.Add(p);
             await db.SaveChangesAsync();
             return Results.Ok(await db.Details(t));
         });
@@ -25,10 +27,11 @@ public static class ParticipantEndpoints
         {
             if (await db.LoadTrip(tripId) is not { } t) return Validation.NotFound("wyjazd");
             if (t.Participants.FirstOrDefault(p => p.Id == participantId) is not { } p) return Validation.NotFound("uczestnik");
-            var v = Validate(n);
+            var v = Validate(n, t);
             if (!v.IsValid) return v.Problem();
             p.FullName = n.FullName!.Trim();
             p.AmountDue = n.AmountDue;
+            SetFlights(p, n, t);
             await db.SaveChangesAsync();
             return Results.Ok(await db.Details(t));
         });
@@ -64,9 +67,22 @@ public static class ParticipantEndpoints
         });
     }
 
-    static Validation Validate(ParticipantInput n) =>
-        new Validation().Required("fullName", n.FullName, 200, "Imię i nazwisko")
+    static Validation Validate(ParticipantInput n, Trip t)
+    {
+        var v = new Validation().Required("fullName", n.FullName, 200, "Imię i nazwisko")
             .NotNegative("amountDue", n.AmountDue, "Kwota do zapłaty");
+        if (n.FlightIds?.Any(id => t.Flights.All(f => f.Id != id)) == true)
+            v.Error("flightIds", "Wybrany lot nie należy do tego wyjazdu.");
+        return v;
+    }
+
+    /// <summary>Przypina uczestnika do wybranych lotów wyjazdu (null – bez zmian).</summary>
+    static void SetFlights(Participant p, ParticipantInput n, Trip t)
+    {
+        if (n.FlightIds is null) return;
+        p.Flights.Clear();
+        p.Flights.AddRange(t.Flights.Where(f => n.FlightIds.Contains(f.Id)));
+    }
 
     static IResult FamilyTrip() =>
         Results.Problem(statusCode: 400, title: "Wyjazd rodzinny nie ma uczestników ani wpłat.");
