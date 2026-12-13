@@ -3,7 +3,7 @@ import { fetchHttp, LazyStore } from './offline/http'
 import { problem } from './offline/problem'
 import type { Request } from './offline/ops'
 import { uuid } from './offline/uuid'
-import type { Category, CostInput, FlightFields, HotelFields, Place, PlanItemFields, TripDetails, TripInput, NearbySetup, NearbyResult } from './types'
+import type { Category, CostInput, FlightFields, HotelFields, Place, PlanItemFields, TripDetails, TripInput, NearbySetup, NearbyResult, ImportDone, ImportPreview } from './types'
 
 /** Błąd do pokazania użytkownikowi: komunikat ogólny + błędy przy konkretnych polach. */
 export class ApiError extends Error {
@@ -109,6 +109,18 @@ export const api = {
     online<NearbySetup>({ method: 'GET', url: `/api/trips/${tripId}/nearby${day ? `?day=${day}` : ''}` }, 'Wyszukiwanie atrakcji wymaga internetu.'),
   nearby: (tripId: string, b: { latitude: number; longitude: number; radiusKm: number; kinds: string[] }) =>
     online<NearbyResult[]>({ method: 'POST', url: `/api/trips/${tripId}/nearby`, body: b }, 'Wyszukiwanie atrakcji wymaga internetu.'),
+
+  planPrompt: (tripId: string, wishes: string) =>
+    online<{ text: string }>({ method: 'POST', url: `/api/trips/${tripId}/plan/prompt`, body: { wishes } }, 'Przygotowanie promptu wymaga internetu.'),
+  importPreview: (tripId: string, text: string) =>
+    online<ImportPreview>({ method: 'POST', url: `/api/trips/${tripId}/plan/import/preview`, body: { text } }, 'Import planu wymaga internetu.'),
+  /** Po imporcie odświeża wyjazd w pamięci offline (inaczej widok wróciłby do starej wersji). */
+  importPlan: async (tripId: string, text: string, replace: boolean, pins: boolean) => {
+    const done = await online<ImportDone>({ method: 'POST', url: `/api/trips/${tripId}/plan/import`, body: { text, replace, pins } },
+      'Import planu wymaga internetu.')
+    await engine.refreshTrip(tripId)
+    return done
+  },
 
   searchPlaces: (query: string) => online<Place[]>({ method: 'POST', url: '/api/places/search', body: { query } }),
 

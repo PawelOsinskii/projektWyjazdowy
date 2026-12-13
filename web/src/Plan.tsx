@@ -1,6 +1,7 @@
 import { lazy, Suspense, useState } from 'react'
 import { api, ApiError } from './api'
 import { copyText, dateValue, formatDate, timeText, timeValue } from './format'
+import { ClaudePlan } from './ClaudePlan'
 import { Days } from './Days'
 import type { Category, Flight, FlightFields, Hotel, HotelFields, Place, TripDetails } from './types'
 import { Field, FormError, Segmented, useSubmit } from './ui'
@@ -16,6 +17,7 @@ const sectionKey = 'wyjazdy.planSection'
 export function Plan({ trip, categories, onTrip }: Props & { categories: Category[] }) {
   const [section, setSectionState] = useState<Section>(() => (sessionStorage.getItem(sectionKey) as Section) || 'days')
   const setSection = (s: Section) => { setSectionState(s); sessionStorage.setItem(sectionKey, s) }
+  const [claude, setClaude] = useState(false)
   return (
     <>
       <div className="plan-switch">
@@ -25,6 +27,9 @@ export function Plan({ trip, categories, onTrip }: Props & { categories: Categor
       <div className="share-row">
         <ShareCard trip={trip} />
         <a className="button wide" href={`#/trip/${trip.id}/print`}>🖨️ Plan do druku / PDF</a>
+        {claude
+          ? <ClaudePlan trip={trip} onTrip={onTrip} onShowMap={() => setSection('map')} onClose={() => setClaude(false)} />
+          : <button className="wide" onClick={() => setClaude(true)}>🤖 Plan od Claude (prompt i import)</button>}
       </div>
       {section === 'days' && <Days trip={trip} categories={categories} onTrip={onTrip} />}
       {section === 'map' && <Suspense fallback={<p className="muted small">Wczytywanie mapy…</p>}><MapView trip={trip} /></Suspense>}

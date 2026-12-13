@@ -219,3 +219,10 @@ a.button.wide { display: flex; width: 100%; justify-content: center; box-sizing:
 }
 .share-row { display: grid; gap: 0.5rem; margin-bottom: 0.75rem; }
 .share-row > .card { margin: 0; }
+
+/* Import planu od Claude */
+.import-list { list-style: none; margin: 0; padding: 0; }
+.import-list li { display: flex; gap: 0.5rem; padding: 0.3rem 0; border-bottom: 1px solid var(--border); }
+.import-time { width: 3rem; flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
+.import-warnings { margin: 0.5rem 0; padding-left: 1.2rem; color: var(--muted); font-size: 0.9rem; }
+.form textarea { width: 100%; }

@@ -154,3 +154,17 @@ public record PlanItemDto(Guid Id, DateOnly? Date, TimeOnly? Time, int Order, st
 public record PaymentDto(Guid Id, decimal Amount, DateOnly PaidOn);
 
 public record CategoryDto(Guid Id, string Name, bool BuiltIn, bool InUse);
+
+// --- Plan od Claude (prompt i import) ---
+
+public record PlanPromptInput(string? Wishes);
+public record PlanImportInput(string? Text, bool Replace = false, bool Pins = true);
+public record ImportedItemDto(DateOnly? Date, TimeOnly? Time, string Title, string Kind, int? DurationMinutes,
+    string PlaceName, string Address, string Description, string? Link)
+{
+    public static ImportedItemDto From(ImportedItem i) => new(i.Date, i.Time, i.Title, TripDetails.CamelName(i.Kind),
+        i.DurationMinutes, i.PlaceName, i.Address, i.Description, i.Link);
+}
+public record ImportPreviewDto(IEnumerable<ImportedItemDto> Items, IEnumerable<string> Warnings);
+/// <summary>Po imporcie: szczegóły wyjazdu, ile punktów dodano, ile dostało pinezkę i uwagi.</summary>
+public record ImportDoneDto(TripDetails Trip, int Added, int Pinned, IEnumerable<string> Warnings);

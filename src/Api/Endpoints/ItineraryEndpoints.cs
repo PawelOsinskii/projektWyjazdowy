@@ -1,4 +1,5 @@
 using Api.Data;
+using Api.External;
 using Domain;
 
 namespace Api.Endpoints;
@@ -47,6 +48,38 @@ public static class ItineraryEndpoints
             return Results.Ok(await db.Details(t));
         });
 
+        // --- Plan od Claude: prompt do skopiowania, podgląd i import odpowiedzi ---
+
+        plan.MapPost("/prompt", async (Guid tripId, PlanPromptInput n, Db db) =>
+        {
+            if (await db.LoadTrip(tripId) is not { } t) return Validation.NotFound("wyjazd");
+            if (n.Wishes?.Length > 2000) return new Validation().Error("wishes", "Najwyżej 2000 znaków.").Problem();
+            return Results.Ok(new MessageDto(PlanImport.Prompt(t, n.Wishes)));
+        });
+
+        plan.MapPost("/import/preview", async (Guid tripId, PlanImportInput n, Db db) =>
+        {
+            if (await db.LoadTrip(tripId) is not { } t) return Validation.NotFound("wyjazd");
+            if (ImportText(n) is { } bad) return bad;
+            var r = PlanImport.Parse(t, n.Text);
+            return Results.Ok(new ImportPreviewDto(r.Items.Select(ImportedItemDto.From), r.Warnings));
+        });
+
+        plan.MapPost("/import", async (Guid tripId, PlanImportInput n, Db db, IPlaceSearch places, CancellationToken ct) =>
+        {
+            if (await db.LoadTrip(tripId) is not { } t) return Validation.NotFound("wyjazd");
+            if (ImportText(n) is { } bad) return bad;
+            var r = PlanImport.Parse(t, n.Text);
+            if (r.Items.Count == 0) return new Validation().Error("text", r.Warnings.FirstOrDefault() ?? "Brak punktów.").Problem();
+
+            var warnings = new List<string>(r.Warnings);
+            var pins = n.Pins ? await FindPins(t, r.Items, places, warnings, ct) : [];
+            // Odniesienie dla wiarygodności pinezek liczy się przed usunięciem starego planu.
+            PlanImport.Apply(t, r.Items, n.Replace, pins);
+            await db.SaveChangesAsync(ct);
+            return Results.Ok(new ImportDoneDto(await db.Details(t), r.Items.Count, pins.Count(p => p is not null), warnings));
+        });
+
         plan.MapPost("/{itemId:guid}/move", async (Guid tripId, Guid itemId, MoveInput n, Db db) =>
         {
             if (await db.LoadTrip(tripId) is not { } t) return Validation.NotFound("wyjazd");
@@ -55,6 +88,44 @@ public static class ItineraryEndpoints
             if (Itinerary.Move(t, item, n.Delta)) await db.SaveChangesAsync();
             return Results.Ok(await db.Details(t));
         });
+    }
+
+    static IResult? ImportText(PlanImportInput n) =>
+        string.IsNullOrWhiteSpace(n.Text) ? new Validation().Error("text", "Wklej odpowiedź Claude.").Problem()
+        : n.Text.Length > 200_000 ? new Validation().Error("text", "Tekst jest za długi.").Problem()
+        : null;
+
+    const int MaxPinSearches = 60;
+
+    /// <summary>
+    /// Pinezki z wyszukiwarki (Geoapify) dla punktów z miejscem lub adresem: po jednym zapytaniu na różny tekst,
+    /// najwyżej 4 naraz; wynik daleko od wyjazdu jest odrzucany. Błąd usługi (np. limit) – reszta bez pinezek, z uwagą.
+    /// </summary>
+    static async Task<List<(double Lat, double Lon)?>> FindPins(Trip t, IReadOnlyList<ImportedItem> items, IPlaceSearch places,
+        List<string> warnings, CancellationToken ct)
+    {
+        var queries = items.Select(i => PlanImport.PinQuery(t, i)).ToList();
+        var distinct = queries.OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).Take(MaxPinSearches).ToList();
+        var found = new System.Collections.Concurrent.ConcurrentDictionary<string, (double, double)?>(StringComparer.OrdinalIgnoreCase);
+        using var gate = new SemaphoreSlim(4);
+        string? failure = null;
+        await Task.WhenAll(distinct.Select(async q =>
+        {
+            await gate.WaitAsync(ct);
+            try
+            {
+                if (failure is not null) return;
+                var results = await places.Search(q, ct);
+                found[q] = results.FirstOrDefault(p => PlanImport.PlausiblePin(t, p.Latitude, p.Longitude)) is { } hit
+                    ? (hit.Latitude, hit.Longitude) : null;
+            }
+            catch (ExternalServiceException e) { failure ??= e.Message; }
+            finally { gate.Release(); }
+        }));
+        if (failure is not null) warnings.Add($"Nie wszystkie pinezki ustawiono: {failure}");
+        var missing = queries.Count(q => q is not null && found.GetValueOrDefault(q) is null);
+        if (missing > 0) warnings.Add($"Bez pinezki: {missing} – ustaw je w edycji punktu (Szukaj).");
+        return queries.Select(q => q is not null ? found.GetValueOrDefault(q) : null).ToList();
     }
 
     static (Validation, PlanItemKind) Validate(PlanItemInput n)

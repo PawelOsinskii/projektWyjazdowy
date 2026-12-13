@@ -184,3 +184,10 @@ export type CostInput = {
   categoryId: string; name: string; amount: number; inEur: boolean; perPerson: boolean
   dueDate: string | null; autoPay: boolean
 }
+
+export type ImportedItem = {
+  date: string | null; time: string | null; title: string; kind: PlanItemKind; durationMinutes: number | null
+  placeName: string; address: string; description: string; link: string | null
+}
+export type ImportPreview = { items: ImportedItem[]; warnings: string[] }
+export type ImportDone = { trip: TripDetails; added: number; pinned: number; warnings: string[] }
