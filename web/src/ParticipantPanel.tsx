@@ -10,10 +10,17 @@ const kindIcon = (k: string) => kinds.find(x => x[0] === k)?.[2] ?? '📌'
 const docName = { idCard: 'Dowód osobisty', passport: 'Paszport' } as const
 
 /** Panel uczestnika (osobisty link): tylko do odczytu, bez kwot i danych wrażliwych – dane przygotowuje serwer. */
+type Tab = 'flights' | 'hotels' | 'plan' | 'info' | 'me' | 'trips'
+const tabs: [Tab, string][] = [
+  ['flights', '✈️ Loty'], ['hotels', '🏨 Nocleg'], ['plan', '🗓️ Plan'], ['info', 'ℹ️ Info'], ['me', '📄 Dokumenty'], ['trips', '🧳 Wyjazdy'],
+]
+
 export function ParticipantPanel({ token }: { token: string }) {
   const [panel, setPanel] = useState<Panel | null>(null)
   const [offline, setOffline] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [tab, setTab] = useState<Tab>((sessionStorage.getItem('wyjazdy.panel.tab') as Tab) || 'flights')
+  const [tripId, setTripId] = useState<string | null>(null)
 
   useEffect(() => {
     document.title = 'Mój wyjazd'
@@ -24,55 +31,74 @@ export function ParticipantPanel({ token }: { token: string }) {
   if (error) return <main><p className="error card">{error}</p></main>
   if (!panel) return <main><p className="muted">Wczytywanie…</p></main>
 
+  const all = [...(panel.nearest ? [panel.nearest] : []), ...panel.upcoming, ...panel.history]
+  const trip = all.find(t => t.id === tripId) ?? all[0] ?? null
+  const choose = (t: Tab) => { setTab(t); sessionStorage.setItem('wyjazdy.panel.tab', t) }
+  const shown = trip ? tabs : tabs.filter(([k]) => k === 'me' || k === 'trips')
+  const current = shown.some(([k]) => k === tab) ? tab : shown[0][0]
+
   return (
     <main className="panel">
       <header className="bar"><h1>Cześć, {panel.firstName}!</h1></header>
       {offline && <p className="small muted">Bez internetu – pokazuję ostatnio pobrane informacje.</p>}
       <InstallHint />
 
-      {panel.nearest
-        ? <>
-          <NextUp trip={panel.nearest} />
-          <TripInfo trip={panel.nearest} />
-        </>
+      {trip ? <NextUp trip={trip} nearest={trip === panel.nearest} />
         : <p className="card">Nie masz teraz zaplanowanego wyjazdu.</p>}
 
-      {panel.upcoming.length > 0 && <>
-        <h2>Kolejne wyjazdy</h2>
-        {panel.upcoming.map(t => (
-          <details key={t.id} className="card trip-more">
-            <summary><strong>{t.name}</strong> <span className="muted small">{period(t)}</span></summary>
-            <TripInfo trip={t} />
-          </details>
+      <nav className="tabs" role="tablist">
+        {shown.map(([key, label]) => (
+          <button key={key} role="tab" aria-selected={current === key}
+            onClick={e => { choose(key); e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }) }}>
+            {label}
+          </button>
         ))}
-      </>}
+      </nav>
 
-      <Documents panel={panel} />
-      <Contact panel={panel} token={token} offline={offline} />
-
-      {panel.history.length > 0 && <>
-        <h2>Historia</h2>
-        {panel.history.map(t => (
-          <details key={t.id} className="card trip-more past">
-            <summary><strong>{t.name}</strong> <span className="muted small">{period(t)}</span></summary>
-            <TripInfo trip={t} />
-          </details>
-        ))}
+      {trip && current === 'flights' && <FlightsSection trip={trip} />}
+      {trip && current === 'hotels' && <HotelsSection trip={trip} />}
+      {trip && current === 'plan' && <PlanSection trip={trip} />}
+      {trip && current === 'info' && <InfoSection trip={trip} />}
+      {current === 'me' && <>
+        <Documents panel={panel} />
+        <Contact panel={panel} token={token} offline={offline} />
       </>}
+      {current === 'trips' && <TripsSection panel={panel} selected={trip?.id ?? null}
+        onSelect={id => { setTripId(id); choose('flights'); scrollTo(0, 0) }} />}
     </main>
   )
+}
+
+function TripsSection({ panel, selected, onSelect }: { panel: Panel; selected: string | null; onSelect: (id: string) => void }) {
+  const item = (t: PanelTrip) => (
+    <li key={t.id}>
+      <button className={'card item plain trip-pick' + (t.id === selected ? ' selected' : '')} onClick={() => onSelect(t.id)}>
+        <strong className="block">{t.name}</strong>
+        <span className="muted small">{period(t)}{t.period.status === 'ongoing' && ' · trwa'}</span>
+      </button>
+    </li>
+  )
+  const upcoming = [...(panel.nearest ? [panel.nearest] : []), ...panel.upcoming]
+  return <>
+    <h3>Moje wyjazdy</h3>
+    {upcoming.length === 0 ? <p className="muted small">Brak zaplanowanych wyjazdów.</p> : <ul className="list">{upcoming.map(item)}</ul>}
+    {panel.history.length > 0 && <>
+      <h3>Historia</h3>
+      <ul className="list past">{panel.history.map(item)}</ul>
+    </>}
+  </>
 }
 
 const period = (t: PanelTrip) =>
   t.period.start ? `${formatDate(t.period.start)}${t.period.end ? ' – ' + formatDate(t.period.end) : ''}` : ''
 
 /** Duża karta na górze: wylot, „bądź na lotnisku”, hotel z pokojem. */
-function NextUp({ trip }: { trip: PanelTrip }) {
+function NextUp({ trip, nearest }: { trip: PanelTrip; nearest: boolean }) {
   const first = trip.flights.find(f => f.airport && !f.airport.isConnection) ?? trip.flights[0]
   const hotel = trip.hotels[0]
   return (
     <section className="card next-up">
-      <p className="muted small">Najbliższy wyjazd{trip.period.status === 'ongoing' ? ' · trwa' : ''}</p>
+      <p className="muted small">{trip.period.status === 'ongoing' ? 'Trwa wyjazd' : nearest ? 'Najbliższy wyjazd' : trip.period.status === 'past' ? 'Wyjazd zakończony' : 'Wyjazd'}</p>
       <h2>{trip.name}</h2>
       <p className="small">{period(trip)}</p>
       {first && (
@@ -95,77 +121,83 @@ function NextUp({ trip }: { trip: PanelTrip }) {
   )
 }
 
-function TripInfo({ trip }: { trip: PanelTrip }) {
+function FlightsSection({ trip }: { trip: PanelTrip }) {
+  return <>
+    {trip.flights.length === 0 && <p className="muted small">Loty jeszcze nie są przypisane – organizator je doda.</p>}
+    <ul className="list">{trip.flights.map(f => <li key={f.id}><FlightCard f={f} /></li>)}</ul>
+  </>
+}
+
+function HotelsSection({ trip }: { trip: PanelTrip }) {
+  if (trip.hotels.length === 0) return <p className="muted small">Noclegi jeszcze nie są dodane.</p>
+  return (
+    <ul className="list">
+      {trip.hotels.map(h => (
+        <li key={h.id} className="card">
+          <strong className="block">{h.name}</strong>
+          {(h.checkIn || h.checkOut) && <span className="muted small block">{h.checkIn && formatDate(h.checkIn)} – {h.checkOut && formatDate(h.checkOut)}</span>}
+          {h.fullAddress && <span className="small block">{h.fullAddress}</span>}
+          {h.myRoom && (
+            <span className="small block">🛏 Twój pokój: <strong>{h.myRoom.name}</strong> ({h.myRoom.beds}-os.{h.myRoom.description && `, ${h.myRoom.description}`})
+              {h.myRoom.roommates.length > 0 && <> · razem z: {h.myRoom.roommates.join(', ')}</>}</span>
+          )}
+          <a className="small" href={h.mapsLink} target="_blank" rel="noreferrer">Mapa ↗</a>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function PlanSection({ trip }: { trip: PanelTrip }) {
   const [day, setDay] = useState(ALL)
   const [map, setMap] = useState(false)
   const asTrip = trip as unknown as TripDetails            // mapa i wybór dnia potrzebują tylko dni, punktów, hoteli i tras
-  return (
-    <div className="trip-info">
-      <h3>Loty</h3>
-      {trip.flights.length === 0 && <p className="muted small">Brak przypisanych lotów.</p>}
-      <ul className="list">{trip.flights.map(f => <li key={f.id}><FlightCard f={f} /></li>)}</ul>
-
-      {trip.hotels.length > 0 && <>
-        <h3>Noclegi</h3>
-        <ul className="list">
-          {trip.hotels.map(h => (
-            <li key={h.id} className="card">
-              <strong className="block">{h.name}</strong>
-              {(h.checkIn || h.checkOut) && <span className="muted small block">{h.checkIn && formatDate(h.checkIn)} – {h.checkOut && formatDate(h.checkOut)}</span>}
-              {h.fullAddress && <span className="small block">{h.fullAddress}</span>}
-              {h.myRoom && (
-                <span className="small block">🛏 Twój pokój: <strong>{h.myRoom.name}</strong> ({h.myRoom.beds}-os.{h.myRoom.description && `, ${h.myRoom.description}`})
-                  {h.myRoom.roommates.length > 0 && <> · razem z: {h.myRoom.roommates.join(', ')}</>}</span>
-              )}
-              <a className="small" href={h.mapsLink} target="_blank" rel="noreferrer">Mapa ↗</a>
-            </li>
-          ))}
-        </ul>
-      </>}
-
-      {trip.days.length > 0 && trip.planItems.length > 0 && <>
-        <h3>Plan</h3>
-        <DaySelect trip={asTrip} value={day} onChange={setDay} label="Pokaż" />
-        <button type="button" className="small-button" onClick={() => setMap(m => !m)}>{map ? 'Ukryj mapę' : '🗺️ Pokaż na mapie'}</button>
-        {map && <Suspense fallback={<p className="muted small">Wczytywanie mapy…</p>}><MapView trip={asTrip} day={day} onDay={setDay} /></Suspense>}
-        {trip.days.map((d, n) => (day === ALL || day === d) && (
-          <section key={d} className="panel-day">
-            <h4>{dayOption(d, n)}
-              {trip.dayRoutes.find(r => r.date === d) && <> · <a className="small" href={trip.dayRoutes.find(r => r.date === d)!.link} target="_blank" rel="noreferrer">🧭 trasa</a></>}
-            </h4>
-            {trip.planItems.filter(i => i.date === d).length === 0 && <p className="muted small">Czas wolny.</p>}
-            {trip.planItems.filter(i => i.date === d).map(i => (
-              <div key={i.id} className="plan-row">
-                <span className="kind-icon" aria-hidden>{kindIcon(i.kind)}</span>
-                <span>
-                  {i.time && <strong>{timeText(i.time)} </strong>}{i.title}
-                  {i.durationMinutes && <span className="muted small"> · {durationText(i.durationMinutes)}</span>}
-                  {i.placeName && i.placeName !== i.title && <span className="muted small block">{i.placeName}</span>}
-                  {i.description && <span className="small block">{i.description}</span>}
-                  {i.mapsLink && <> <a className="small" href={i.mapsLink} target="_blank" rel="noreferrer">mapa ↗</a></>}
-                </span>
-              </div>
-            ))}
-          </section>
+  if (trip.days.length === 0 || trip.planItems.length === 0) return <p className="muted small">Plan wyjazdu jeszcze nie jest gotowy.</p>
+  return <>
+    <DaySelect trip={asTrip} value={day} onChange={setDay} label="Pokaż" />
+    <button type="button" className="small-button" onClick={() => setMap(m => !m)}>{map ? 'Ukryj mapę' : '🗺️ Pokaż na mapie'}</button>
+    {map && <Suspense fallback={<p className="muted small">Wczytywanie mapy…</p>}><MapView trip={asTrip} day={day} onDay={setDay} /></Suspense>}
+    {trip.days.map((d, n) => (day === ALL || day === d) && (
+      <section key={d} className="panel-day">
+        <h4>{dayOption(d, n)}
+          {trip.dayRoutes.find(r => r.date === d) && <> · <a className="small" href={trip.dayRoutes.find(r => r.date === d)!.link} target="_blank" rel="noreferrer">🧭 trasa</a></>}
+        </h4>
+        {trip.planItems.filter(i => i.date === d).length === 0 && <p className="muted small">Czas wolny.</p>}
+        {trip.planItems.filter(i => i.date === d).map(i => (
+          <div key={i.id} className="plan-row">
+            <span className="kind-icon" aria-hidden>{kindIcon(i.kind)}</span>
+            <span>
+              {i.time && <strong>{timeText(i.time)} </strong>}{i.title}
+              {i.durationMinutes && <span className="muted small"> · {durationText(i.durationMinutes)}</span>}
+              {i.placeName && i.placeName !== i.title && <span className="muted small block">{i.placeName}</span>}
+              {i.description && <span className="small block">{i.description}</span>}
+              {i.mapsLink && <> <a className="small" href={i.mapsLink} target="_blank" rel="noreferrer">mapa ↗</a></>}
+            </span>
+          </div>
         ))}
-      </>}
+      </section>
+    ))}
+  </>
+}
 
-      {(trip.insurance || trip.ownPolicy) && <>
-        <h3>Ubezpieczenie</h3>
+function InfoSection({ trip }: { trip: PanelTrip }) {
+  return <>
+    <h3>Ubezpieczenie</h3>
+    {trip.insurance || trip.ownPolicy
+      ? (
         <div className="card small">
           {trip.ownPolicy
             ? <span className="block">🛡️ Twoja polisa: <strong>{trip.ownPolicy}</strong></span>
             : trip.insurance && <span className="block">🛡️ {trip.insurance.company} · polisa <strong>{trip.insurance.policy}</strong></span>}
           {trip.insurance?.phone && <span className="block">📞 Telefon alarmowy: <a href={`tel:${trip.insurance.phone.replace(/\s/g, '')}`}>{trip.insurance.phone}</a></span>}
         </div>
-      </>}
-
-      {trip.companions.length > 0 && <>
-        <h3>Jadą też</h3>
-        <p className="small">{trip.companions.join(', ')}</p>
-      </>}
-    </div>
-  )
+      )
+      : <p className="muted small">Organizator nie dodał jeszcze ubezpieczenia.</p>}
+    <h3>Jadą też</h3>
+    {trip.companions.length > 0
+      ? <ul className="list companions">{trip.companions.map(c => <li key={c}>{c}</li>)}</ul>
+      : <p className="muted small">Lista uczestników jeszcze się tworzy.</p>}
+  </>
 }
 
 function FlightCard({ f }: { f: PanelFlight }) {

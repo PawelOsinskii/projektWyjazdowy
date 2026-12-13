@@ -302,3 +302,8 @@ a.button.wide { display: flex; width: 100%; justify-content: center; box-sizing:
   background: #dc2626; color: #fff; font-size: 0.8em; font-weight: 700; }
 .message-text { white-space: pre-wrap; margin: 0.4rem 0; }
 .main-nav a { white-space: nowrap; }
+.trip-pick { display: block; width: 100%; text-align: left; }
+.trip-pick.selected { outline: 2px solid var(--accent); }
+.list.past .card { opacity: 0.8; }
+.companions li { padding: 0.35rem 0; border-bottom: 1px solid var(--border); }
+.panel .tabs { margin-top: 0.75rem; }
