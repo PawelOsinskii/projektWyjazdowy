@@ -10,7 +10,7 @@ type Props = { trip: TripDetails; categories: Category[]; onTrip: (t: TripDetail
 export const kinds: [PlanItemKind, string, string][] = [
   ['sightseeing', 'Zwiedzanie', '🏛️'],
   ['food', 'Jedzenie', '🍽️'],
-  ['activity', 'Aktywność', '⛷️'],
+  ['activity', 'Aktywność', '🏃'],
   ['transport', 'Transport', '🚌'],
   ['other', 'Inne', '📌'],
 ]
