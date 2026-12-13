@@ -4,11 +4,16 @@ public class Trip
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public string Name { get; set; } = "";
+    /// <summary>true – organizowany (wpłaty, zysk); false – rodzinny (tylko koszty).</summary>
     public bool Organized { get; set; }
+    /// <summary>Planowana liczba płacących (w wyjeździe rodzinnym: liczba osób).</summary>
     public int PlannedPayers { get; set; }
+    /// <summary>Organizatorzy jadą, ale nie płacą. Tylko wyjazd organizowany.</summary>
     public int Organizers { get; set; }
     public decimal EurRate { get; set; } = 4.30m;
     public decimal PricePerPerson { get; set; }
+    /// <summary>Zakładany zysk – podstawa sugerowanej ceny.</summary>
+    public decimal TargetProfit { get; set; }
     public List<Cost> Costs { get; set; } = [];
     public List<Participant> Participants { get; set; } = [];
 }
@@ -16,10 +21,13 @@ public class Trip
 public class Cost
 {
     public Guid Id { get; set; } = Guid.NewGuid();
-    public string Category { get; set; } = "Inne";
+    public Guid CategoryId { get; set; } = CostCategory.OtherId;
+    public CostCategory? Category { get; set; }
     public string Name { get; set; } = "";
+    /// <summary>Kwota w walucie kosztu (PLN albo EUR).</summary>
     public decimal Amount { get; set; }
     public bool InEur { get; set; }
+    /// <summary>true – kwota za każdą osobę (płacący + organizatorzy); false – raz za grupę.</summary>
     public bool PerPerson { get; set; }
 }
 
@@ -27,6 +35,7 @@ public class Participant
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public string FullName { get; set; } = "";
+    /// <summary>Indywidualna kwota; null – obowiązuje cena od osoby wyjazdu.</summary>
     public decimal? AmountDue { get; set; }
     public List<Payment> Payments { get; set; } = [];
 }

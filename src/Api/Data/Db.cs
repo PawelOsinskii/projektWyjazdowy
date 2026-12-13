@@ -6,6 +6,7 @@ namespace Api.Data;
 public class Db(DbContextOptions<Db> options) : DbContext(options)
 {
     public DbSet<Trip> Trips => Set<Trip>();
+    public DbSet<CostCategory> CostCategories => Set<CostCategory>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder b)
     {
@@ -25,7 +26,14 @@ public class Db(DbContextOptions<Db> options) : DbContext(options)
         b.Entity<Cost>(e =>
         {
             e.Property(x => x.Name).HasMaxLength(200);
-            e.Property(x => x.Category).HasMaxLength(100);
+            // Rodzaju używanego w kosztach nie da się usunąć (API zwraca czytelny błąd, baza pilnuje na wszelki wypadek).
+            e.HasOne(x => x.Category).WithMany().HasForeignKey(x => x.CategoryId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<CostCategory>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(100);
+            e.HasIndex(x => x.Name).IsUnique();
+            e.HasData(CostCategory.Defaults.Select(c => new { c.Id, c.Name, c.SortOrder, c.BuiltIn }));
         });
         b.Entity<Participant>(e =>
         {
