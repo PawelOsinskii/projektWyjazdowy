@@ -10,11 +10,12 @@ public record PanelDto(string FirstName, string FullName, OrganizerDto Organizer
 
 public record PanelTripDto(Guid Id, string Name, PeriodDto Period, IEnumerable<PanelFlightDto> Flights, IEnumerable<PanelHotelDto> Hotels,
     IEnumerable<string> Companions, InsuranceDto? Insurance, string OwnPolicy,
-    IEnumerable<DateOnly> Days, IEnumerable<PlanItemDto> PlanItems, IEnumerable<DayRouteDto> DayRoutes);
+    IEnumerable<DateOnly> Days, IEnumerable<PlanItemDto> PlanItems, IEnumerable<DayRouteDto> DayRoutes,
+    int? DaysUntil, Guid? NextDepartureId);
 
 public record PanelFlightDto(Guid Id, string Number, string Airline, string FromCode, string FromCity, string ToCode, string ToCity,
     DateOnly DepartureDate, TimeOnly? DepartureTime, DateOnly? ArrivalDate, TimeOnly? ArrivalTime, string TimeText, string RouteText,
-    string Link, AirportNoteDto? Airport, IEnumerable<string> BookingCodes, string CheckInUrl);
+    string Link, AirportNoteDto? Airport, IEnumerable<string> BookingCodes, string CheckInUrl, DateTime CheckInOpensAt, bool CheckInOpen);
 
 public record PanelHotelDto(Guid Id, string Name, string FullAddress, DateOnly? CheckIn, DateOnly? CheckOut,
     double? Latitude, double? Longitude, string MapsLink, PanelRoomDto? MyRoom);
@@ -52,7 +53,7 @@ public static class PanelMap
                 f.Flight.ToCode, f.Flight.ToCity, f.Flight.DepartureDate, f.Flight.DepartureTime, f.Flight.ArrivalDate, f.Flight.ArrivalTime,
                 TripPlan.FlightTime(f.Flight), TripPlan.Route(f.Flight), TripPlan.FlightLink(f.Flight),
                 f.Airport.Text.Length == 0 ? null : new AirportNoteDto(f.Airport.Text, f.Airport.IsConnection, f.Airport.BeAtDate, f.Airport.BeAt, []),
-                f.BookingCodes, f.CheckInUrl)),
+                f.BookingCodes, f.CheckInUrl, f.CheckInOpensAt, f.CheckInOpen)),
             TripPlan.SortedHotels(t).Select(h =>
             {
                 var room = x.Rooms.FirstOrDefault(r => r.Hotel == h);
@@ -66,6 +67,7 @@ public static class PanelMap
             Itinerary.Days(t),
             t.PlanItems.Where(i => i.Date is not null).OrderBy(i => i.Date).ThenBy(i => i.Order).Select(PlanItemDto.From),
             Itinerary.Days(t).Select(d => DayRoute.For(t, d)).Where(r => r.Link is not null)
-                .Select(r => new DayRouteDto(r.Date, r.Link!, r.Stops.Count, r.Skipped)));
+                .Select(r => new DayRouteDto(r.Date, r.Link!, r.Stops.Count, r.Skipped)),
+            x.DaysUntil, x.NextDeparture?.Flight.Id);
     }
 }

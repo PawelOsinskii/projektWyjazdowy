@@ -44,20 +44,19 @@ export function ParticipantPanel({ token, tripId }: { token: string; tripId?: st
 function Home({ panel, token, offline, home }: { panel: Panel; token: string; offline: boolean; home: string }) {
   const [showPast, setShowPast] = useState(false)
   const [writing, setWriting] = useState(false)
-  const card = (t: PanelTrip, highlight = false) => (
+  const card = (t: PanelTrip) => (
     <li key={t.id}>
-      <a className={'card item' + (highlight ? ' next-up' : '') + (t.period.status === 'past' ? ' past' : '')} href={`${home}/t/${t.id}`}>
-        {highlight && <span className="muted small block">{t.period.status === 'ongoing' ? 'Trwa teraz' : 'Najbliższy wyjazd'}</span>}
-        <strong className={highlight ? 'next-name' : ''}>{t.name}</strong>
-        <span className="small block trip-dates">📅 {period(t) || 'daty wkrótce'}{t.period.status === 'ongoing' && <span className="now-tag"> trwa</span>}</span>
-        {highlight && <span className="small block open-hint">Szczegóły: loty, nocleg, plan ›</span>}
+      <a className={'card item' + (t.period.status === 'past' ? ' past' : '')} href={`${home}/t/${t.id}`}>
+        <strong>{t.name}</strong>
+        <span className="small block trip-dates">📅 {period(t) || 'daty wkrótce'}{t.period.status === 'ongoing' && <span className="now-tag"> trwa</span>}
+          {t.daysUntil !== null && <span className="muted"> · {countdown(t.daysUntil)}</span>}</span>
       </a>
     </li>
   )
   return <>
     <header className="bar"><h1>Cześć, {panel.firstName}!</h1></header>
     <InstallHint />
-    {panel.nearest ? <ul className="list">{card(panel.nearest, true)}</ul>
+    {panel.nearest ? <NearestCard trip={panel.nearest} href={`${home}/t/${panel.nearest.id}`} />
       : <p className="card">Nie masz teraz zaplanowanego wyjazdu.</p>}
     {panel.upcoming.length > 0 && <>
       <h2>Kolejne wyjazdy</h2>
@@ -101,18 +100,59 @@ function TripPage({ trip, home, nearest }: { trip: PanelTrip; home: string; near
   </>
 }
 
+/** „dziś”, „jutro”, „za 12 dni”. */
+const countdown = (n: number) => (n <= 0 ? 'dziś' : n === 1 ? 'jutro' : `za ${n} dni`)
+
+/** „20.09, 23:55” z daty i godziny lokalnej (bez strefy). */
+const dateTimeText = (iso: string) => {
+  const [d, t] = iso.split('T')
+  const [, m, day] = d.split('-')
+  return `${day}.${m}, ${t.slice(0, 5)}`
+}
+
+const nextFlight = (t: PanelTrip) => t.flights.find(f => f.id === t.nextDepartureId) ?? null
+
+/** Wyróżniona karta najbliższego wyjazdu na stronie głównej. */
+function NearestCard({ trip, href }: { trip: PanelTrip; href: string }) {
+  const f = nextFlight(trip)
+  return (
+    <div className="card next-up">
+      <a className="next-link" href={href}>
+        <span className="muted small block">{trip.period.status === 'ongoing' ? 'Trwa teraz' : 'Najbliższy wyjazd'}</span>
+        <strong className="next-name block">{trip.name}</strong>
+        <span className="small block trip-dates">📅 {period(trip) || 'daty wkrótce'}</span>
+        {trip.daysUntil !== null && <span className="countdown block">⏳ {countdown(trip.daysUntil)}</span>}
+        {f && <>
+          <span className="block">✈️ Wylot: <strong>{dayLabel(f.departureDate)}{f.departureTime && ` o ${timeText(f.departureTime)}`}</strong>
+            {' '}· {f.fromCity || f.fromCode}{f.fromCode && f.fromCity ? ` (${f.fromCode})` : ''}</span>
+          {f.airport?.beAt && <span className="be-at block">⏰ Bądź na lotnisku najpóźniej o {timeText(f.airport.beAt)}</span>}
+        </>}
+        <span className="small block open-hint">Kliknij, aby zobaczyć szczegóły ›</span>
+      </a>
+      {f && <CheckInButton f={f} />}
+    </div>
+  )
+}
+
+/** Odprawa online: dostępna od 32 h przed wylotem (liczy serwer), wcześniej tylko informacja od kiedy. */
+function CheckInButton({ f, small = false }: { f: PanelFlight; small?: boolean }) {
+  return f.checkInOpen
+    ? <a className={'button primary' + (small ? ' small-button' : ' wide')} href={f.checkInUrl} target="_blank" rel="noreferrer">✅ Odprawa dostępna – odpraw się</a>
+    : <span className={'button disabled' + (small ? ' small-button' : ' wide')} aria-disabled>🕓 Odprawa od {dateTimeText(f.checkInOpensAt)}</span>
+}
+
 const period = (t: PanelTrip) =>
   t.period.start ? `${formatDate(t.period.start)}${t.period.end ? ' – ' + formatDate(t.period.end) : ''}` : ''
 
 /** Duża karta na górze: wylot, „bądź na lotnisku”, hotel z pokojem. */
 function NextUp({ trip, nearest }: { trip: PanelTrip; nearest: boolean }) {
-  const first = trip.flights.find(f => f.airport && !f.airport.isConnection) ?? trip.flights[0]
+  const first = nextFlight(trip)
   const hotel = trip.hotels[0]
   return (
     <section className="card next-up">
       <p className="muted small">{trip.period.status === 'ongoing' ? 'Trwa wyjazd' : nearest ? 'Najbliższy wyjazd' : trip.period.status === 'past' ? 'Wyjazd zakończony' : 'Wyjazd'}</p>
       <h2>{trip.name}</h2>
-      <p className="small">{period(trip)}</p>
+      <p className="small">{period(trip)}{trip.daysUntil !== null && <> · <strong>{countdown(trip.daysUntil)}</strong></>}</p>
       {first && (
         <div className="next-flight">
           <p>✈️ <strong>Wylot: {first.fromCity || first.fromCode}{first.fromCode && first.fromCity ? ` (${first.fromCode})` : ''}</strong>,{' '}
@@ -123,7 +163,7 @@ function NextUp({ trip, nearest }: { trip: PanelTrip; nearest: boolean }) {
           <p className="small">{first.number} · {first.routeText}</p>
         </div>
       )}
-      {!first && <p className="muted small">Loty jeszcze nie są przypisane – organizator je doda.</p>}
+      {!first && trip.flights.length === 0 && <p className="muted small">Loty jeszcze nie są przypisane – organizator je doda.</p>}
       {hotel && (
         <p>🏨 <strong>{hotel.name}</strong>{hotel.myRoom && <> · {hotel.myRoom.name}</>}
           <span className="small block">{hotel.fullAddress} · <a href={hotel.mapsLink} target="_blank" rel="noreferrer">mapa ↗</a></span>
@@ -228,7 +268,7 @@ function FlightCard({ f }: { f: PanelFlight }) {
         </span>
       ))}
       <div className="actions">
-        <a className="button small-button" href={f.checkInUrl} target="_blank" rel="noreferrer">✅ Zrób odprawę</a>
+        <CheckInButton f={f} small />
         <a className="small" href={f.link} target="_blank" rel="noreferrer">Śledź lot ↗</a>
       </div>
     </div>

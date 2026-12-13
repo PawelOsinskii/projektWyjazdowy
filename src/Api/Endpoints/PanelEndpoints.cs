@@ -86,7 +86,7 @@ public static class PanelEndpoints
             if (await Find(db, token) is not { } person) return LinkInactive();
             var trips = await db.Trips.AsNoTracking().WithEverything()
                 .Where(t => t.Participants.Any(p => p.PersonId == person.Id)).ToListAsync();
-            var list = ParticipantPanel.Trips(person, trips, db.Today);
+            var list = ParticipantPanel.Trips(person, trips, db.Today, db.Now);
             return Results.Ok(PanelMap.From(person, list, await db.Organizer.FindAsync(OrganizerProfile.SingleId), db.Today));
         });
 

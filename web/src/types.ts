@@ -257,7 +257,7 @@ export type PersonSecret = { pesel: string; documents: { id: string; number: str
 // --- Panel uczestnika (osobisty link): bez kwot, PESEL-u, numerów dokumentów i cudzych rezerwacji ---
 export type Organizer = { name: string; phone: string; whatsApp: string }
 export type PanelFlight = Omit<Flight, 'passengers' | 'bookings' | 'withoutBooking' | 'airport' | 'pending'> & {
-  airport: AirportNote | null; bookingCodes: string[]; checkInUrl: string
+  airport: AirportNote | null; bookingCodes: string[]; checkInUrl: string; checkInOpensAt: string; checkInOpen: boolean
 }
 export type PanelHotel = {
   id: string; name: string; fullAddress: string; checkIn: string | null; checkOut: string | null
@@ -267,6 +267,7 @@ export type PanelHotel = {
 export type PanelTrip = {
   id: string; name: string; period: Period; flights: PanelFlight[]; hotels: PanelHotel[]; companions: string[]
   insurance: Insurance | null; ownPolicy: string; days: string[]; planItems: PlanItem[]; dayRoutes: DayRoute[]
+  daysUntil: number | null; nextDepartureId: string | null
 }
 export type Panel = {
   firstName: string; fullName: string; organizer: Organizer

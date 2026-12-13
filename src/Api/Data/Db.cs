@@ -6,7 +6,10 @@ namespace Api.Data;
 public class Db(DbContextOptions<Db> options, TimeProvider? clock = null) : DbContext(options)
 {
     /// <summary>Dzisiejsza data (lokalnie) – w testach podmieniana przez własny TimeProvider.</summary>
-    public DateOnly Today => DateOnly.FromDateTime((clock ?? TimeProvider.System).GetLocalNow().DateTime);
+    public DateOnly Today => DateOnly.FromDateTime(Now);
+
+    /// <summary>Teraz (czas lokalny serwera).</summary>
+    public DateTime Now => (clock ?? TimeProvider.System).GetLocalNow().DateTime;
 
     public DbSet<Trip> Trips => Set<Trip>();
     public DbSet<CostCategory> CostCategories => Set<CostCategory>();

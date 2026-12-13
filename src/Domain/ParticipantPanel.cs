@@ -3,14 +3,15 @@ using System.Globalization;
 namespace Domain;
 
 /// <summary>Lot w panelu uczestnika: jego „na lotnisku / przesiadka”, jego numery rezerwacji i strona odprawy linii.</summary>
-public record PanelFlight(Flight Flight, AirportInfo Airport, IReadOnlyList<string> BookingCodes, string CheckInUrl, string AirlineName);
+public record PanelFlight(Flight Flight, AirportInfo Airport, IReadOnlyList<string> BookingCodes, string CheckInUrl, string AirlineName,
+    DateTime CheckInOpensAt, bool CheckInOpen);
 
 /// <summary>Pokój osoby w hotelu i współlokatorzy.</summary>
 public record PanelRoom(Hotel Hotel, Room Room, IReadOnlyList<string> Roommates);
 
 /// <summary>Wyjazd widziany przez uczestnika – bez kwot, cen, wpłat i danych innych osób poza imieniem i nazwiskiem.</summary>
 public record PanelTrip(Trip Trip, Participant Me, TripPeriod Period, IReadOnlyList<PanelFlight> Flights,
-    IReadOnlyList<PanelRoom> Rooms, IReadOnlyList<string> Companions, string OwnPolicy);
+    IReadOnlyList<PanelRoom> Rooms, IReadOnlyList<string> Companions, string OwnPolicy, int? DaysUntil, PanelFlight? NextDeparture);
 
 /// <summary>Dokument w panelu: tylko rodzaj i ważność (nigdy numer).</summary>
 public record PanelDocument(DocumentKind Kind, DateOnly? ExpiresOn, string? Warning);
@@ -20,9 +21,29 @@ public static class ParticipantPanel
     static readonly StringComparer Polish = StringComparer.Create(new CultureInfo("pl-PL"), ignoreCase: true);
 
     /// <summary>Wyjazdy osoby: trwające, nadchodzące od najbliższego, bez dat, potem przeszłe (historia) od najświeższego.</summary>
-    public static IReadOnlyList<PanelTrip> Trips(Person person, IEnumerable<Trip> trips, DateOnly today) =>
+    /// <summary>Odprawa online dostępna od tylu godzin przed wylotem (stała reguła aplikacji).</summary>
+    public static readonly TimeSpan CheckInBefore = TimeSpan.FromHours(32);
+
+    /// <summary>Data i godzina wylotu (bez godziny – początek dnia).</summary>
+    public static DateTime Departure(Flight f) => f.DepartureDate.ToDateTime(f.DepartureTime ?? TimeOnly.MinValue);
+
+    /// <summary>Od kiedy odprawa jest dostępna: wylot − 32 h.</summary>
+    public static DateTime CheckInOpensAt(Flight f) => Departure(f) - CheckInBefore;
+
+    /// <summary>Odprawa dostępna: od wylot − 32 h do chwili wylotu.</summary>
+    public static bool CheckInOpen(Flight f, DateTime now) => now >= CheckInOpensAt(f) && now < Departure(f);
+
+    /// <summary>Ile dni do początku wyjazdu (0 = dziś); null – wyjazd trwa, minął albo nie ma dat.</summary>
+    public static int? DaysUntil(TripPeriod period, DateOnly today) =>
+        period.Status == TripStatus.Upcoming && period.Start is { } s ? s.DayNumber - today.DayNumber : null;
+
+    /// <summary>Najbliższy wylot osoby: pierwszy lot, który jeszcze nie wystartował i nie jest przesiadką.</summary>
+    public static PanelFlight? NextDeparture(IEnumerable<PanelFlight> flights, DateTime now) =>
+        flights.FirstOrDefault(f => !f.Airport.IsConnection && Departure(f.Flight) > now);
+
+    public static IReadOnlyList<PanelTrip> Trips(Person person, IEnumerable<Trip> trips, DateOnly today, DateTime? now = null) =>
         TripPeriod.Sort(
-                trips.SelectMany(t => t.Participants.Where(p => p.PersonId == person.Id).Take(1).Select(me => For(t, me, today))),
+                trips.SelectMany(t => t.Participants.Where(p => p.PersonId == person.Id).Take(1).Select(me => For(t, me, today, now))),
                 x => x.Period, x => x.Trip.Name)
             .ToList();
 
@@ -30,20 +51,22 @@ public static class ParticipantPanel
     public static PanelTrip? Nearest(IReadOnlyList<PanelTrip> trips) =>
         trips.FirstOrDefault(x => x.Period.Status is TripStatus.Ongoing or TripStatus.Upcoming);
 
-    public static PanelTrip For(Trip t, Participant me, DateOnly today)
+    public static PanelTrip For(Trip t, Participant me, DateOnly today, DateTime? now = null)
     {
+        var at = now ?? today.ToDateTime(new TimeOnly(12, 0));
         var mine = me.Flights.ToList();
         var flights = TripPlan.SortedFlights(t).Where(f => mine.Any(x => x.Id == f.Id))
             .Select(f => new PanelFlight(f, Airport.For(f, mine),
                 Bookings.ForParticipant(t, me).Where(b => Bookings.Covers(b, f)).Select(b => b.Code).ToList(),
-                Airlines.CheckInUrl(f), Airlines.Name(f)))
+                Airlines.CheckInUrl(f), Airlines.Name(f), CheckInOpensAt(f), CheckInOpen(f, at)))
             .ToList();
         var rooms = TripPlan.SortedHotels(t)
             .SelectMany(h => h.Rooms.Where(r => r.Participants.Any(p => p.Id == me.Id)).Take(1)
                 .Select(r => new PanelRoom(h, r, r.Participants.Where(p => p.Id != me.Id).Select(p => p.FullName).Order(Polish).ToList())))
             .ToList();
         var companions = t.Participants.Where(p => p.Id != me.Id).Select(p => p.FullName).Order(Polish).ToList();
-        return new(t, me, TripPeriod.Of(t, today), flights, rooms, companions, me.InsurancePolicy);
+        var period = TripPeriod.Of(t, today);
+        return new(t, me, period, flights, rooms, companions, me.InsurancePolicy, DaysUntil(period, today), NextDeparture(flights, at));
     }
 
     /// <summary>

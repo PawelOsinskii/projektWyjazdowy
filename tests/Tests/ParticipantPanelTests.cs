@@ -92,4 +92,36 @@ public class ParticipantPanelTests
     [InlineData("0048 600 100 200", "48600100200")]
     [InlineData("+298 123456", "298123456")]
     public void WhatsApp_number(string phone, string digits) => Assert.Equal(digits, OrganizerProfile.WhatsAppNumber(phone));
+
+    [Fact]
+    public void Check_in_opens_32_hours_before_departure_and_closes_at_departure()
+    {
+        var f = Fl("LO 481", "WAW", "OSL", new DateOnly(2027, 9, 22), "07:55", "09:55");
+        Assert.Equal(new DateTime(2027, 9, 20, 23, 55, 0), ParticipantPanel.CheckInOpensAt(f));
+        Assert.False(ParticipantPanel.CheckInOpen(f, new DateTime(2027, 9, 20, 23, 54, 0)));
+        Assert.True(ParticipantPanel.CheckInOpen(f, new DateTime(2027, 9, 20, 23, 55, 0)));
+        Assert.True(ParticipantPanel.CheckInOpen(f, new DateTime(2027, 9, 22, 7, 54, 0)));
+        Assert.False(ParticipantPanel.CheckInOpen(f, new DateTime(2027, 9, 22, 7, 55, 0)));
+    }
+
+    [Fact]
+    public void Days_until_trip_counts_from_today_only_for_upcoming_trips()
+    {
+        var t = Faroe(out var me);
+        Assert.Equal(255, ParticipantPanel.For(t, me, Today).DaysUntil);
+        Assert.Equal(1, ParticipantPanel.For(t, me, new DateOnly(2027, 9, 21)).DaysUntil);
+        Assert.Null(ParticipantPanel.For(t, me, new DateOnly(2027, 9, 22)).DaysUntil);   // dzień wylotu = wyjazd trwa
+        Assert.Null(ParticipantPanel.For(t, me, new DateOnly(2027, 9, 23)).DaysUntil);   // trwa
+    }
+
+    [Fact]
+    public void Next_departure_skips_connections_and_flights_already_gone()
+    {
+        var t = Faroe(out var me);
+        Assert.Equal("LO 481", ParticipantPanel.For(t, me, Today).NextDeparture?.Flight.Number);
+        // po wylocie z Warszawy przesiadka w Oslo nie jest „wylotem” – brak kolejnego wylotu
+        Assert.Null(ParticipantPanel.For(t, me, new DateOnly(2027, 9, 22), new DateTime(2027, 9, 22, 8, 0, 0)).NextDeparture);
+        var p = ParticipantPanel.For(t, me, new DateOnly(2027, 9, 20), new DateTime(2027, 9, 21, 9, 0, 0));
+        Assert.True(p.Flights[0].CheckInOpen);
+    }
 }

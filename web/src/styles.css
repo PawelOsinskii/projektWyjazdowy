@@ -310,3 +310,10 @@ a.button.wide { display: flex; width: 100%; justify-content: center; box-sizing:
 .next-up .next-name { font-size: 1.25rem; }
 .next-up .open-hint { color: var(--accent); font-weight: 600; margin-top: 0.4rem; }
 .panel > .wide { margin-top: 1rem; }
+.next-up .next-link { display: block; color: inherit; text-decoration: none; }
+.next-up .next-link > * { margin-bottom: 0.3rem; }
+.next-up .countdown { font-weight: 700; font-size: 1.05rem; }
+.next-up .button.wide { margin-top: 0.75rem; }
+.button.disabled { display: inline-flex; align-items: center; justify-content: center; min-height: var(--tap); padding: 0 1rem; border-radius: 10px;
+  border: 1px dashed var(--border); color: var(--muted); box-sizing: border-box; }
+.button.disabled.wide { display: flex; width: 100%; }
