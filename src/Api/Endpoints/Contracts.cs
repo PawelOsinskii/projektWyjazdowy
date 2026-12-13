@@ -123,6 +123,20 @@ public record PlaceDto(string Name, string Address, string City, double Latitude
 
 public record MessageDto(string Text);
 
+// --- Atrakcje w pobliżu ---
+
+public record NearbyKindDto(string Key, string Label);
+
+public record NearbyOriginDto(string Label, double Latitude, double Longitude, string Source);
+
+/// <summary>Skąd można szukać (pierwszy = hotel na dany dzień), dostępne rodzaje i promienie.</summary>
+public record NearbySetupDto(IEnumerable<NearbyOriginDto> Origins, IEnumerable<NearbyKindDto> Kinds, IEnumerable<int> RadiusesKm);
+
+public record NearbyInput(double? Latitude, double? Longitude, int? RadiusKm, string[]? Kinds);
+
+public record NearbyResultDto(string Name, string Address, double Latitude, double Longitude, string Kind, string KindLabel,
+    string PlanKind, double DistanceKm, string DistanceText, bool InPlan, string? Website, string? OpeningHours, string MapsLink);
+
 public record PlanItemDto(Guid Id, DateOnly? Date, TimeOnly? Time, int Order, string Title, string Description, string Kind,
     int? DurationMinutes, string PlaceName, string Address, double? Latitude, double? Longitude, string? Link, string? MapsLink)
 {

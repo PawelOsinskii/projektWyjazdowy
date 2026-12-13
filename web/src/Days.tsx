@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { api } from './api'
+import { NearbyPanel } from './Nearby'
 import { amountText, dateValue, formatDate, timeText, timeValue } from './format'
 import type { Category, PlanItem, PlanItemFields, PlanItemKind, Place, TripDetails } from './types'
 import { Field, FormError, Segmented, amountProps, readAmount, useSubmit } from './ui'
@@ -38,6 +39,10 @@ export function Days({ trip, categories, onTrip }: Props) {
   // id punktu albo 'new:<data>' / 'new:' (pomysł)
   const [editing, setEditing] = useState<string | null>(null)
   const move = useSubmit()
+  // dzień, dla którego otwarty jest panel „w pobliżu” ('' – bez dnia), albo null
+  const [nearby, setNearby] = useState<string | null>(null)
+  const panel = (day: string) => nearby === day &&
+    <NearbyPanel trip={trip} day={day || null} onTrip={onTrip} onClose={() => setNearby(null)} />
   const ideas = trip.planItems.filter(i => i.date === null).sort(byOrder)
 
   const list = (items: PlanItem[], date: string | null) => (
@@ -55,9 +60,15 @@ export function Days({ trip, categories, onTrip }: Props) {
       </ul>
       {editing === 'new:' + (date ?? '')
         ? <ItemForm trip={trip} categories={categories} date={date} onTrip={onTrip} onClose={() => setEditing(null)} />
-        : <button className={items.length ? 'wide' : 'wide add-empty'} onClick={() => setEditing('new:' + (date ?? ''))}>
-            {date ? '+ Dodaj punkt' : '+ Dodaj pomysł'}
-          </button>}
+        : <div className="day-actions">
+            <button className={items.length ? 'grow' : 'grow add-empty'} onClick={() => setEditing('new:' + (date ?? ''))}>
+              {date ? '+ Dodaj punkt' : '+ Dodaj pomysł'}
+            </button>
+            {date && nearby !== date && (
+              <button className={items.length ? '' : 'add-empty'} onClick={() => setNearby(date)} aria-label={`Atrakcje w pobliżu – ${dayLabel(date)}`}>🔍 W pobliżu</button>
+            )}
+          </div>}
+      {date && panel(date)}
     </>
   )
 
@@ -65,6 +76,9 @@ export function Days({ trip, categories, onTrip }: Props) {
     <section>
       {trip.days.length === 0 && <DatesCard trip={trip} onTrip={onTrip} />}
       <FormError error={move.error} />
+      {nearby === ''
+        ? panel('')
+        : <button className="wide" onClick={() => setNearby('')}>🔍 Atrakcje w pobliżu</button>}
 
       {trip.days.map((day, n) => (
         <div key={day} className="day">

@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddMemoryCache();
 builder.Services.AddDbContext<Db>(o => o.UseNpgsql(builder.Configuration.GetConnectionString("Db")));
 builder.Services.AddProblemDetails(o => o.CustomizeProblemDetails = c =>
 {
@@ -36,6 +37,7 @@ app.MapCategoryEndpoints();
 app.MapParticipantEndpoints();
 app.MapPlanEndpoints();
 app.MapItineraryEndpoints();
+app.MapNearbyEndpoints();
 
 app.Run();
 

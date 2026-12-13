@@ -27,6 +27,23 @@ public class FakePlaceSearch : IPlaceSearch
             : Task.FromResult<IReadOnlyList<PlaceInfo>>(query.Contains("Alpenhof")
                 ? [new("Hotel Alpenhof", "Dorfstraße 1, 5700 Zell am See, Austria", "Zell am See", 47.3239512, 12.7962501)]
                 : []);
+
+    /// <summary>Liczba zapytań „w pobliżu” (sprawdzenie pamięci podręcznej).</summary>
+    public int NearbyCalls;
+
+    /// <summary>Okolice Areny w Weronie; szerokość −89 symuluje wyczerpany limit.</summary>
+    public Task<IReadOnlyList<Domain.NearbyPlace>> Nearby(double latitude, double longitude, int radiusMeters,
+        IReadOnlyCollection<string> categories, CancellationToken ct = default)
+    {
+        Interlocked.Increment(ref NearbyCalls);
+        if (latitude < -88) throw new ExternalServiceException("Wyczerpany dzienny limit Geoapify.");
+        return Task.FromResult<IReadOnlyList<Domain.NearbyPlace>>([
+            new("Castel San Pietro", "Via Fontana del Ferro, Werona", 45.4475, 11.0005, ["tourism.attraction.viewpoint"]),
+            new("Arena di Verona", "Via Anfiteatro, 37121 Werona", 45.439021, 10.9949316, ["tourism.sights.archaeological_site"],
+                "https://www.arena.it", "Tu-Su 09:00-19:00"),
+            new("Stadio Marcantonio Bentegodi", "Piazzale Olimpia, Werona", 45.4353, 10.9686, ["sport.stadium"]),
+        ]);
+    }
 }
 
 /// <summary>Zegar z ustaloną datą (południe czasu lokalnego).</summary>

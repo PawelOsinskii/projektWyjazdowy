@@ -126,6 +126,15 @@ export type PlanItem = PlanItemFields & { id: string; order: number; mapsLink: s
 
 export type Place = { name: string; address: string; city: string; latitude: number; longitude: number; mapsLink: string }
 
+export type NearbyOrigin = { label: string; latitude: number; longitude: number; source: 'hotel' | 'plan' }
+export type NearbySetup = { origins: NearbyOrigin[]; kinds: { key: string; label: string }[]; radiusesKm: number[] }
+export type NearbyResult = {
+  name: string; address: string; latitude: number; longitude: number
+  kind: string; kindLabel: string; planKind: PlanItemKind
+  distanceKm: number; distanceText: string; inPlan: boolean
+  website: string | null; openingHours: string | null; mapsLink: string
+}
+
 export type TripDetails = {
   id: string
   name: string

@@ -70,7 +70,8 @@ Używana na komputerze i w przeglądarce telefonu, często w podróży przy sła
 4. ✅ PWA i praca offline z synchronizacją.
 5. Zakładka „Plan” – aplikacja całego wyjazdu (dla obu rodzajów wyjazdu):
    a) daty wyjazdu, dni, punkty planu (godzina, opis, rodzaj, pinezka), „Do zaplanowania”, „dodaj jako koszt”;
-   b) atrakcje w pobliżu (Geoapify Places);
+   b) ✅ atrakcje w pobliżu (Geoapify Places: osobne zapytanie na rodzaj, wyniki 24 h w pamięci API, bez drobnych
+      tablic pamięci; odległość, hotel na dzień i „już w planie” liczy Domain);
    c) mapa z pinezkami (Leaflet + kafelki Geoapify), trasa dnia w Mapach Google;
    d) WhatsApp z planem dni, widok do druku / PDF, prompt dla Claude + import planu (bez płatnego API).
 6. Historia zmian (kto, co, kiedy) + wykrywanie konfliktów przy edycji offline.

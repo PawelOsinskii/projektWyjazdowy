@@ -119,4 +119,35 @@ public class ExternalClientTests
         Assert.True((await Assert.ThrowsAsync<ExternalServiceException>(() => Places(stub, key: " ").Search("x"))).NotConfigured);
         Assert.Empty(stub.Requests);
     }
+
+    [Fact]
+    public async Task Geoapify_nearby_request_and_parsing()
+    {
+        const string sample = """
+        { "type": "FeatureCollection", "features": [
+          { "properties": { "name": "Arena di Verona", "address_line1": "Arena di Verona", "address_line2": "Via Anfiteatro, 37121 Werona",
+              "categories": ["tourism", "tourism.sights"], "website": "https://www.arena.it", "opening_hours": "Tu-Su 09:00-19:00",
+              "lat": 45.439021, "lon": 10.9949316 } },
+          { "properties": { "name": "Kawiarnia", "formatted": "Kawiarnia, Piazza Bra 1", "address_line1": "Piazza Bra 1",
+              "categories": ["catering.cafe"], "website": "javascript:alert(1)", "lat": 45.4388, "lon": 10.9937 } },
+          { "properties": { "categories": ["building"], "lat": 45.43, "lon": 10.99 } },
+          { "properties": { "name": "Bez współrzędnych" } }
+        ] }
+        """;
+        var stub = new Stub(HttpStatusCode.OK, sample);
+        var found = await Places(stub).Nearby(45.439021, 10.9949316, 5000, ["tourism.sights", "catering.cafe"]);
+
+        var url = stub.Requests.Single().RequestUri!.AbsoluteUri;
+        Assert.StartsWith("https://api.geoapify.com/v2/places?", url);
+        Assert.Contains("categories=tourism.sights,catering.cafe", url);
+        Assert.Contains("filter=circle:10.994932,45.439021,5000", url);
+        Assert.Contains("bias=proximity:10.994932,45.439021", url);
+        Assert.Contains("limit=40", url);
+        Assert.Contains("conditions=named", url);
+        Assert.Equal(["Arena di Verona", "Kawiarnia"], found.Select(p => p.Name));
+        Assert.Equal(("Via Anfiteatro, 37121 Werona", "https://www.arena.it", "Tu-Su 09:00-19:00"),
+            (found[0].Address, found[0].Website, found[0].OpeningHours));
+        Assert.Equal(["tourism", "tourism.sights"], found[0].Categories);
+        Assert.Equal(("Kawiarnia, Piazza Bra 1", (string?)null), (found[1].Address, found[1].Website));
+    }
 }

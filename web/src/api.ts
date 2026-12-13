@@ -3,7 +3,7 @@ import { fetchHttp, LazyStore } from './offline/http'
 import { problem } from './offline/problem'
 import type { Request } from './offline/ops'
 import { uuid } from './offline/uuid'
-import type { Category, CostInput, FlightFields, HotelFields, Place, PlanItemFields, TripDetails, TripInput } from './types'
+import type { Category, CostInput, FlightFields, HotelFields, Place, PlanItemFields, TripDetails, TripInput, NearbySetup, NearbyResult } from './types'
 
 /** Błąd do pokazania użytkownikowi: komunikat ogólny + błędy przy konkretnych polach. */
 export class ApiError extends Error {
@@ -33,9 +33,9 @@ async function tripChange(tripId: string, op: Omit<NewOp, 'tripId'>): Promise<Tr
 }
 
 /** Tylko z siecią (usługi zewnętrzne). */
-async function online<T>(req: Request): Promise<T> {
+async function online<T>(req: Request, offline = 'Brak internetu – wpisz dane ręcznie.'): Promise<T> {
   const r = await fetchHttp(req)
-  if (r.kind === 'network') throw new ApiError('Brak internetu – wpisz dane ręcznie.')
+  if (r.kind === 'network') throw new ApiError(offline)
   if (r.kind === 'error') { const p = problem(r.status, r.data); throw new ApiError(p.message, p.fields) }
   return r.data as T
 }
@@ -104,6 +104,11 @@ export const api = {
     tripChange(tripId, { kind: 'deletePlanItem', targetId: id, label: 'Usunięcie punktu planu' }),
   movePlanItem: (tripId: string, id: string, delta: -1 | 1) =>
     tripChange(tripId, { kind: 'movePlanItem', targetId: id, body: { delta }, label: 'Kolejność planu' }),
+
+  nearbySetup: (tripId: string, day: string | null) =>
+    online<NearbySetup>({ method: 'GET', url: `/api/trips/${tripId}/nearby${day ? `?day=${day}` : ''}` }, 'Wyszukiwanie atrakcji wymaga internetu.'),
+  nearby: (tripId: string, b: { latitude: number; longitude: number; radiusKm: number; kinds: string[] }) =>
+    online<NearbyResult[]>({ method: 'POST', url: `/api/trips/${tripId}/nearby`, body: b }, 'Wyszukiwanie atrakcji wymaga internetu.'),
 
   searchPlaces: (query: string) => online<Place[]>({ method: 'POST', url: '/api/places/search', body: { query } }),
 
