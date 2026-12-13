@@ -36,9 +36,8 @@ public static class TripCalculator
     /// <summary>Wszystkie osoby: płacący + organizatorzy (ci jadą, ale nie płacą).</summary>
     public static int People(Trip t) => Payers(t) + (t.Organized ? t.Organizers : 0);
 
-    /// <summary>Kwota kosztu w złotych za jedną sztukę (euro po kursie wyjazdu, zaokrąglone do grosza).</summary>
-    public static decimal UnitPln(Cost c, Trip t) =>
-        c.InEur ? Math.Round(c.Amount * t.EurRate, 2, MidpointRounding.AwayFromZero) : c.Amount;
+    /// <summary>Kwota kosztu w złotych za jedną sztukę (waluta po kursie wyjazdu, zaokrąglone do grosza; bez kursu – 0).</summary>
+    public static decimal UnitPln(Cost c, Trip t) => ToPln(c.Amount, c.Currency, t);
 
     public static CostLine Line(Cost c, Trip t)
     {
@@ -49,9 +48,9 @@ public static class TripCalculator
 
     public static decimal TotalCost(Trip t) => t.Costs.Sum(c => Line(c, t).TotalPln);
 
-    /// <summary>Kwota w złotych (euro po kursie wyjazdu, do grosza).</summary>
-    public static decimal ToPln(decimal amount, bool inEur, Trip t) =>
-        inEur ? Math.Round(amount * t.EurRate, 2, MidpointRounding.AwayFromZero) : amount;
+    /// <summary>Kwota w złotych (waluta po kursie wyjazdu, do grosza). Waluta bez kursu liczy się jako 0 zł.</summary>
+    public static decimal ToPln(decimal amount, string currency, Trip t) =>
+        currency == Currencies.Pln ? amount : Math.Round(amount * (Currencies.RateOf(t, currency) ?? 0), 2, MidpointRounding.AwayFromZero);
 
     /// <summary>
     /// Opłacenie kosztu: do zapłaty = max(0, kwota kosztu (× osoby przy „za osobę”) − suma wpłat), w walucie kosztu.
@@ -63,7 +62,7 @@ public static class TripCalculator
         var total = c.Amount * line.Multiplier;
         var paid = c.Payments.Sum(p => p.Amount);
         var remaining = Math.Max(0, total - paid);
-        var paidPln = ToPln(paid, c.InEur, t);
+        var paidPln = ToPln(paid, c.Currency, t);
         return new(total, paid, remaining, paidPln, remaining == 0 ? 0 : Math.Max(0, line.TotalPln - paidPln));
     }
 

@@ -96,7 +96,6 @@ public static class CostSchedule
         };
     }
 
-    static string Money(decimal v, bool inEur) => v.ToString("N2", Pl) + (inEur ? " €" : " zł");
 
     /// <summary>Lista do skopiowania (WhatsApp, notatki) – pogrupowana, z sumami.</summary>
     public static string Text(Trip t, DateOnly today)
@@ -109,16 +108,16 @@ public static class CostSchedule
             sb.Append($"\n*{GroupTitle(g.Key)}*\n");
             foreach (var i in g)
             {
-                var amount = Money(i.Balance.Remaining, i.Cost.InEur);
-                if (i.Cost.InEur) amount += $" ({Money(i.Balance.RemainingPln, false)})";
+                var amount = Currencies.Format(i.Balance.Remaining, i.Cost.Currency);
+                if (i.Cost.Currency != Currencies.Pln) amount += $" ({Currencies.Format(i.Balance.RemainingPln, Currencies.Pln)})";
                 sb.Append(i.State == CostPayState.NoDate
                     ? $"• {i.Cost.Name}: {amount}\n"
                     : $"• {i.Cost.Name}: {amount} – {StateText(i)}\n");
             }
         }
-        sb.Append($"\nRazem do opłacenia: {Money(list.TotalPln, false)}\n");
+        sb.Append($"\nRazem do opłacenia: {Currencies.Format(list.TotalPln, Currencies.Pln)}\n");
         if (list.AutoPln > 0)
-            sb.Append($"w tym pobierze się automatycznie: {Money(list.AutoPln, false)}\n");
+            sb.Append($"w tym pobierze się automatycznie: {Currencies.Format(list.AutoPln, Currencies.Pln)}\n");
         return sb.ToString().TrimEnd();
     }
 
@@ -134,7 +133,7 @@ public static class CostSchedule
         string Num(decimal v) => v.ToString("0.00", Pl);
         Row("Grupa", "Rodzaj", "Nazwa", "Waluta", "Kwota", "Opłacono", "Zostało", "Zostało (zł)", "Termin", "Płatność automatyczna", "Stan");
         foreach (var i in ToPay(t, today).Items)
-            Row(GroupTitle(i.Group), names.GetValueOrDefault(i.Cost.CategoryId, ""), i.Cost.Name, i.Cost.InEur ? "EUR" : "PLN",
+            Row(GroupTitle(i.Group), names.GetValueOrDefault(i.Cost.CategoryId, ""), i.Cost.Name, i.Cost.Currency,
                 Num(i.Balance.Total), Num(i.Balance.Paid), Num(i.Balance.Remaining), Num(i.Balance.RemainingPln),
                 i.Cost.DueDate?.ToString("yyyy-MM-dd") ?? "", i.Cost.AutoPay ? "tak" : "nie", StateText(i));
         return sb.ToString();

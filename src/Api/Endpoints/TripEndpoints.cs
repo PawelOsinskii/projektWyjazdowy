@@ -56,8 +56,8 @@ public static class TripEndpoints
             v.Error("plannedPayers", n.Organized ? "Liczba płacących musi wynosić co najmniej 1." : "Liczba osób musi wynosić co najmniej 1.");
         if (n.PlannedPayers > 10_000) v.Error("plannedPayers", "Za duża liczba osób.");
         if (n.Organizers is < 0 or > 10_000) v.Error("organizers", "Liczba organizatorów nie może być ujemna.");
-        if (n.EurRate is { } rate && (rate <= 0 || rate > 1000 || decimal.Round(rate, 4) != rate))
-            v.Error("eurRate", "Kurs euro musi być większy od zera (najwyżej 4 miejsca po przecinku).");
+        if (n.EurRate is { } rate && (rate <= 0 || rate > 1000 || decimal.Round(rate, 6) != rate))
+            v.Error("eurRate", "Kurs euro musi być większy od zera (najwyżej 6 miejsc po przecinku).");
         v.NotNegative("pricePerPerson", n.PricePerPerson, "Cena od osoby");
         v.NotNegative("targetProfit", n.TargetProfit, "Zakładany zysk");
         if (n.EndDate < n.StartDate) v.Error("endDate", "Koniec wyjazdu nie może być przed początkiem.");
@@ -71,7 +71,8 @@ public static class TripEndpoints
         t.Name = n.Name!.Trim();
         t.PlannedPayers = n.PlannedPayers;
         t.Organizers = t.Organized ? n.Organizers : 0;
-        t.EurRate = n.EurRate ?? t.EurRate;
+        // Zgodność wstecz (stare zmiany z kolejki offline): kurs euro przy wyjeździe.
+        if (n.EurRate is { } eur && eur != t.EurRate) t.EurRate = eur;
         t.PricePerPerson = n.PricePerPerson ?? t.PricePerPerson;
         t.TargetProfit = n.TargetProfit ?? t.TargetProfit;
         t.StartDate = n.StartDate;

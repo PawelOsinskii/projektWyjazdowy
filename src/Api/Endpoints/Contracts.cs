@@ -13,7 +13,11 @@ public record TripInput(string? Name, bool Organized, int PlannedPayers, int Org
 
 /// <summary>Pusta nazwa = nazwa rodzaju.</summary>
 public record CostInput(Guid CategoryId, string? Name, decimal Amount, bool InEur, bool PerPerson, Guid? Id = null,
-    DateOnly? DueDate = null, bool AutoPay = false);
+    DateOnly? DueDate = null, bool AutoPay = false, string? Currency = null)
+{
+    /// <summary>Waluta kosztu; stare zmiany z kolejki offline mają tylko InEur.</summary>
+    public string EffectiveCurrency => Currency is null ? (InEur ? "EUR" : Domain.Currencies.Pln) : Domain.Currencies.Normalize(Currency);
+}
 
 /// <summary>AmountDue = null – obowiązuje cena od osoby wyjazdu. FlightIds = null – loty bez zmian.</summary>
 public record ParticipantInput(string? FullName, decimal? AmountDue, Guid[]? FlightIds = null, Guid? Id = null);
@@ -50,22 +54,22 @@ public record PeriodDto(DateOnly? Start, DateOnly? End, string Status)
 }
 
 public record TripDetails(Guid Id, string Name, bool Organized, int PlannedPayers, int Organizers,
-    decimal EurRate, decimal PricePerPerson, decimal TargetProfit, Summary Summary,
+    decimal PricePerPerson, decimal TargetProfit, Summary Summary,
     IEnumerable<CostDto> Costs, IEnumerable<ParticipantDto> Participants,
     IEnumerable<FlightDto> Flights, IEnumerable<HotelDto> Hotels,
     DateOnly? StartDate, DateOnly? EndDate, DateOnly? SuggestedStart, DateOnly? SuggestedEnd,
     IEnumerable<DateOnly> Days, IEnumerable<PlanItemDto> PlanItems, ToPayDto ToPay, IEnumerable<DayRouteDto> DayRoutes,
-    PeriodDto Period)
+    PeriodDto Period, IEnumerable<RateDto> Rates, IEnumerable<string> MissingRates, IEnumerable<CurrencyDto> Currencies)
 {
     public static TripDetails From(Trip t, IReadOnlyCollection<CostCategory> categories, DateOnly today) => new(
-        t.Id, t.Name, t.Organized, t.PlannedPayers, t.Organizers, t.EurRate, t.PricePerPerson, t.TargetProfit,
+        t.Id, t.Name, t.Organized, t.PlannedPayers, t.Organizers, t.PricePerPerson, t.TargetProfit,
         TripCalculator.Summarize(t),
         TripCalculator.SortedCosts(t, categories).Select(l =>
         {
             var b = TripCalculator.CostBalance(l.Cost, t);
             return new CostDto(
                 l.Cost.Id, l.Cost.CategoryId, categories.FirstOrDefault(c => c.Id == l.Cost.CategoryId)?.Name ?? "",
-                l.Cost.Name, l.Cost.Amount, l.Cost.InEur, l.Cost.PerPerson, l.UnitPln, l.Multiplier, l.TotalPln,
+                l.Cost.Name, l.Cost.Amount, l.Cost.Currency, l.Cost.PerPerson, l.UnitPln, l.Multiplier, l.TotalPln,
                 b.Total, b.Paid, b.Remaining, b.PaidPln, b.RemainingPln,
                 l.Cost.Payments.OrderBy(x => x.PaidOn).Select(x => new PaymentDto(x.Id, x.Amount, x.PaidOn)),
                 l.Cost.DueDate, l.Cost.AutoPay, Camel(CostSchedule.State(l.Cost, t, today)));
@@ -89,7 +93,11 @@ public record TripDetails(Guid Id, string Name, bool Organized, int PlannedPayer
         ToPayDto.From(CostSchedule.ToPay(t, today)),
         Itinerary.Days(t).Select(d => DayRoute.For(t, d)).Where(r => r.Link is not null)
             .Select(r => new DayRouteDto(r.Date, r.Link!, r.Stops.Count, r.Skipped)),
-        PeriodDto.From(TripPeriod.Of(t, today)));
+        PeriodDto.From(TripPeriod.Of(t, today)),
+        Domain.Currencies.All.Join(t.Rates, c => c.Code, r => r.Code,
+            (c, r) => new RateDto(c.Code, c.Name, c.Symbol, r.Rate, r.NbpDate, Domain.Currencies.Used(t).Contains(c.Code))),
+        Domain.Currencies.Missing(t),
+        Domain.Currencies.All.Select(c => new CurrencyDto(c.Code, c.Name, c.Symbol, c.Popular)));
 
     static string Camel<T>(T e) where T : Enum { var s = e.ToString(); return char.ToLowerInvariant(s[0]) + s[1..]; }
     internal static string CamelName<T>(T e) where T : Enum => Camel(e);
@@ -108,7 +116,7 @@ public record ToPayItemDto(Guid CostId, string Group, string GroupTitle);
 /// <summary>Trasa dnia w Mapach Google (Skipped – przystanki, które nie zmieściły się w linku).</summary>
 public record DayRouteDto(DateOnly Date, string Link, int Stops, int Skipped);
 
-public record CostDto(Guid Id, Guid CategoryId, string CategoryName, string Name, decimal Amount, bool InEur,
+public record CostDto(Guid Id, Guid CategoryId, string CategoryName, string Name, decimal Amount, string Currency,
     bool PerPerson, decimal UnitPln, int Multiplier, decimal TotalPln,
     decimal Total, decimal Paid, decimal Remaining, decimal PaidPln, decimal RemainingPln, IEnumerable<PaymentDto> Payments,
     DateOnly? DueDate, bool AutoPay, string PayState);
@@ -175,3 +183,11 @@ public record ImportedItemDto(DateOnly? Date, TimeOnly? Time, string Title, stri
 public record ImportPreviewDto(IEnumerable<ImportedItemDto> Items, IEnumerable<string> Warnings);
 /// <summary>Po imporcie: szczegóły wyjazdu, ile punktów dodano, ile dostało pinezkę i uwagi.</summary>
 public record ImportDoneDto(TripDetails Trip, int Added, int Pinned, IEnumerable<string> Warnings);
+
+// --- Waluty ---
+
+public record NbpRefreshInput(string[]? Codes = null);
+public record RateInput(decimal? Rate);
+/// <summary>Kurs waluty w wyjeździe; NbpDate null – wpisany ręcznie; InUse – waluta użyta w kosztach.</summary>
+public record RateDto(string Code, string Name, string Symbol, decimal Rate, DateOnly? NbpDate, bool InUse);
+public record CurrencyDto(string Code, string Name, string Symbol, bool Popular);

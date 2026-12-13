@@ -1,12 +1,18 @@
 // Tylko formatowanie i odczyt pól – żadnych obliczeń biznesowych (te są w Domain).
 
-const pln = new Intl.NumberFormat('pl-PL', { style: 'currency', currency: 'PLN' })
-const eur = new Intl.NumberFormat('pl-PL', { style: 'currency', currency: 'EUR' })
+const formats = new Map<string, Intl.NumberFormat>()
+const format = (currency: string) => {
+  let f = formats.get(currency)
+  if (!f) formats.set(currency, f = new Intl.NumberFormat('pl-PL', { style: 'currency', currency }))
+  return f
+}
 
 const rateFormat = new Intl.NumberFormat('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 4 })
-export const rate = (v: number) => rateFormat.format(v)
+const rateFormat6 = new Intl.NumberFormat('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 6 })
+export const rate = (v: number) => (v < 0.1 ? rateFormat6 : rateFormat).format(v)
 
-export const money = (v: number, inEur = false) => (inEur ? eur : pln).format(v)
+/** Kwota w walucie (domyślnie złote): „1 234,50 zł”, „953,40 €”, „1 200,00 DKK”. */
+export const money = (v: number, currency = 'PLN') => format(currency || 'PLN').format(v)
 
 /** Kwota w polu tekstowym: akceptuje przecinek i spacje. Puste → null, niepoprawne → NaN. */
 export function parseAmount(text: string): number | null {

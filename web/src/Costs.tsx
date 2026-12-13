@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { api, ApiError } from './api'
 import { amountText, copyText, dateValue, formatDate, money, rate, today } from './format'
+import { CurrencySelect, RateNote, symbolOf } from './Currency'
 import type { Category, Cost, TripDetails } from './types'
 import { Field, FormError, readAmount, Segmented, amountProps, useSubmit } from './ui'
 import { PaymentList } from './Payments'
@@ -45,7 +46,7 @@ export function Costs(props: Props) {
           <span className="muted small block">{c.pending ? <span className="pending-tag">czeka na wysłanie</span> : costDetail(c)}</span>
           {!c.pending && <PaidStatus cost={c} />}
         </span>
-        <strong className="nowrap">{c.pending ? money(c.amount, c.inEur) : money(remaining ? c.remainingPln : c.totalPln)}</strong>
+        <strong className="nowrap">{c.pending ? money(c.amount, c.currency) : money(remaining ? c.remainingPln : c.totalPln)}</strong>
       </button>
       {!c.pending && c.remaining > 0 && (
         // Płatność automatyczna po terminie: „Pobrano” z dniem pobrania z karty; inaczej „Opłacone” z dzisiejszą datą.
@@ -102,7 +103,12 @@ export function Costs(props: Props) {
         </>
       )}
       </>}
-      <p className="muted small">Kurs euro: 1 € = {rate(trip.eurRate)} zł (zmienisz w Ustawieniach)</p>
+      {trip.missingRates?.length > 0 && (
+        <p className="error small">Brak kursu: {trip.missingRates.join(', ')} – koszty w tej walucie liczą się jako 0 zł. Uzupełnij w Ustawieniach.</p>
+      )}
+      {trip.rates?.filter(r => r.inUse).length > 0 && (
+        <p className="muted small">Kursy: {trip.rates.filter(r => r.inUse).map(r => `1 ${r.symbol} = ${rate(r.rate)} zł`).join(' · ')} (zmienisz w Ustawieniach)</p>
+      )}
     </section>
   )
 }
@@ -121,7 +127,7 @@ function PaidStatus({ cost: c }: { cost: Cost }) {
   const late = c.payState === 'overdue' || c.payState === 'awaitingConfirmation'
   return (
     <span className={`paid-tag block ${late ? 'late' : c.paid === 0 ? 'none' : 'part'}`}>
-      {c.paid === 0 ? 'nieopłacone' : <>zostało {money(c.remaining, c.inEur)}{c.inEur && ` (${money(c.remainingPln)})`}</>}
+      {c.paid === 0 ? 'nieopłacone' : <>zostało {money(c.remaining, c.currency)}{c.currency !== 'PLN' && ` (${money(c.remainingPln)})`}</>}
       {when}
     </span>
   )
@@ -191,7 +197,7 @@ function CostPayments({ trip, cost: c, onTrip }: { trip: TripDetails; cost: Cost
   // Płatność automatyczna po terminie: domyślnie dzień pobrania z karty.
   const [date, setDate] = useState(c.autoPay && c.dueDate && c.dueDate <= today() ? c.dueDate : today())
   const pay = useSubmit()
-  const cur = (v: number) => money(v, c.inEur)
+  const cur = (v: number) => money(v, c.currency)
 
   return (
     <div className="card form">
@@ -202,7 +208,7 @@ function CostPayments({ trip, cost: c, onTrip }: { trip: TripDetails; cost: Cost
           <p className="small">
             Opłacono {cur(c.paid)} z {cur(c.total)}
             {c.remaining > 0
-              ? <> · zostało <strong>{cur(c.remaining)}</strong>{c.inEur && ` (${money(c.remainingPln)})`}</>
+              ? <> · zostało <strong>{cur(c.remaining)}</strong>{c.currency !== 'PLN' && ` (${money(c.remainingPln)})`}</>
               : <span className="positive"> · opłacone w całości ✓</span>}
           </p>
         )}
@@ -213,7 +219,7 @@ function CostPayments({ trip, cost: c, onTrip }: { trip: TripDetails; cost: Cost
       {(c.remaining > 0 || c.pending) && (
         <>
           <div className="grid2">
-            <Field label={`Kwota wpłaty (${c.inEur ? '€' : 'zł'})`} error={pay.field('amount')}>
+            <Field label={`Kwota wpłaty (${symbolOf(trip, c.currency)})`} error={pay.field('amount')}>
               <input {...amountProps} value={amount} onChange={e => setAmount(e.target.value)} />
             </Field>
             <Field label="Data" error={pay.field('paidOn')}>
@@ -243,7 +249,7 @@ function CostPayments({ trip, cost: c, onTrip }: { trip: TripDetails; cost: Cost
 }
 
 function costDetail(c: Cost) {
-  const amount = money(c.amount, c.inEur) + (c.inEur ? ` (${money(c.unitPln)})` : '')
+  const amount = money(c.amount, c.currency) + (c.currency !== 'PLN' ? ` (${money(c.unitPln)})` : '')
   return c.perPerson ? `${amount} × ${c.multiplier} os.` : `${amount} za grupę`
 }
 
@@ -255,7 +261,7 @@ function CostForm(props: Props & { cost?: Cost; onClose: () => void }) {
   const [newCategory, setNewCategory] = useState('')
   const [name, setName] = useState(cost?.name ?? '')
   const [amount, setAmount] = useState(amountText(cost?.amount))
-  const [inEur, setInEur] = useState(cost?.inEur ?? false)
+  const [currency, setCurrency] = useState(cost?.currency ?? 'PLN')
   const [perPerson, setPerPerson] = useState(cost?.perPerson ?? false)
   const [dueDate, setDueDate] = useState(cost?.dueDate ?? '')
   const [autoPay, setAutoPay] = useState(cost?.autoPay ?? false)
@@ -278,7 +284,7 @@ function CostForm(props: Props & { cost?: Cost; onClose: () => void }) {
         e.preventDefault()
         s.run(async () => {
           props.onTrip(await api.saveCost(trip.id, cost?.id, {
-            categoryId, name, amount: readAmount('amount', amount, true)!, inEur, perPerson,
+            categoryId, name, amount: readAmount('amount', amount, true)!, currency, perPerson,
             dueDate: dateValue(dueDate), autoPay,
           }))
           props.onClose()
@@ -310,11 +316,12 @@ function CostForm(props: Props & { cost?: Cost; onClose: () => void }) {
       </Field>
 
       <div className="grid2">
-        <Field label={`Kwota (${inEur ? '€' : 'zł'})`} error={s.field('amount')}>
+        <Field label={`Kwota (${symbolOf(trip, currency)})`} error={s.field('amount')}>
           <input {...amountProps} value={amount} onChange={e => setAmount(e.target.value)} required />
         </Field>
-        <Segmented label="Waluta" value={inEur} onChange={setInEur} options={[[false, 'PLN'], [true, 'EUR']]} />
+        <CurrencySelect trip={trip} value={currency} onChange={setCurrency} error={s.field('currency')} />
       </div>
+      <RateNote trip={trip} code={currency} />
 
       <Segmented label="Liczony" value={perPerson} onChange={setPerPerson}
         options={[[false, 'Za grupę'], [true, `Za osobę (×${trip.summary.people})`]]} />

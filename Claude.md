@@ -29,7 +29,8 @@ Używana na komputerze i w przeglądarce telefonu, często w podróży przy sła
 - Płacący = max(planowana liczba płacących, liczba uczestników na liście).
 - Organizatorzy jadą, ale nie płacą. Przykład: 8 płacących + 2 organizatorów = 10 osób, koszty dzielą się na 8.
 - Koszt „za osobę” mnoży się przez wszystkie osoby (płacący + organizatorzy). Koszt „za grupę” liczy się raz.
-- Koszt w euro przeliczany po kursie wyjazdu (na razie wpisywanym ręcznie, później z API NBP).
+- Koszt w dowolnej walucie z tabeli A NBP przeliczany po kursie wyjazdu (jeden kurs na walutę na wyjazd, zaokrąglenie do grosza).
+  Kurs pobiera się sam z NBP przy pierwszym koszcie w walucie; można go odświeżyć z NBP albo wpisać ręcznie. Waluta bez kursu = 0 zł + ostrzeżenie.
 - Uczestnik ma indywidualną kwotę do zapłaty; jeśli jej nie ma, obowiązuje cena od osoby wyjazdu.
 - Wpłaty to osobne rekordy (kwota, data), nie jedna suma.
 - „Opłacone” z listy (koszt, uczestnik) = wpłata na całą resztę z dzisiejszą datą; datę wpłaty można potem zmienić.
@@ -48,7 +49,7 @@ Używana na komputerze i w przeglądarce telefonu, często w podróży przy sła
 1. Lista wyjazdów, dodawanie z wyborem rodzaju, usuwanie z potwierdzeniem.
 2. Koszty: rodzaj (słownik: Loty, Nocleg, Paliwo i opłaty, Transport na miejscu, Bilety, Jedzenie,
    Ubezpieczenie, Inne + własne rodzaje dodawane przez użytkownika), własna nazwa (np. „Lot dla Andrzeja”),
-   kwota, waluta PLN/EUR, za grupę lub za osobę. Edycja, usuwanie, sortowanie po rodzaju.
+   kwota, waluta (PLN, EUR i inne z NBP), za grupę lub za osobę. Edycja, usuwanie, sortowanie po rodzaju.
 3. Uczestnicy (tylko wyjazd organizowany): imię i nazwisko, kwota do zapłaty, wpłaty.
    Lista pokazuje wpłacono / do zapłaty. Szczegóły uczestnika: edycja, przypięcie do lotów wyjazdu (kilka).
 4. Szczegóły wyjazdu: loty (numer, trasa, data i godzina) i kilka hoteli (nazwa, miasto, adres, link do Map Google).
@@ -82,5 +83,5 @@ Używana na komputerze i w przeglądarce telefonu, często w podróży przy sła
 8. Logowanie i zespoły (każdy użytkownik zespołu ma pełne prawa) – dopiero przed wystawieniem na serwer.
 
 ## Później
-Kurs euro z API NBP, dodawanie do kalendarza (.ics) terminów płatności i punktów planu, automatyczne układanie atrakcji w dni (wg odległości), pogoda, godziny otwarcia,
+Dodawanie do kalendarza (.ics) terminów płatności i punktów planu, automatyczne układanie atrakcji w dni (wg odległości), pogoda, godziny otwarcia,
 PDF generowany na serwerze, eksport do Google My Maps (KML).

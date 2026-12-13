@@ -37,11 +37,15 @@ namespace Api.Data.Migrations
                     b.Property<Guid>("CategoryId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasDefaultValue("PLN");
+
                     b.Property<DateOnly?>("DueDate")
                         .HasColumnType("date");
-
-                    b.Property<bool>("InEur")
-                        .HasColumnType("boolean");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -386,10 +390,6 @@ namespace Api.Data.Migrations
                     b.Property<DateOnly?>("EndDate")
                         .HasColumnType("date");
 
-                    b.Property<decimal>("EurRate")
-                        .HasPrecision(12, 4)
-                        .HasColumnType("numeric(12,4)");
-
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -504,6 +504,35 @@ namespace Api.Data.Migrations
                         .HasForeignKey("TripId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Domain.Trip", b =>
+                {
+                    b.OwnsMany("Domain.CurrencyRate", "Rates", b1 =>
+                        {
+                            b1.Property<Guid>("TripId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<string>("Code")
+                                .HasMaxLength(3)
+                                .HasColumnType("character varying(3)");
+
+                            b1.Property<DateOnly?>("NbpDate")
+                                .HasColumnType("date");
+
+                            b1.Property<decimal>("Rate")
+                                .HasPrecision(14, 6)
+                                .HasColumnType("numeric(14,6)");
+
+                            b1.HasKey("TripId", "Code");
+
+                            b1.ToTable("TripRates", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("TripId");
+                        });
+
+                    b.Navigation("Rates");
                 });
 
             modelBuilder.Entity("ParticipantFlight", b =>

@@ -151,3 +151,15 @@ public class ExternalClientTests
         Assert.Equal(("Kawiarnia, Piazza Bra 1", (string?)null), (found[1].Address, found[1].Website));
     }
 }
+
+public class NbpParseTests
+{
+    [Fact]
+    public void Reads_mid_rate_and_table_date()
+    {
+        var r = Api.External.NbpRates.Parse("dkk",
+            """{"table":"A","currency":"korona duńska","code":"DKK","rates":[{"no":"241/A/NBP/2026","effectiveDate":"2026-12-11","mid":0.5992}]}""");
+        Assert.Equal(new Api.External.NbpRate("DKK", 0.5992m, new DateOnly(2026, 12, 11)), r);
+        Assert.Throws<Api.External.ExternalServiceException>(() => Api.External.NbpRates.Parse("x", "{}"));
+    }
+}

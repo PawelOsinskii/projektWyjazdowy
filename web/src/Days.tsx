@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { api } from './api'
+import { CurrencySelect } from './Currency'
 import { NearbyPanel } from './Nearby'
 import { amountText, dateValue, timeText, timeValue } from './format'
 import type { Category, PlanItem, PlanItemFields, PlanItemKind, Place, TripDetails } from './types'
@@ -142,7 +143,7 @@ function DatesCard({ trip, onTrip }: { trip: TripDetails; onTrip: (t: TripDetail
       e.preventDefault()
       s.run(async () => onTrip(await api.updateTrip(trip.id, {
         name: trip.name, organized: trip.organized, plannedPayers: trip.plannedPayers, organizers: trip.organizers,
-        eurRate: trip.eurRate, pricePerPerson: trip.pricePerPerson, targetProfit: trip.targetProfit,
+        pricePerPerson: trip.pricePerPerson, targetProfit: trip.targetProfit,
         startDate: dateValue(start), endDate: dateValue(end),
       })))
     }}>
@@ -207,7 +208,7 @@ function ItemForm(props: Props & { item?: PlanItem; date?: string | null; onClos
   const [asCost, setAsCost] = useState(false)
   const [costAmount, setCostAmount] = useState('')
   const [perPerson, setPerPerson] = useState(true)
-  const [inEur, setInEur] = useState(false)
+  const [currency, setCurrency] = useState('PLN')
   const s = useSubmit()
   const del = useSubmit()
   const search = useSubmit()
@@ -227,7 +228,7 @@ function ItemForm(props: Props & { item?: PlanItem; date?: string | null; onClos
         let d = await api.savePlanItem(trip.id, item?.id, { ...f, link: f.link?.trim() || null })
         if (amount !== null) {
           const category = props.categories.find(c => c.name === costCategoryFor[f.kind]) ?? props.categories.find(c => c.name === 'Inne')
-          d = await api.saveCost(trip.id, undefined, { categoryId: category!.id, name: f.title.trim(), amount, inEur, perPerson, dueDate: null, autoPay: false })
+          d = await api.saveCost(trip.id, undefined, { categoryId: category!.id, name: f.title.trim(), amount, currency, perPerson, dueDate: null, autoPay: false })
         }
         props.onTrip(d)
         props.onClose()
@@ -320,7 +321,7 @@ function ItemForm(props: Props & { item?: PlanItem; date?: string | null; onClos
           <Field label="Kwota" error={s.field('costAmount') ?? s.field('amount')}>
             <input {...amountProps} value={costAmount} onChange={e => setCostAmount(e.target.value)} />
           </Field>
-          <Segmented label="Waluta" value={inEur} options={[[false, 'PLN'], [true, 'EUR']]} onChange={setInEur} />
+          <CurrencySelect trip={trip} value={currency} onChange={setCurrency} error={s.field('currency')} />
           <Segmented label="Liczona" value={perPerson} options={[[true, 'za osobę'], [false, 'za grupę']]} onChange={setPerPerson} />
         </div>
       )}

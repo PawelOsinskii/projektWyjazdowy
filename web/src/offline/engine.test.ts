@@ -8,10 +8,10 @@ const summary = { payers: 8, people: 10, totalCost: 100, costPerPayer: 12.5, exp
   outstanding: 0, profitToday: 0, profitAtFullPayment: 0, suggestedPrice: 0, costsPaid: 0, costsToPay: 0 }
 
 const trip = (patch: Partial<TripDetails> = {}): TripDetails => ({
-  id: 't1', name: 'Narty', organized: true, plannedPayers: 8, organizers: 2, eurRate: 4.3, pricePerPerson: 700,
+  id: 't1', name: 'Narty', organized: true, plannedPayers: 8, organizers: 2, pricePerPerson: 700,
   targetProfit: 0, summary, costs: [], participants: [], flights: [], hotels: [],
   startDate: null, endDate: null, suggestedStart: null, suggestedEnd: null, days: [], planItems: [], toPay: { items: [], autoPln: 0, manualPln: 0, totalPln: 0 }, dayRoutes: [],
-  period: { start: null, end: null, status: 'noDates' }, ...patch,
+  period: { start: null, end: null, status: 'noDates' }, rates: [], missingRates: [], currencies: [], ...patch,
 })
 
 const categories = [{ id: 'c-loty', name: 'Loty', builtIn: true, inUse: false }]
@@ -30,7 +30,7 @@ class FakeNet {
 
 const cost = (name: string, id?: string) => ({
   kind: 'saveCost' as const, tripId: 't1', targetId: id ?? name, isNew: !id, label: `Koszt ${name}`,
-  body: { categoryId: 'c-loty', name, amount: 100, inEur: true, perPerson: false },
+  body: { categoryId: 'c-loty', name, amount: 100, currency: 'EUR', perPerson: false },
 })
 
 describe('SyncEngine', () => {
@@ -49,7 +49,7 @@ describe('SyncEngine', () => {
 
   it('online: wysyła od razu i zapisuje odpowiedź serwera', async () => {
     const fromServer = trip({ costs: [{ id: 'k1', categoryId: 'c-loty', categoryName: 'Loty', name: 'Lot', amount: 100,
-      inEur: true, perPerson: false, unitPln: 430, multiplier: 1, totalPln: 430,
+      currency: 'EUR', perPerson: false, unitPln: 430, multiplier: 1, totalPln: 430,
       total: 100, paid: 0, remaining: 100, paidPln: 0, remainingPln: 430, payments: [],
       dueDate: null, autoPay: false, payState: 'noDate' }] })
     net.respond = () => ({ kind: 'ok', status: 200, data: fromServer })
@@ -219,7 +219,7 @@ describe('podgląd planu offline', () => {
 })
 
 describe('podgląd wpłat na koszt offline', () => {
-  const cost = { id: 'k1', categoryId: 'c', categoryName: 'Nocleg', name: 'Hotel', amount: 1362, inEur: true, perPerson: false,
+  const cost = { id: 'k1', categoryId: 'c', categoryName: 'Nocleg', name: 'Hotel', amount: 1362, currency: 'EUR', perPerson: false,
     unitPln: 5788.5, multiplier: 1, totalPln: 5788.5, total: 1362, paid: 408.6, remaining: 953.4, paidPln: 1736.55, remainingPln: 4051.95,
     payments: [{ id: 'p1', amount: 408.6, paidOn: '2026-12-01' }], dueDate: '2027-01-15', autoPay: true, payState: 'autoScheduled' as const }
   const op = (kind: Op['kind'], targetId: string, body?: unknown): Op =>
@@ -232,7 +232,7 @@ describe('podgląd wpłat na koszt offline', () => {
   })
 
   it('edycja offline zachowuje termin i płatność automatyczną', () => {
-    const r = applyToTrip(trip({ costs: [cost] }), { ...op('saveCost', 'k1', { categoryId: 'c', name: 'Hotel', amount: 1362, inEur: true,
+    const r = applyToTrip(trip({ costs: [cost] }), { ...op('saveCost', 'k1', { categoryId: 'c', name: 'Hotel', amount: 1362, currency: 'EUR',
       perPerson: false, dueDate: '2027-02-15', autoPay: true }), parentId: undefined }, [])
     expect(r.costs[0]).toMatchObject({ dueDate: '2027-02-15', autoPay: true, pending: true, payments: cost.payments })
   })
@@ -264,5 +264,16 @@ describe('podgląd wpłat na koszt offline', () => {
     expect(request(op('addCostPayment', 'p3', { amount: 10, paidOn: '2027-01-01' }))).toEqual(
       { method: 'POST', url: '/api/trips/t1/costs/k1/payments', body: { amount: 10, paidOn: '2027-01-01', id: 'p3' } })
     expect(request(op('payCostRest', 'p4', { paidOn: '2027-01-01' })).url).toBe('/api/trips/t1/costs/k1/payments/rest')
+  })
+})
+
+describe('kursy walut offline', () => {
+  const op = (kind: Op['kind'], targetId: string, body?: unknown): Op =>
+    ({ kind, tripId: 't1', targetId, body, label: '', createdAt: '', status: 'pending' })
+  it('kurs wpisany ręcznie idzie do kolejki jako PUT i od razu widać go w podglądzie', () => {
+    const o = op('setRate', 'DKK', { rate: 0.6 })
+    expect(request({ ...o, tripId: 't1' })).toEqual({ method: 'PUT', url: '/api/trips/t1/rates/DKK', body: { rate: 0.6 } })
+    const d = applyToTrip(trip({ currencies: [{ code: 'DKK', name: 'korona duńska', symbol: 'DKK', popular: true }] }), o, [])
+    expect(d.rates).toEqual([{ code: 'DKK', name: 'korona duńska', symbol: 'DKK', inUse: false, rate: 0.6, nbpDate: null, pending: true }])
   })
 })

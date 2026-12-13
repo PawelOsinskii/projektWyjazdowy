@@ -59,3 +59,22 @@ public class FakeMapTiles : IMapTiles
     public Task<byte[]> Tile(int z, int x, int y, CancellationToken ct = default) =>
         z == 19 ? throw new ExternalServiceException("Wyczerpany dzienny limit map Geoapify.") : Task.FromResult(Png);
 }
+
+/// <summary>Kursy NBP: EUR 4,30, DKK 0,5712, USD 4,0185; CLP – serwer NBP nie odpowiada.</summary>
+public class FakeNbpRates : INbpRates
+{
+    public static readonly DateOnly TableDate = new(2027, 1, 8);
+    public int Calls;
+
+    public Task<NbpRate> Mid(string code, CancellationToken ct = default)
+    {
+        Interlocked.Increment(ref Calls);
+        return code switch
+        {
+            "EUR" => Task.FromResult(new NbpRate("EUR", 4.30m, TableDate)),
+            "DKK" => Task.FromResult(new NbpRate("DKK", 0.5712m, TableDate)),
+            "USD" => Task.FromResult(new NbpRate("USD", 4.0185m, TableDate)),
+            _ => throw new ExternalServiceException("Serwer NBP nie odpowiada – wpisz kurs ręcznie."),
+        };
+    }
+}

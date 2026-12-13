@@ -10,7 +10,15 @@ public class Trip
     public int PlannedPayers { get; set; }
     /// <summary>Organizatorzy jadą, ale nie płacą. Tylko wyjazd organizowany.</summary>
     public int Organizers { get; set; }
-    public decimal EurRate { get; set; } = 4.30m;
+    /// <summary>Kursy walut kosztów (zł za 1 jednostkę).</summary>
+    public List<CurrencyRate> Rates { get; set; } = [];
+
+    /// <summary>Skrót do kursu euro (testy i zgodność wstecz); nie jest osobno zapisywany w bazie.</summary>
+    public decimal EurRate
+    {
+        get => Currencies.RateOf(this, "EUR") ?? 0;
+        set => Currencies.SetRate(this, "EUR", value, null);
+    }
     public decimal PricePerPerson { get; set; }
     /// <summary>Zakładany zysk – podstawa sugerowanej ceny.</summary>
     public decimal TargetProfit { get; set; }
@@ -30,9 +38,17 @@ public class Cost
     public Guid CategoryId { get; set; } = CostCategory.OtherId;
     public CostCategory? Category { get; set; }
     public string Name { get; set; } = "";
-    /// <summary>Kwota w walucie kosztu (PLN albo EUR).</summary>
+    /// <summary>Kwota w walucie kosztu.</summary>
     public decimal Amount { get; set; }
-    public bool InEur { get; set; }
+    /// <summary>Kod waluty (PLN, EUR, DKK…), przeliczana po kursie wyjazdu.</summary>
+    public string Currency { get; set; } = Currencies.Pln;
+
+    /// <summary>Skrót: koszt w euro (testy i zgodność wstecz); nie jest osobno zapisywany w bazie.</summary>
+    public bool InEur
+    {
+        get => Currency == "EUR";
+        set => Currency = value ? "EUR" : Currencies.Pln;
+    }
     /// <summary>true – kwota za każdą osobę (płacący + organizatorzy); false – raz za grupę.</summary>
     public bool PerPerson { get; set; }
     /// <summary>Wpłaty na ten koszt (np. zaliczka i dopłata) – w walucie kosztu.</summary>

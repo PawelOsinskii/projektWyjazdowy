@@ -144,7 +144,7 @@ function CostsBlock({ trip }: { trip: TripDetails }) {
           {trip.costs.map(c => (
             <tr key={c.id}>
               <td>{c.name} <span className="muted small">· {c.categoryName}</span></td>
-              <td className="right nowrap">{money(c.totalPln)}{c.inEur && <span className="block small muted">{money(c.total, true)}</span>}</td>
+              <td className="right nowrap">{money(c.totalPln)}{c.currency !== 'PLN' && <span className="block small muted">{money(c.total, c.currency)}</span>}</td>
               <td className="right nowrap">{c.remaining > 0 ? money(c.remainingPln) : '✓'}</td>
             </tr>
           ))}

@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { api } from './api'
 import { amountText, dateValue, formatDate } from './format'
-import type { Category, TripDetails } from './types'
+import { CurrencySelect } from './Currency'
+import type { Category, Rate, TripDetails } from './types'
 import { Field, FormError, readAmount, readCount, amountProps, useSubmit } from './ui'
 
 type Props = {
@@ -16,7 +17,6 @@ export function Settings({ trip, categories, onTrip, onCategories }: Props) {
   const [payers, setPayers] = useState(String(trip.plannedPayers))
   const [organizers, setOrganizers] = useState(String(trip.organizers))
   const [price, setPrice] = useState(amountText(trip.pricePerPerson))
-  const [rate, setRate] = useState(amountText(trip.eurRate))
   const [profit, setProfit] = useState(amountText(trip.targetProfit))
   const [start, setStart] = useState(trip.startDate ?? '')
   const [end, setEnd] = useState(trip.endDate ?? '')
@@ -37,7 +37,6 @@ export function Settings({ trip, categories, onTrip, onCategories }: Props) {
             organized: trip.organized,
             plannedPayers: readCount('plannedPayers', payers),
             organizers: trip.organized ? readCount('organizers', organizers) : 0,
-            eurRate: readAmount('eurRate', rate, true)!,
             pricePerPerson: trip.organized ? readAmount('pricePerPerson', price, false) ?? 0 : 0,
             targetProfit: trip.organized ? readAmount('targetProfit', profit, false) ?? 0 : 0,
             startDate: dateValue(start),
@@ -83,13 +82,12 @@ export function Settings({ trip, categories, onTrip, onCategories }: Props) {
             Użyj dat z lotów i hoteli ({formatDate(trip.suggestedStart)}–{formatDate(trip.suggestedEnd ?? trip.suggestedStart)})
           </button>
         )}
-        <Field label="Kurs euro (zł za 1 €)" error={s.field('eurRate')}>
-          <input {...amountProps} placeholder="4,30" value={rate} onChange={e => setRate(e.target.value)} />
-        </Field>
         <FormError error={s.error} />
         {saved && !s.error && <p className="positive small" role="status">Zapisano.</p>}
         <button className="primary wide" disabled={s.busy}>{s.busy ? 'Zapisywanie…' : 'Zapisz'}</button>
       </form>
+
+      <RatesCard trip={trip} onTrip={onTrip} />
 
       <div className="card">
         <h2>Własne rodzaje kosztów</h2>
@@ -121,5 +119,72 @@ export function Settings({ trip, categories, onTrip, onCategories }: Props) {
         <FormError error={del.error} />
       </div>
     </section>
+  )
+}
+
+/** Waluty i kursy wyjazdu: z NBP (jednym przyciskiem) albo wpisane ręcznie (np. kurs kantoru). */
+function RatesCard({ trip, onTrip }: { trip: TripDetails; onTrip: (t: TripDetails) => void }) {
+  const [adding, setAdding] = useState('EUR')
+  const nbp = useSubmit()
+  const rates = trip.rates ?? []
+  const free = (trip.currencies ?? []).filter(c => c.code !== 'PLN' && !rates.some(r => r.code === c.code))
+
+  return (
+    <div className="card form">
+      <h2>Waluty i kursy</h2>
+      <p className="muted small">Ile złotych za 1 jednostkę. Kurs dodaje się sam przy pierwszym koszcie w danej walucie (średni kurs NBP).</p>
+      {trip.missingRates?.length > 0 && <p className="error small">Brak kursu: {trip.missingRates.join(', ')}.</p>}
+      {rates.length === 0
+        ? <p className="muted small">Wyjazd ma tylko koszty w złotych.</p>
+        : <ul className="rates">{rates.map(r => <RateRow key={r.code} trip={trip} rate={r} onTrip={onTrip} />)}</ul>}
+      {rates.length > 0 && (
+        <button type="button" disabled={nbp.busy} onClick={() => nbp.run(async () => onTrip(await api.nbpRates(trip.id)))}>
+          {nbp.busy ? 'Pobieram…' : '🔄 Pobierz aktualne kursy z NBP'}
+        </button>
+      )}
+      {free.length > 0 && (
+        <div className="inline-add">
+          <CurrencySelect trip={{ ...trip, currencies: free }} value={free.some(c => c.code === adding) ? adding : free[0].code} onChange={setAdding} />
+          <button type="button" disabled={nbp.busy}
+            onClick={() => nbp.run(async () => onTrip(await api.nbpRates(trip.id, [free.some(c => c.code === adding) ? adding : free[0].code])))}>
+            Dodaj walutę (kurs z NBP)
+          </button>
+        </div>
+      )}
+      <FormError error={nbp.error} />
+    </div>
+  )
+}
+
+function RateRow({ trip, rate: r, onTrip }: { trip: TripDetails; rate: Rate; onTrip: (t: TripDetails) => void }) {
+  const [value, setValue] = useState(amountText(r.rate))
+  const s = useSubmit()
+  const changed = value !== amountText(r.rate)
+  return (
+    <li>
+      <div className="row rate-row">
+        <strong className="rate-code">{r.code}</strong>
+        <span className="muted small grow">{r.name}</span>
+        <input className="rate-input" {...amountProps} placeholder="0,0000" aria-label={`Kurs ${r.code} w zł`}
+          value={value} onChange={e => setValue(e.target.value)} />
+        <span className="small">zł</span>
+      </div>
+      <div className="row small">
+        <span className="muted grow">
+          {r.pending ? 'czeka na wysłanie' : r.nbpDate ? `NBP z ${formatDate(r.nbpDate)}` : 'wpisany ręcznie'}
+          {!r.inUse && ' · nieużywana'}
+        </span>
+        {changed && (
+          <button type="button" className="small-button" disabled={s.busy}
+            onClick={() => s.run(async () => onTrip(await api.setRate(trip.id, r.code, readAmount('rate', value, true)!)))}>Zapisz kurs</button>
+        )}
+        {!r.inUse && !changed && (
+          <button type="button" className="icon danger" aria-label={`Usuń walutę ${r.code}`} disabled={s.busy}
+            onClick={() => s.run(async () => onTrip(await api.deleteRate(trip.id, r.code)))}>×</button>
+        )}
+      </div>
+      {s.field('rate') && <p className="error small">{s.field('rate')}</p>}
+      <FormError error={s.field('rate') ? null : s.error} />
+    </li>
   )
 }

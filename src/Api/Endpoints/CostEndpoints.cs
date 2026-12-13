@@ -1,4 +1,6 @@
 using Api.Data;
+using Api.External;
+using Microsoft.Extensions.Caching.Memory;
 using Domain;
 using Microsoft.EntityFrameworkCore;
 
@@ -10,12 +12,13 @@ public static class CostEndpoints
     {
         var costs = app.MapGroup("/api/trips/{tripId:guid}/costs");
 
-        costs.MapPost("/", async (Guid tripId, CostInput n, Db db) =>
+        costs.MapPost("/", async (Guid tripId, CostInput n, Db db, INbpRates nbp, IMemoryCache cache, CancellationToken ct) =>
         {
             if (await db.LoadTrip(tripId) is not { } t) return Validation.NotFound("wyjazd");
             if (await db.Retried<Cost>(t, n.Id, t => t.Costs.Any(c => c.Id == n.Id)) is { } retried) return retried;
             var (v, category) = await Validate(n, db);
             if (!v.IsValid) return v.Problem();
+            if (await RateEndpoints.EnsureRate(t, n.EffectiveCurrency, nbp, cache, ct) is { } noRate) return noRate;
             var c = new Cost { Id = n.Id ?? Guid.NewGuid() };
             Apply(c, n, category!);
             t.Costs.Add(c);
@@ -23,12 +26,13 @@ public static class CostEndpoints
             return Results.Ok(await db.Details(t));
         });
 
-        costs.MapPut("/{costId:guid}", async (Guid tripId, Guid costId, CostInput n, Db db) =>
+        costs.MapPut("/{costId:guid}", async (Guid tripId, Guid costId, CostInput n, Db db, INbpRates nbp, IMemoryCache cache, CancellationToken ct) =>
         {
             if (await db.LoadTrip(tripId) is not { } t) return Validation.NotFound("wyjazd");
             if (t.Costs.FirstOrDefault(c => c.Id == costId) is not { } c) return Validation.NotFound("koszt");
             var (v, category) = await Validate(n, db);
             if (!v.IsValid) return v.Problem();
+            if (await RateEndpoints.EnsureRate(t, n.EffectiveCurrency, nbp, cache, ct) is { } noRate) return noRate;
             Apply(c, n, category!);
             await db.SaveChangesAsync();
             return Results.Ok(await db.Details(t));
@@ -70,7 +74,7 @@ public static class CostEndpoints
             var remaining = TripCalculator.CostBalance(c, t).Remaining;
             if (v.IsValid && n.Amount > remaining)
                 v.Error("amount", remaining == 0 ? "Ten koszt jest już opłacony w całości."
-                    : $"Kwota większa niż zostało do zapłaty ({Money(remaining, c.InEur)}).");
+                    : $"Kwota większa niż zostało do zapłaty ({Currencies.Format(remaining, c.Currency)}).");
             if (!v.IsValid) return v.Problem();
             c.Payments.Add(new CostPayment { Id = n.Id ?? Guid.NewGuid(), Amount = n.Amount, PaidOn = n.PaidOn ?? db.Today });
             await db.SaveChangesAsync();
@@ -119,6 +123,7 @@ public static class CostEndpoints
         var category = await db.CostCategories.FindAsync(n.CategoryId);
         if (category is null) v.Error("categoryId", "Wybierz rodzaj kosztu.");
         if (n.AutoPay && n.DueDate is null) v.Error("dueDate", "Podaj dzień, w którym zostanie pobrana płatność automatyczna.");
+        if (!Currencies.IsKnown(n.EffectiveCurrency)) v.Error("currency", "Nieznana waluta.");
         return (v, category);
     }
 
@@ -127,12 +132,10 @@ public static class CostEndpoints
         c.CategoryId = category.Id;
         c.Name = string.IsNullOrWhiteSpace(n.Name) ? category.Name : n.Name.Trim();
         c.Amount = n.Amount;
-        c.InEur = n.InEur;
+        c.Currency = n.EffectiveCurrency;
         c.PerPerson = n.PerPerson;
         c.DueDate = n.DueDate;
         c.AutoPay = n.AutoPay;
     }
 
-    static string Money(decimal v, bool inEur) =>
-        v.ToString("N2", new System.Globalization.CultureInfo("pl-PL")) + (inEur ? " €" : " zł");
 }

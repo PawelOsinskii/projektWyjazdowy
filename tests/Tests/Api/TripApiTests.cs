@@ -18,7 +18,7 @@ public class TripApiTests(ApiFactory api)
         var t = await c.CreateTrip(payers: 8, organizers: 2, price: 700, name: "  Narty Austria  ");
         Assert.Equal("Narty Austria", t.Name);
         Assert.True(t.Organized);
-        Assert.Equal(4.30m, t.EurRate);
+        Assert.Empty(t.Rates);
         Assert.Equal(10, t.Summary.People);
         Assert.Equal(5600, t.Summary.ProfitAtFullPayment);
     }
@@ -65,7 +65,7 @@ public class TripApiTests(ApiFactory api)
             new TripInput("Nowa nazwa", Organized: false, 8, 2, EurRate: 4.25m, PricePerPerson: 650, TargetProfit: 800)).Ok<TripDetails>();
         Assert.Equal("Nowa nazwa", u.Name);
         Assert.True(u.Organized);
-        Assert.Equal(4.25m, u.EurRate);
+        Assert.Equal(4.25m, u.Rates.Single(r => r.Code == "EUR").Rate);
         Assert.Equal(650, u.PricePerPerson);
         Assert.Equal(600, u.Summary.SuggestedPrice); // (4000 + 800) / 8
     }

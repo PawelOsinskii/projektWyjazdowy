@@ -26,7 +26,8 @@ export type Cost = {
   categoryName: string
   name: string
   amount: number
-  inEur: boolean
+  /** Kod waluty: PLN, EUR, DKK… */
+  currency: string
   perPerson: boolean
   unitPln: number
   multiplier: number
@@ -142,7 +143,11 @@ export type TripDetails = {
   organized: boolean
   plannedPayers: number
   organizers: number
-  eurRate: number
+  /** Kursy walut wyjazdu (zł za 1 jednostkę); nbpDate null – wpisany ręcznie. */
+  rates: Rate[]
+  /** Waluty użyte w kosztach bez kursu (liczą się jako 0 zł). */
+  missingRates: string[]
+  currencies: CurrencyInfo[]
   pricePerPerson: number
   targetProfit: number
   summary: Summary
@@ -175,7 +180,6 @@ export type TripInput = {
   organized: boolean
   plannedPayers: number
   organizers: number
-  eurRate?: number
   pricePerPerson?: number
   targetProfit?: number
   startDate?: string | null
@@ -183,9 +187,12 @@ export type TripInput = {
 }
 
 export type CostInput = {
-  categoryId: string; name: string; amount: number; inEur: boolean; perPerson: boolean
+  categoryId: string; name: string; amount: number; currency: string; perPerson: boolean
   dueDate: string | null; autoPay: boolean
 }
+
+export type Rate = { code: string; name: string; symbol: string; rate: number; nbpDate: string | null; inUse: boolean; pending?: boolean }
+export type CurrencyInfo = { code: string; name: string; symbol: string; popular: boolean }
 
 export type ImportedItem = {
   date: string | null; time: string | null; title: string; kind: PlanItemKind; durationMinutes: number | null

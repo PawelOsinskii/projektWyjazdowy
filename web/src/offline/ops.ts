@@ -1,6 +1,6 @@
 // Zmiany zapisywane w kolejce (outbox) i ich „podgląd” na danych z serwera, zanim zostaną wysłane.
 // Podgląd niczego nie przelicza (kwoty, zysk, bilanse liczy tylko serwer) – nowe pozycje są oznaczone jako `pending`.
-import type { Category, Cost, Flight, Hotel, Participant, Payment, PlanItem, TripDetails, TripListItem } from '../types'
+import type { Category, Cost, Flight, Hotel, Participant, Payment, PlanItem, Rate, TripDetails, TripListItem } from '../types'
 
 export type Kind =
   | 'createTrip' | 'updateTrip' | 'deleteTrip'
@@ -9,6 +9,7 @@ export type Kind =
   | 'saveFlight' | 'deleteFlight' | 'saveHotel' | 'deleteHotel'
   | 'addCategory' | 'deleteCategory'
   | 'savePlanItem' | 'deletePlanItem' | 'movePlanItem'
+  | 'setRate' | 'deleteRate'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export type Op = {
@@ -61,6 +62,8 @@ export function request(op: Op): Request {
     case 'savePlanItem': return save('plan')
     case 'deletePlanItem': return { method: 'DELETE', url: `${t}/plan/${op.targetId}` }
     case 'movePlanItem': return { method: 'POST', url: `${t}/plan/${op.targetId}/move`, body: op.body }
+    case 'setRate': return { method: 'PUT', url: `${t}/rates/${op.targetId}`, body: op.body }
+    case 'deleteRate': return { method: 'DELETE', url: `${t}/rates/${op.targetId}` }
     case 'addCategory': return { method: 'POST', url: '/api/cost-categories', body: withId }
     case 'deleteCategory': return { method: 'DELETE', url: `/api/cost-categories/${op.targetId}` }
   }
@@ -78,7 +81,7 @@ export function tripFromCreate(op: Op): TripDetails {
   const b = op.body
   return {
     id: op.targetId, name: b.name, organized: b.organized, plannedPayers: b.plannedPayers, organizers: b.organizers ?? 0,
-    eurRate: b.eurRate ?? 4.3, pricePerPerson: b.pricePerPerson ?? 0, targetProfit: b.targetProfit ?? 0,
+    pricePerPerson: b.pricePerPerson ?? 0, targetProfit: b.targetProfit ?? 0, rates: [], missingRates: [], currencies: [],
     summary: emptySummary, costs: [], participants: [], flights: [], hotels: [],
     startDate: b.startDate ?? null, endDate: b.endDate ?? null, suggestedStart: null, suggestedEnd: null, days: [], planItems: [], toPay: { items: [], autoPln: 0, manualPln: 0, totalPln: 0 }, dayRoutes: [], period: noPeriod,
   }
@@ -92,18 +95,26 @@ export function applyToTrip(d: TripDetails, op: Op, categories: Category[]): Tri
   switch (op.kind) {
     case 'updateTrip':
       return { ...d, name: b.name, plannedPayers: b.plannedPayers, organizers: b.organizers,
-        eurRate: b.eurRate ?? d.eurRate, pricePerPerson: b.pricePerPerson ?? d.pricePerPerson, targetProfit: b.targetProfit ?? d.targetProfit,
+        pricePerPerson: b.pricePerPerson ?? d.pricePerPerson, targetProfit: b.targetProfit ?? d.targetProfit,
         startDate: b.startDate ?? null, endDate: b.endDate ?? null }
     case 'saveCost': {
       const categoryName = categories.find(c => c.id === b.categoryId)?.name ?? ''
       const make = (old?: Cost): Cost => ({
         ...(old ?? { unitPln: 0, multiplier: 0, totalPln: 0, total: 0, paid: 0, remaining: 0, paidPln: 0, remainingPln: 0, payments: [], payState: 'noDate' as const }), id: op.targetId, categoryId: b.categoryId, categoryName,
-        name: b.name?.trim() || categoryName, amount: b.amount, inEur: b.inEur, perPerson: b.perPerson,
+        name: b.name?.trim() || categoryName, amount: b.amount, currency: b.currency ?? (b.inEur ? 'EUR' : 'PLN'), perPerson: b.perPerson,
         dueDate: b.dueDate ?? null, autoPay: !!b.autoPay, pending: true,
       })
       return { ...d, costs: upsert(d.costs, op.targetId, make) }
     }
     case 'deleteCost': return { ...d, costs: d.costs.filter(c => c.id !== op.targetId) }
+    case 'setRate': {
+      const known = d.currencies.find(c => c.code === op.targetId)
+      const make = (old?: Rate): Rate => ({ ...(old ?? { code: op.targetId, name: known?.name ?? op.targetId, symbol: known?.symbol ?? op.targetId, inUse: false }),
+        rate: b.rate, nbpDate: null, pending: true })
+      const rates = d.rates.some(r => r.code === op.targetId) ? d.rates.map(r => (r.code === op.targetId ? make(r) : r)) : [...d.rates, make()]
+      return { ...d, rates }
+    }
+    case 'deleteRate': return { ...d, rates: d.rates.filter(r => r.code !== op.targetId) }
     case 'addCostPayment':
     case 'payCostRest':
       return { ...d, costs: d.costs.map(c => {

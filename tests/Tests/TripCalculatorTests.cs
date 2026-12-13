@@ -63,6 +63,7 @@ public class TripCalculatorTests
     public void Per_person_eur_cost_counts_everyone()
     {
         var t = Sample();
+        t.EurRate = 4.30m;
         t.Costs = [new() { Amount = 100, InEur = true, PerPerson = true }];
         Assert.Equal(4300, TripCalculator.TotalCost(t));
     }

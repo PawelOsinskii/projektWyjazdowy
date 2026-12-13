@@ -122,6 +122,18 @@ export const api = {
     return done
   },
 
+  /** Kurs wpisany ręcznie – działa też bez sieci (kolejka). */
+  setRate: (tripId: string, code: string, rate: number) =>
+    tripChange(tripId, { kind: 'setRate', targetId: code, body: { rate }, label: `Kurs ${code}` }),
+  deleteRate: (tripId: string, code: string) =>
+    tripChange(tripId, { kind: 'deleteRate', targetId: code, label: `Usunięcie kursu ${code}` }),
+  /** Kursy z NBP (codes puste – wszystkie użyte); wymaga internetu. */
+  nbpRates: async (tripId: string, codes: string[] = []) => {
+    await online<TripDetails>({ method: 'POST', url: `/api/trips/${tripId}/rates/nbp`, body: { codes } }, 'Pobranie kursów z NBP wymaga internetu.')
+    await engine.refreshTrip(tripId)
+    return (await engine.tripView(tripId))!
+  },
+
   searchPlaces: (query: string) => online<Place[]>({ method: 'POST', url: '/api/places/search', body: { query } }),
 
   /** Lista „do opłacenia” do skopiowania (tylko z internetem – terminy liczy serwer na dziś). */
@@ -147,6 +159,6 @@ export const api = {
 /** Dane wyjazdu w formie do PUT (np. żeby zmienić tylko cenę). */
 export const tripInput = (t: TripDetails): TripInput => ({
   name: t.name, organized: t.organized, plannedPayers: t.plannedPayers, organizers: t.organizers,
-  eurRate: t.eurRate, pricePerPerson: t.pricePerPerson, targetProfit: t.targetProfit,
+  pricePerPerson: t.pricePerPerson, targetProfit: t.targetProfit,
   startDate: t.startDate, endDate: t.endDate,
 })

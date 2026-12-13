@@ -22,7 +22,16 @@ public class Db(DbContextOptions<Db> options, TimeProvider? clock = null) : DbCo
         b.Entity<Trip>(e =>
         {
             e.Property(x => x.Name).HasMaxLength(200);
-            e.Property(x => x.EurRate).HasPrecision(12, 4);
+            e.Ignore(x => x.EurRate);
+            e.OwnsMany(x => x.Rates, r =>
+            {
+                r.ToTable("TripRates");
+                r.WithOwner().HasForeignKey("TripId");
+                r.Property<Guid>("TripId");
+                r.HasKey("TripId", nameof(CurrencyRate.Code));
+                r.Property(x => x.Code).HasMaxLength(3);
+                r.Property(x => x.Rate).HasPrecision(14, 6);
+            });
             e.HasMany(x => x.Costs).WithOne().HasForeignKey("TripId").IsRequired().OnDelete(DeleteBehavior.Cascade);
             e.HasMany(x => x.Participants).WithOne().HasForeignKey("TripId").IsRequired().OnDelete(DeleteBehavior.Cascade);
             e.HasMany(x => x.Flights).WithOne().HasForeignKey("TripId").IsRequired().OnDelete(DeleteBehavior.Cascade);
@@ -57,6 +66,8 @@ public class Db(DbContextOptions<Db> options, TimeProvider? clock = null) : DbCo
         b.Entity<Cost>(e =>
         {
             e.Property(x => x.Name).HasMaxLength(200);
+            e.Ignore(x => x.InEur);
+            e.Property(x => x.Currency).HasMaxLength(3).HasDefaultValue(Currencies.Pln);
             // Rodzaju używanego w kosztach nie da się usunąć (API zwraca czytelny błąd, baza pilnuje na wszelki wypadek).
             e.HasOne(x => x.Category).WithMany().HasForeignKey(x => x.CategoryId).OnDelete(DeleteBehavior.Restrict);
             e.HasMany(x => x.Payments).WithOne().HasForeignKey("CostId").IsRequired().OnDelete(DeleteBehavior.Cascade);
