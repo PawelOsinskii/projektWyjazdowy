@@ -1,0 +1,60 @@
+# Wyjazdy – aplikacja do kosztów i organizacji wyjazdów
+
+Aplikacja webowa dla organizatora wyjazdów (głównie sportowych) i wyjazdów rodzinnych.
+Używana na komputerze i w przeglądarce telefonu, często w podróży przy słabym internecie.
+
+## Stack
+- `src/Domain` – model i obliczenia (czysty C#, bez zależności od bazy i HTTP)
+- `src/Api` – ASP.NET Core minimal API + EF Core + PostgreSQL (Docker, `docker-compose.yml`)
+- `web` – React + TypeScript + Vite (proxy `/api` → `http://localhost:5000`)
+- `tests/Tests` – xUnit
+- Środowisko: Windows, bez Maca. Uruchamianie opisane w `README.md`.
+
+## Zasady pracy
+- Najpierw pokaż plan, potem zmieniaj kod. Małe kroki, po każdym `dotnet test` i `npm run build`.
+- Logika i obliczenia tylko w `Domain` (później posłuży też aplikacji mobilnej). API i frontend bez wyliczeń.
+- Każda reguła obliczeń ma test jednostkowy. Nowe endpointy – testy integracyjne (WebApplicationFactory).
+- Pieniądze zawsze `decimal` (w bazie `numeric(12,2)`), nigdy `double`/`float`.
+- Zmiany schematu bazy tylko przez migracje EF Core.
+- Walidacja danych w API (kwoty > 0, wymagane nazwy), czytelne błędy.
+- Interfejs po polsku, mobile-first, działa w trybie jasnym i ciemnym.
+- Bez sekretów w repozytorium (hasła i klucze w user-secrets lub zmiennych środowiskowych).
+- Nie dodawaj dużych bibliotek bez pytania.
+
+## Dwa rodzaje wyjazdu
+**Organizowany** – organizator zbiera pieniądze od uczestników i chce widzieć, ile zarobił.
+**Rodzinny** – tylko suma kosztów i koszt na osobę, bez wpłat i zysku.
+
+## Reguły obliczeń
+- Płacący = max(planowana liczba płacących, liczba uczestników na liście).
+- Organizatorzy jadą, ale nie płacą. Przykład: 8 płacących + 2 organizatorów = 10 osób, koszty dzielą się na 8.
+- Koszt „za osobę” mnoży się przez wszystkie osoby (płacący + organizatorzy). Koszt „za grupę” liczy się raz.
+- Koszt w euro przeliczany po kursie wyjazdu (na razie wpisywanym ręcznie, później z API NBP).
+- Uczestnik ma indywidualną kwotę do zapłaty; jeśli jej nie ma, obowiązuje cena od osoby wyjazdu.
+- Wpłaty to osobne rekordy (kwota, data), nie jedna suma.
+- Do zapłaty = max(0, kwota do zapłaty − suma wpłat).
+- Zysk na dziś = suma wpłat − koszty. Zysk po pełnych wpłatach = suma kwot do zapłaty − koszty.
+- Sugerowana cena = (koszty + zakładany zysk) / płacący, zaokrąglona w górę do 10 zł.
+
+## Funkcje (wzór: prototyp HTML)
+1. Lista wyjazdów, dodawanie z wyborem rodzaju, usuwanie z potwierdzeniem.
+2. Koszty: rodzaj (słownik: Loty, Nocleg, Paliwo i opłaty, Transport na miejscu, Bilety, Jedzenie,
+   Ubezpieczenie, Inne + własne rodzaje dodawane przez użytkownika), własna nazwa (np. „Lot dla Andrzeja”),
+   kwota, waluta PLN/EUR, za grupę lub za osobę. Edycja, usuwanie, sortowanie po rodzaju.
+3. Uczestnicy (tylko wyjazd organizowany): imię i nazwisko, kwota do zapłaty, wpłaty.
+   Lista pokazuje wpłacono / do zapłaty. Szczegóły uczestnika: edycja, numery jego lotów (kilka).
+4. Szczegóły wyjazdu: loty (numer, trasa, data i godzina) i kilka hoteli (nazwa, miasto, adres, link do Map Google).
+5. Kopiowanie na WhatsAppa: loty i hotele oraz cena od osoby. Nigdy kosztów, zysku ani danych innych uczestników.
+
+## Kolejność prac
+1. Migracje EF zamiast `EnsureCreated` (lokalna baza ma tylko dane testowe – można ją wyczyścić).
+2. Szczegóły wyjazdu: cena, koszty, uczestnicy i wpłaty (punkty 1–3 wyżej) + testy.
+3. Loty, hotele, kopiowanie na WhatsAppa.
+4. PWA i praca offline z synchronizacją.
+5. Historia zmian (kto, co, kiedy).
+6. Testy end-to-end frontendu (Playwright).
+7. Logowanie i zespoły (każdy użytkownik zespołu ma pełne prawa) – dopiero przed wystawieniem na serwer.
+
+## Później
+Kurs euro z API NBP, pinezki z Map Google, atrakcje w pobliżu hotelu, planer wyjazdu z AI,
+eksport wyjazdu (np. JSON/Markdown) do generowania opisów i wiadomości dla uczestników.
