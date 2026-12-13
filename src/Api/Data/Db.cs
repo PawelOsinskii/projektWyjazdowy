@@ -11,6 +11,8 @@ public class Db(DbContextOptions<Db> options, TimeProvider? clock = null) : DbCo
     public DbSet<Trip> Trips => Set<Trip>();
     public DbSet<CostCategory> CostCategories => Set<CostCategory>();
     public DbSet<Person> People => Set<Person>();
+    public DbSet<ParticipantMessage> Messages => Set<ParticipantMessage>();
+    public DbSet<OrganizerProfile> Organizer => Set<OrganizerProfile>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder b)
     {
@@ -29,6 +31,10 @@ public class Db(DbContextOptions<Db> options, TimeProvider? clock = null) : DbCo
             e.Property(x => x.Note).HasMaxLength(500);
             e.Property(x => x.Pesel).HasMaxLength(200).HasConversion(v => FieldCipher.Enc(v), v => FieldCipher.Dec(v));
             e.Ignore(x => x.FullName);
+            e.Property(x => x.AccessTokenHash).HasMaxLength(64);
+            e.HasIndex(x => x.AccessTokenHash).IsUnique();
+            e.Property(x => x.AccessToken).HasMaxLength(200).HasDefaultValue("")
+                .HasConversion(v => FieldCipher.Enc(v), v => FieldCipher.Dec(v));
             e.OwnsMany(x => x.Documents, d =>
             {
                 d.ToTable("PersonDocuments");
@@ -38,6 +44,22 @@ public class Db(DbContextOptions<Db> options, TimeProvider? clock = null) : DbCo
                 d.Property(x => x.Kind).HasConversion<string>().HasMaxLength(20);
                 d.Property(x => x.Number).HasMaxLength(200).HasConversion(v => FieldCipher.Enc(v), v => FieldCipher.Dec(v));
             });
+        });
+        // Wiadomości z panelu uczestnika: usunięcie osoby usuwa jej wiadomości, usunięcie wyjazdu tylko odpina.
+        b.Entity<ParticipantMessage>(e =>
+        {
+            e.ToTable("Messages");
+            e.Property(x => x.Text).HasMaxLength(1000);
+            e.HasOne(x => x.Person).WithMany().HasForeignKey(x => x.PersonId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Trip>().WithMany().HasForeignKey(x => x.TripId).IsRequired(false).OnDelete(DeleteBehavior.SetNull);
+            e.HasIndex(x => x.CreatedAt);
+        });
+        b.Entity<OrganizerProfile>(e =>
+        {
+            e.ToTable("Organizer");
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.Name).HasMaxLength(100);
+            e.Property(x => x.Phone).HasMaxLength(30);
         });
         // Rezerwacja: osoby i loty – usunięcie uczestnika lub lotu usuwa tylko powiązanie.
         b.Entity<Booking>(e =>

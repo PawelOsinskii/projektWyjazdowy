@@ -286,3 +286,19 @@ a.button.wide { display: flex; width: 100%; justify-content: center; box-sizing:
 .chip-check:has(input:checked) input { accent-color: var(--accent-text); }
 .assign-all { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; justify-content: space-between; margin-bottom: 0.5rem; }
 .assign-all p { margin: 0; }
+
+/* Panel uczestnika */
+.panel h2 { margin-top: 1.5rem; }
+.next-up { border: 2px solid var(--accent); }
+.next-up h2 { margin: 0.1rem 0; }
+.next-flight { margin: 0.75rem 0; }
+.be-at { font-size: 1.25rem; font-weight: 700; color: var(--accent); margin: 0.4rem 0; }
+.trip-more summary { cursor: pointer; padding: 0.25rem 0; }
+.panel-day h4 { margin: 1rem 0 0.4rem; }
+.plan-row { display: flex; gap: 0.5rem; padding: 0.35rem 0; border-bottom: 1px solid var(--border); }
+.hint-card { border-style: dashed; }
+.person-link .actions { flex-wrap: wrap; }
+.count-badge { display: inline-block; min-width: 1.3em; margin-left: 0.35em; padding: 0 0.35em; border-radius: 999px;
+  background: #dc2626; color: #fff; font-size: 0.8em; font-weight: 700; }
+.message-text { white-space: pre-wrap; margin: 0.4rem 0; }
+.main-nav a { white-space: nowrap; }

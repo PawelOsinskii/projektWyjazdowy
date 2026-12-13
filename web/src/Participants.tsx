@@ -4,6 +4,7 @@ import { amountText, formatDate, money, today } from './format'
 import type { Participant, TripDetails } from './types'
 import { Field, FormError, readAmount, amountProps, useSubmit } from './ui'
 import { PaymentList } from './Payments'
+import { PersonLink } from './PersonLink'
 
 type Props = { trip: TripDetails; onTrip: (t: TripDetails) => void }
 
@@ -130,6 +131,11 @@ function ParticipantDetails({ trip, participant: p, onTrip, onDeleted }: Props &
             <button type="button" onClick={() => setEditing(true)}>Edytuj</button>
           </div>
         )}
+      {p.personId && !p.pending && <>
+        <h3>Panel uczestnika</h3>
+        <PersonLink personId={p.personId} firstName={p.fullName.split(' ')[0]}
+          phone={api.cachedPeople().find(x => x.id === p.personId)?.phone ?? ''} />
+      </>}
     </div>
   )
 }

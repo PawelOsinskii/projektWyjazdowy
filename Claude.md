@@ -74,6 +74,13 @@ Używana na komputerze i w przeglądarce telefonu, często w podróży przy sła
    = dokładna pinezka w Mapach Google; bez miniaturek). Tylko darmowe usługi bez podpinania karty.
    Klucze tylko w user-secrets. Zawsze możliwe wpisanie ręczne.
 
+## Panel uczestnika
+- Link `#/u/{kod}`: kod 24 losowe bajty; w bazie skrót SHA-256 (wyszukiwanie) + kod zaszyfrowany (ponowne wysłanie). „Nowy link” unieważnia stary.
+- API `/api/panel/{kod}` zwraca osobny, okrojony DTO (PanelContracts) – test pilnuje, że nie ma w nim kwot, PESEL-u, numerów dokumentów
+  ani cudzych rezerwacji. Wybór danych (najbliższy wyjazd, loty osoby, pokój, ostrzeżenia dokumentów, strona odprawy linii) liczy Domain.
+- Wiadomości z panelu do organizatora (limit 20 na dobę na osobę; usunięcie osoby usuwa jej wiadomości); kontakt organizatora (imię, telefon → WhatsApp).
+- Dopóki aplikacja nie jest na serwerze, link działa tylko w sieci domowej.
+
 ## Offline
 - Dane offline w IndexedDB (`web/src/offline`), zmiany w kolejce wysyłanej po kolei; POST-y przyjmują Id z przeglądarki
   (powtórzenie nie tworzy duplikatu). Podgląd zmian niczego nie przelicza – kwoty i zysk liczy tylko serwer.
@@ -97,7 +104,7 @@ Używana na komputerze i w przeglądarce telefonu, często w podróży przy sła
 7. ✅ Baza osób (imię, nazwisko, data urodzenia, PESEL, telefon, dokumenty z datą ważności – PESEL i numery szyfrowane),
    uczestnicy wybierani z bazy, przeniesienie obecnych uczestników.
 8. ✅ Pokoje w hotelach (pokoje z liczbą miejsc, przypisanie osób, cena hotelu z pokoi), organizatorzy na liście uczestników.
-9. Panel uczestnika przez osobisty link (bez hasła, wysyłany na WhatsAppa): najbliższy wyjazd na górze (wylot, „bądź na lotnisku”,
+9. ✅ Panel uczestnika przez osobisty link (bez hasła, wysyłany na WhatsAppa): najbliższy wyjazd na górze (wylot, „bądź na lotnisku”,
    hotel), potem kolejne wyjazdy i historia; loty z jego numerem rezerwacji i przyciskiem „Zrób odprawę” (strona odprawy linii
    lotniczej), noclegi i pokój, plan z mapą, ubezpieczenie, daty ważności jego dokumentów, imiona i nazwiska współuczestników.
    Nigdy kwot, PESEL-u ani numerów dokumentów. „Napisz do organizatora”.

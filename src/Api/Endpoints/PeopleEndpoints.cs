@@ -22,6 +22,7 @@ public static class PeopleEndpoints
         {
             if (n.Id is { } id && await db.People.FindAsync(id) is not null) return Results.Ok(await List(db));   // powtórzenie
             var p = new Person { Id = n.Id ?? Guid.NewGuid() };
+            PanelEndpoints.Renew(p);                                             // link do panelu od razu
             var v = Validate(n, p);
             if (!v.IsValid) return v.Problem();
             Apply(p, n);

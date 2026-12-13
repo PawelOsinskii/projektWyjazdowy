@@ -3,6 +3,7 @@ import { api } from './api'
 import { dateValue, formatDate, today } from './format'
 import type { DocumentKind, Person, PersonInput } from './types'
 import { Field, FormError, useSubmit } from './ui'
+import { PersonLink } from './PersonLink'
 
 const kindName: Record<DocumentKind, string> = { idCard: 'Dowód osobisty', passport: 'Paszport' }
 
@@ -55,7 +56,7 @@ export function PeopleView() {
                   </span>
                   {p.documents.map(d => (
                     <span key={d.id} className={`small block ${expiryClass(d.expiresOn)}`}>
-                      🪪 {kindName[d.kind]}{d.expiresOn ? ` – ważny do ${formatDate(d.expiresOn)}` : ''}{!d.hasNumber && ' (bez numeru)'}
+                      📄 {kindName[d.kind]}{d.expiresOn ? ` – ważny do ${formatDate(d.expiresOn)}` : ''}{!d.hasNumber && ' (bez numeru)'}
                     </span>
                   ))}
                   {p.trips.length > 0 && <span className="muted small block">✈ {p.trips.map(t => t.name).join(', ')}</span>}
@@ -69,11 +70,16 @@ export function PeopleView() {
 }
 
 /** Przełącznik „Wyjazdy / Osoby” na ekranach głównych. */
-export function MainNav({ current }: { current: 'trips' | 'people' }) {
+export function MainNav({ current }: { current: 'trips' | 'people' | 'messages' }) {
+  const [unread, setUnread] = useState(0)
+  useEffect(() => { api.messages().then(l => setUnread(l.filter(m => !m.read).length), () => {}) }, [])
   return (
     <nav className="segmented main-nav" aria-label="Widok">
       <a href="#/" className={current === 'trips' ? 'active' : ''}>Wyjazdy</a>
       <a href="#/people" className={current === 'people' ? 'active' : ''}>Osoby</a>
+      <a href="#/messages" className={current === 'messages' ? 'active' : ''}>
+        Wiadomości{unread > 0 && <span className="count-badge">{unread}</span>}
+      </a>
     </nav>
   )
 }
@@ -170,6 +176,10 @@ function PersonForm({ person, onSaved, onClose }: { person?: Person; onSaved: (l
       {person && person.trips.length > 0 && (
         <p className="muted small">Wyjazdy: {person.trips.map(t => t.name).join(', ')}</p>
       )}
+      {person && <>
+        <span className="label">Panel uczestnika (osobisty link)</span>
+        <PersonLink personId={person.id} firstName={person.firstName} phone={person.phone} />
+      </>}
       <FormError error={s.error ?? del.error} />
       <div className="actions">
         {person && (

@@ -5,6 +5,8 @@ import { StatusBar } from './StatusBar'
 import { TripList } from './TripList'
 import { PrintView } from './Print'
 import { PeopleView } from './PeopleView'
+import { MessagesView } from './MessagesView'
+import { ParticipantPanel } from './ParticipantPanel'
 import { TripView } from './TripView'
 import './styles.css'
 
@@ -29,11 +31,14 @@ function useHash() {
 function App() {
   const hash = useHash()
   const trip = hash.match(/^#\/trip\/([0-9a-f-]{36})(?:\/(\w+))?$/i)
+  // Panel uczestnika: osobny widok bez kolejki zmian organizatora.
+  const panel = hash.match(/^#\/u\/([A-Za-z0-9_-]{20,64})$/)
+  if (panel) return <ParticipantPanel token={panel[1]} />
   return <>
     <StatusBar />
     {trip && trip[2] === 'print' ? <PrintView key={trip[1]} id={trip[1]} />
       : trip ? <TripView key={trip[1]} id={trip[1]} tab={trip[2]} />
-      : hash === '#/people' ? <PeopleView /> : <TripList />}
+      : hash === '#/people' ? <PeopleView /> : hash === '#/messages' ? <MessagesView /> : <TripList />}
   </>
 }
 

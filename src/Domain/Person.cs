@@ -17,6 +17,10 @@ public class Person
     public string Phone { get; set; } = "";
     public string Note { get; set; } = "";
     public List<PersonDocument> Documents { get; set; } = [];
+    /// <summary>Skrót (SHA-256) kodu z osobistego linku do panelu – po nim szukamy osoby; kopia bazy nie zdradza linków.</summary>
+    public string? AccessTokenHash { get; set; }
+    /// <summary>Kod linku (w bazie zaszyfrowany) – do ponownego wysłania linku.</summary>
+    public string AccessToken { get; set; } = "";
 
     public string FullName => $"{FirstName} {LastName}".Trim();
 }

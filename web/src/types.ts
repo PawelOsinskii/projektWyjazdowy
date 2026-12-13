@@ -205,7 +205,7 @@ export type TripDetails = {
   toPay: ToPay
   period: Period
   /** Trasa dnia w Mapach Google (tylko dni z miejscami). */
-  dayRoutes: { date: string; link: string; stops: number; skipped: number }[]
+  dayRoutes: DayRoute[]
   /** Liczba zmian w kolejce – podsumowanie jest wtedy nieaktualne. */
   pendingChanges?: number
   /** Kiedy pobrano dane z serwera. */
@@ -253,3 +253,27 @@ export type PersonInput = {
   documents: { id: string | null; kind: DocumentKind; number: string | null; expiresOn: string | null }[]
 }
 export type PersonSecret = { pesel: string; documents: { id: string; number: string }[] }
+
+// --- Panel uczestnika (osobisty link): bez kwot, PESEL-u, numerów dokumentów i cudzych rezerwacji ---
+export type Organizer = { name: string; phone: string; whatsApp: string }
+export type PanelFlight = Omit<Flight, 'passengers' | 'bookings' | 'withoutBooking' | 'airport' | 'pending'> & {
+  airport: AirportNote | null; bookingCodes: string[]; checkInUrl: string
+}
+export type PanelHotel = {
+  id: string; name: string; fullAddress: string; checkIn: string | null; checkOut: string | null
+  latitude: number | null; longitude: number | null; mapsLink: string
+  myRoom: { name: string; beds: number; description: string; roommates: string[] } | null
+}
+export type PanelTrip = {
+  id: string; name: string; period: Period; flights: PanelFlight[]; hotels: PanelHotel[]; companions: string[]
+  insurance: Insurance | null; ownPolicy: string; days: string[]; planItems: PlanItem[]; dayRoutes: DayRoute[]
+}
+export type Panel = {
+  firstName: string; fullName: string; organizer: Organizer
+  documents: { kind: DocumentKind; expiresOn: string | null; warning: string | null }[]
+  nearest: PanelTrip | null; upcoming: PanelTrip[]; history: PanelTrip[]
+}
+export type MessageItem = { id: string; personId: string; personName: string; tripId: string | null; tripName: string | null
+  text: string; createdAt: string; read: boolean }
+
+export type DayRoute = { date: string; link: string; stops: number; skipped: number }

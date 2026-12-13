@@ -1,0 +1,71 @@
+using Domain;
+
+namespace Api.Endpoints;
+
+// Panel uczestnika (osobisty link): osobny, okrojony zestaw danych – nigdy kwot, cen, wpłat, PESEL-u, numerów dokumentów
+// ani numerów rezerwacji innych osób.
+
+public record PanelDto(string FirstName, string FullName, OrganizerDto Organizer, IEnumerable<PanelDocumentDto> Documents,
+    PanelTripDto? Nearest, IEnumerable<PanelTripDto> Upcoming, IEnumerable<PanelTripDto> History);
+
+public record PanelTripDto(Guid Id, string Name, PeriodDto Period, IEnumerable<PanelFlightDto> Flights, IEnumerable<PanelHotelDto> Hotels,
+    IEnumerable<string> Companions, InsuranceDto? Insurance, string OwnPolicy,
+    IEnumerable<DateOnly> Days, IEnumerable<PlanItemDto> PlanItems, IEnumerable<DayRouteDto> DayRoutes);
+
+public record PanelFlightDto(Guid Id, string Number, string Airline, string FromCode, string FromCity, string ToCode, string ToCity,
+    DateOnly DepartureDate, TimeOnly? DepartureTime, DateOnly? ArrivalDate, TimeOnly? ArrivalTime, string TimeText, string RouteText,
+    string Link, AirportNoteDto? Airport, IEnumerable<string> BookingCodes, string CheckInUrl);
+
+public record PanelHotelDto(Guid Id, string Name, string FullAddress, DateOnly? CheckIn, DateOnly? CheckOut,
+    double? Latitude, double? Longitude, string MapsLink, PanelRoomDto? MyRoom);
+
+public record PanelRoomDto(string Name, int Beds, string Description, IEnumerable<string> Roommates);
+public record PanelDocumentDto(string Kind, DateOnly? ExpiresOn, string? Warning);
+public record OrganizerDto(string Name, string Phone, string WhatsApp);
+public record OrganizerInput(string? Name, string? Phone);
+public record PanelMessageInput(string? Text, Guid? TripId);
+public record LinkDto(string Token);
+public record MessageItemDto(Guid Id, Guid PersonId, string PersonName, Guid? TripId, string? TripName, string Text,
+    DateTimeOffset CreatedAt, bool Read);
+
+public static class PanelMap
+{
+    public static OrganizerDto Organizer(OrganizerProfile? o) =>
+        o is null ? new("", "", "") : new(o.Name, o.Phone, o.Phone.Length > 0 ? OrganizerProfile.WhatsAppNumber(o.Phone) : "");
+
+    public static PanelDto From(Person person, IReadOnlyList<PanelTrip> trips, OrganizerProfile? organizer, DateOnly today)
+    {
+        var nearest = ParticipantPanel.Nearest(trips);
+        return new(person.FirstName, person.FullName, Organizer(organizer),
+            ParticipantPanel.Documents(person, nearest, today)
+                .Select(d => new PanelDocumentDto(d.Kind == DocumentKind.Passport ? "passport" : "idCard", d.ExpiresOn, d.Warning)),
+            nearest is null ? null : Trip(nearest),
+            trips.Where(x => x != nearest && x.Period.Status != TripStatus.Past).Select(Trip),
+            trips.Where(x => x.Period.Status == TripStatus.Past).Select(Trip));
+    }
+
+    static PanelTripDto Trip(PanelTrip x)
+    {
+        var t = x.Trip;
+        return new(t.Id, t.Name, PeriodDto.From(x.Period),
+            x.Flights.Select(f => new PanelFlightDto(f.Flight.Id, f.Flight.Number, f.AirlineName, f.Flight.FromCode, f.Flight.FromCity,
+                f.Flight.ToCode, f.Flight.ToCity, f.Flight.DepartureDate, f.Flight.DepartureTime, f.Flight.ArrivalDate, f.Flight.ArrivalTime,
+                TripPlan.FlightTime(f.Flight), TripPlan.Route(f.Flight), TripPlan.FlightLink(f.Flight),
+                f.Airport.Text.Length == 0 ? null : new AirportNoteDto(f.Airport.Text, f.Airport.IsConnection, f.Airport.BeAtDate, f.Airport.BeAt, []),
+                f.BookingCodes, f.CheckInUrl)),
+            TripPlan.SortedHotels(t).Select(h =>
+            {
+                var room = x.Rooms.FirstOrDefault(r => r.Hotel == h);
+                return new PanelHotelDto(h.Id, h.Name, TripPlan.FullAddress(h), h.CheckIn, h.CheckOut, h.Latitude, h.Longitude,
+                    TripPlan.MapsLink(h),
+                    room is null ? null : new PanelRoomDto(room.Room.Name, room.Room.Beds, room.Room.Description, room.Roommates));
+            }),
+            x.Companions,
+            t.Insurance.IsEmpty ? null : new InsuranceDto(t.Insurance.Company, t.Insurance.Policy, t.Insurance.Phone),
+            x.OwnPolicy,
+            Itinerary.Days(t),
+            t.PlanItems.Where(i => i.Date is not null).OrderBy(i => i.Date).ThenBy(i => i.Order).Select(PlanItemDto.From),
+            Itinerary.Days(t).Select(d => DayRoute.For(t, d)).Where(r => r.Link is not null)
+                .Select(r => new DayRouteDto(r.Date, r.Link!, r.Stops.Count, r.Skipped)));
+    }
+}

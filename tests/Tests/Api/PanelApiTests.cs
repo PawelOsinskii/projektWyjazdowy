@@ -1,0 +1,88 @@
+using System.Net;
+using System.Net.Http.Json;
+using Api.Endpoints;
+using Xunit;
+
+namespace Tests.Api;
+
+[Collection("api")]
+public class PanelApiTests(ApiFactory api)
+{
+    readonly HttpClient c = api.CreateClient();
+    static readonly DateOnly Day = new(2027, 9, 22);
+    static string Unique(string s) => $"{s}{Guid.NewGuid().ToString()[..6]}";
+
+    [Fact]
+    public async Task Panel_shows_my_trip_and_never_amounts_or_sensitive_data()
+    {
+        var last = Unique("Zieliński");
+        var me = (await c.PostAsJsonAsync("/api/people", new PersonInput("Mariusz", last, null, "44051401359", "", "",
+            [new DocumentInput(null, "passport", "EA7777777", new(2027, 9, 23))])).Ok<List<PersonDto>>()).Single(p => p.LastName == last);
+
+        var t = await c.CreateTrip(price: 3987);
+        await c.PostAsJsonAsync($"/api/trips/{t.Id}/flights",
+            new FlightInput("LO 481", "", "WAW", "Warszawa", "OSL", "Oslo", Day, new(7, 55), null, new(9, 55))).Ok<TripDetails>();
+        var d = await c.PostAsJsonAsync($"/api/trips/{t.Id}/participants", new ParticipantInput(null, 4321, PersonId: me.Id, BookingCode: "MINE11")).Ok<TripDetails>();
+        d = await c.PostAsJsonAsync($"/api/trips/{t.Id}/participants", new ParticipantInput(Unique("Inny "), null, BookingCode: "OTHER22")).Ok<TripDetails>();
+        d = await c.PostAsync($"/api/trips/{t.Id}/flights/assign-all", null).Ok<TripDetails>();
+        var mine = d.Participants.Single(p => p.PersonId == me.Id);
+        var other = d.Participants.Single(p => p.PersonId != me.Id);
+        await c.PostAsJsonAsync($"/api/trips/{t.Id}/participants/{mine.Id}/payments", new PaymentInput(1234, Day.AddDays(-100))).Ok<TripDetails>();
+        await c.PostAsJsonAsync($"/api/trips/{t.Id}/costs", new CostInput(Domain.CostCategory.OtherId, "Bus", 7654, false, false)).Ok<TripDetails>();
+        await c.PostAsJsonAsync($"/api/trips/{t.Id}/hotels", new HotelInput("Hafnia", "Áarvegur 4", "Tórshavn", Day, Day.AddDays(3), null, null, null,
+            Price: 5555, Rooms: [new(null, "Pokój 1", 2, "łóżko małżeńskie", 2222, [mine.Id, other.Id])])).Ok<TripDetails>();
+        await c.PutAsJsonAsync($"/api/trips/{t.Id}/insurance", new InsuranceInput("Warta", "POL-1", "+48 22 000 00 00")).Ok<TripDetails>();
+
+        var token = (await c.GetFromJsonAsync<LinkDto>($"/api/people/{me.Id}/link"))!.Token;
+        var raw = await c.GetStringAsync($"/api/panel/{token}");
+        foreach (var secret in new[] { "44051401359", "EA7777777", "OTHER22", "3987", "4321", "1234", "7654", "5555", "2222", "amount", "price", "payment", "pesel" })
+            Assert.DoesNotContain(secret, raw, StringComparison.OrdinalIgnoreCase);
+
+        var p = (await c.GetFromJsonAsync<PanelDto>($"/api/panel/{token}"))!;
+        Assert.Equal("Mariusz", p.FirstName);
+        var trip = p.Nearest!;
+        Assert.Equal(t.Id, trip.Id);
+        var f = trip.Flights.Single();
+        Assert.Equal(("Na lotnisku najpóźniej o 06:25", "LOT"), (f.Airport!.Text, f.Airline));
+        Assert.Equal(["MINE11"], f.BookingCodes);
+        Assert.Equal(["Pokój 1", other.FullName], [trip.Hotels.Single().MyRoom!.Name, trip.Hotels.Single().MyRoom!.Roommates.Single()]);
+        Assert.Equal([other.FullName], trip.Companions);
+        Assert.Equal("POL-1", trip.Insurance!.Policy);
+        Assert.Equal("wygasa przed powrotem z wyjazdu " + t.Name, p.Documents.Single().Warning);
+
+        // Nowy link – stary przestaje działać.
+        var renewed = (await (await c.PostAsync($"/api/people/{me.Id}/link", null)).Content.ReadFromJsonAsync<LinkDto>())!.Token;
+        Assert.NotEqual(token, renewed);
+        Assert.Equal(HttpStatusCode.NotFound, (await c.GetAsync($"/api/panel/{token}")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await c.GetAsync($"/api/panel/{renewed}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await c.GetAsync("/api/panel/krotki")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Messages_to_organizer_and_organizer_contact()
+    {
+        await c.PutAsJsonAsync("/api/organizer", new OrganizerInput("Paweł", "abc")).Invalid("phone");
+        var o = await c.PutAsJsonAsync("/api/organizer", new OrganizerInput("Paweł", "600 100 200")).Ok<OrganizerDto>();
+        Assert.Equal("48600100200", o.WhatsApp);
+
+        var last = Unique("Nadawca");
+        var me = (await c.PostAsJsonAsync("/api/people", new PersonInput("Ola", last, null, null, "", "", [])).Ok<List<PersonDto>>())
+            .Single(p => p.LastName == last);
+        var token = (await c.GetFromJsonAsync<LinkDto>($"/api/people/{me.Id}/link"))!.Token;
+        Assert.Equal("Paweł", (await c.GetFromJsonAsync<PanelDto>($"/api/panel/{token}"))!.Organizer.Name);
+
+        await c.PostAsJsonAsync($"/api/panel/{token}/messages", new PanelMessageInput("  ", null)).Invalid("text");
+        await c.PostAsJsonAsync($"/api/panel/{token}/messages", new PanelMessageInput("x", Guid.NewGuid())).Invalid("tripId");
+        Assert.Equal(HttpStatusCode.OK, (await c.PostAsJsonAsync($"/api/panel/{token}/messages", new PanelMessageInput("Mam nowy paszport", null))).StatusCode);
+
+        var list = (await c.GetFromJsonAsync<List<MessageItemDto>>("/api/messages"))!;
+        var m = list.First(x => x.PersonId == me.Id);
+        Assert.Equal(($"Ola {last}", "Mam nowy paszport", false), (m.PersonName, m.Text, m.Read));
+        list = await c.PostAsync($"/api/messages/{m.Id}/read", null).Ok<List<MessageItemDto>>();
+        Assert.True(list.First(x => x.Id == m.Id).Read);
+
+        // Usunięcie osoby usuwa jej wiadomości (RODO).
+        await c.DeleteAsync($"/api/people/{me.Id}").Ok<List<PersonDto>>();
+        Assert.DoesNotContain(await c.GetFromJsonAsync<List<MessageItemDto>>("/api/messages") ?? [], x => x.PersonId == me.Id);
+    }
+}

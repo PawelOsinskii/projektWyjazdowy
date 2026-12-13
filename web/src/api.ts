@@ -3,7 +3,7 @@ import { fetchHttp, LazyStore } from './offline/http'
 import { problem } from './offline/problem'
 import type { Request } from './offline/ops'
 import { uuid } from './offline/uuid'
-import type { Category, CostInput, FlightFields, HotelFields, Place, PlanItemFields, TripDetails, TripInput, NearbySetup, NearbyResult, ImportDone, ImportPreview, Insurance, BookingInput, Person, PersonInput, PersonSecret } from './types'
+import type { Category, CostInput, FlightFields, HotelFields, Place, PlanItemFields, TripDetails, TripInput, NearbySetup, NearbyResult, ImportDone, ImportPreview, Insurance, BookingInput, Person, PersonInput, PersonSecret, Panel, Organizer, MessageItem } from './types'
 
 /** Błąd do pokazania użytkownikowi: komunikat ogólny + błędy przy konkretnych polach. */
 export class ApiError extends Error {
@@ -43,6 +43,7 @@ async function online<T>(req: Request, offline = 'Brak internetu – wpisz dane 
 const label = (what: string, name?: string | null) => (name?.trim() ? `${what} „${name.trim()}”` : what)
 
 const PEOPLE_KEY = 'wyjazdy.people'
+const NO_NET = 'Brak internetu – pokazuję ostatnio pobrane dane.'
 
 export const api = {
   createTrip: async (b: TripInput) => {
@@ -166,6 +167,33 @@ export const api = {
   },
   /** PESEL i numery dokumentów – tylko na żądanie, nigdzie nie zapisywane w przeglądarce. */
   personSecret: (id: string) => online<PersonSecret>({ method: 'GET', url: `/api/people/${id}/secret` }, 'Pokazanie danych wymaga internetu.'),
+
+  // --- Osobisty link i panel uczestnika ---
+  personLink: (id: string) => online<{ token: string }>({ method: 'GET', url: `/api/people/${id}/link` }, 'Link wymaga internetu.'),
+  renewPersonLink: (id: string) => online<{ token: string }>({ method: 'POST', url: `/api/people/${id}/link` }, 'Nowy link wymaga internetu.'),
+  /** Panel uczestnika – ostatnio pobrany zapamiętany w przeglądarce (do otwarcia bez internetu). */
+  panel: async (token: string): Promise<{ data: Panel; offline: boolean }> => {
+    const key = `wyjazdy.panel.${token}`
+    try {
+      const data = await online<Panel>({ method: 'GET', url: `/api/panel/${token}` }, NO_NET)
+      localStorage.setItem(key, JSON.stringify(data))
+      return { data, offline: false }
+    } catch (e) {
+      const noNet = e instanceof ApiError && e.message === NO_NET
+      const cached = localStorage.getItem(key)
+      if (noNet && cached) return { data: JSON.parse(cached), offline: true }
+      if (!noNet) localStorage.removeItem(key)              // link nieaktywny – nie pokazujemy starych danych
+      throw e
+    }
+  },
+  sendPanelMessage: (token: string, text: string, tripId: string | null) =>
+    online<void>({ method: 'POST', url: `/api/panel/${token}/messages`, body: { text, tripId } }, 'Wysłanie wiadomości wymaga internetu.'),
+  organizer: () => online<Organizer>({ method: 'GET', url: '/api/organizer' }),
+  saveOrganizer: (b: { name: string; phone: string }) =>
+    online<Organizer>({ method: 'PUT', url: '/api/organizer', body: b }, 'Zapis wymaga internetu.'),
+  messages: () => online<MessageItem[]>({ method: 'GET', url: '/api/messages' }, 'Wiadomości wymagają internetu.'),
+  readMessage: (id: string) => online<MessageItem[]>({ method: 'POST', url: `/api/messages/${id}/read` }, 'Wymaga internetu.'),
+  deleteMessage: (id: string) => online<MessageItem[]>({ method: 'DELETE', url: `/api/messages/${id}` }, 'Wymaga internetu.'),
 
   searchPlaces: (query: string) => online<Place[]>({ method: 'POST', url: '/api/places/search', body: { query } }),
 

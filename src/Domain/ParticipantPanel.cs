@@ -1,0 +1,90 @@
+using System.Globalization;
+
+namespace Domain;
+
+/// <summary>Lot w panelu uczestnika: jego „na lotnisku / przesiadka”, jego numery rezerwacji i strona odprawy linii.</summary>
+public record PanelFlight(Flight Flight, AirportInfo Airport, IReadOnlyList<string> BookingCodes, string CheckInUrl, string AirlineName);
+
+/// <summary>Pokój osoby w hotelu i współlokatorzy.</summary>
+public record PanelRoom(Hotel Hotel, Room Room, IReadOnlyList<string> Roommates);
+
+/// <summary>Wyjazd widziany przez uczestnika – bez kwot, cen, wpłat i danych innych osób poza imieniem i nazwiskiem.</summary>
+public record PanelTrip(Trip Trip, Participant Me, TripPeriod Period, IReadOnlyList<PanelFlight> Flights,
+    IReadOnlyList<PanelRoom> Rooms, IReadOnlyList<string> Companions, string OwnPolicy);
+
+/// <summary>Dokument w panelu: tylko rodzaj i ważność (nigdy numer).</summary>
+public record PanelDocument(DocumentKind Kind, DateOnly? ExpiresOn, string? Warning);
+
+public static class ParticipantPanel
+{
+    static readonly StringComparer Polish = StringComparer.Create(new CultureInfo("pl-PL"), ignoreCase: true);
+
+    /// <summary>Wyjazdy osoby: trwające, nadchodzące od najbliższego, bez dat, potem przeszłe (historia) od najświeższego.</summary>
+    public static IReadOnlyList<PanelTrip> Trips(Person person, IEnumerable<Trip> trips, DateOnly today) =>
+        TripPeriod.Sort(
+                trips.SelectMany(t => t.Participants.Where(p => p.PersonId == person.Id).Take(1).Select(me => For(t, me, today))),
+                x => x.Period, x => x.Trip.Name)
+            .ToList();
+
+    /// <summary>Najbliższy wyjazd (trwający albo nadchodzący); null – brak.</summary>
+    public static PanelTrip? Nearest(IReadOnlyList<PanelTrip> trips) =>
+        trips.FirstOrDefault(x => x.Period.Status is TripStatus.Ongoing or TripStatus.Upcoming);
+
+    public static PanelTrip For(Trip t, Participant me, DateOnly today)
+    {
+        var mine = me.Flights.ToList();
+        var flights = TripPlan.SortedFlights(t).Where(f => mine.Any(x => x.Id == f.Id))
+            .Select(f => new PanelFlight(f, Airport.For(f, mine),
+                Bookings.ForParticipant(t, me).Where(b => Bookings.Covers(b, f)).Select(b => b.Code).ToList(),
+                Airlines.CheckInUrl(f), Airlines.Name(f)))
+            .ToList();
+        var rooms = TripPlan.SortedHotels(t)
+            .SelectMany(h => h.Rooms.Where(r => r.Participants.Any(p => p.Id == me.Id)).Take(1)
+                .Select(r => new PanelRoom(h, r, r.Participants.Where(p => p.Id != me.Id).Select(p => p.FullName).Order(Polish).ToList())))
+            .ToList();
+        var companions = t.Participants.Where(p => p.Id != me.Id).Select(p => p.FullName).Order(Polish).ToList();
+        return new(t, me, TripPeriod.Of(t, today), flights, rooms, companions, me.InsurancePolicy);
+    }
+
+    /// <summary>
+    /// Dokumenty osoby z ostrzeżeniem: nieważny już dziś albo ważny krócej niż do powrotu z najbliższego wyjazdu.
+    /// </summary>
+    public static IReadOnlyList<PanelDocument> Documents(Person p, PanelTrip? nearest, DateOnly today) =>
+        p.Documents.OrderBy(d => d.Kind).Select(d => new PanelDocument(d.Kind, d.ExpiresOn,
+            d.ExpiresOn is not { } e ? null
+            : e < today ? "dokument nieważny"
+            : nearest?.Period.End is { } end && e < end ? $"wygasa przed powrotem z wyjazdu {nearest.Trip.Name}"
+            : null)).ToList();
+}
+
+/// <summary>Strony odprawy online linii lotniczych (po kodzie IATA z numeru lotu); nieznana – wyszukiwanie.</summary>
+public static class Airlines
+{
+    static readonly Dictionary<string, (string Name, string Url)> Known = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["LO"] = ("LOT", "https://www.lot.com/pl/pl/odprawa-online"),
+        ["FR"] = ("Ryanair", "https://www.ryanair.com/pl/pl/check-in"),
+        ["W6"] = ("Wizz Air", "https://wizzair.com/pl-pl#/check-in"),
+        ["RC"] = ("Atlantic Airways", "https://www.atlanticairways.com/en/check-in"),
+        ["SK"] = ("SAS", "https://www.flysas.com/en/check-in/"),
+        ["LH"] = ("Lufthansa", "https://www.lufthansa.com/pl/pl/online-check-in"),
+        ["U2"] = ("easyJet", "https://www.easyjet.com/pl/check-in"),
+        ["DY"] = ("Norwegian", "https://www.norwegian.com/en/travel-info/check-in/"),
+        ["OS"] = ("Austrian Airlines", "https://www.austrian.com/pl/pl/online-check-in"),
+        ["KL"] = ("KLM", "https://www.klm.com/check-in"),
+    };
+
+    /// <summary>Kod linii z numeru lotu: „FR 1063” → „FR”, „W61234” → „W6”.</summary>
+    public static string Code(string number)
+    {
+        var n = new string(number.Where(char.IsLetterOrDigit).ToArray()).ToUpperInvariant();
+        return n.Length >= 3 ? n[..2] : "";
+    }
+
+    public static string Name(Flight f) =>
+        f.Airline.Trim().Length > 0 ? f.Airline.Trim() : Known.TryGetValue(Code(f.Number), out var a) ? a.Name : Code(f.Number);
+
+    public static string CheckInUrl(Flight f) =>
+        Known.TryGetValue(Code(f.Number), out var a) ? a.Url
+        : "https://www.google.com/search?q=" + Uri.EscapeDataString($"odprawa online {Name(f)}".Trim());
+}

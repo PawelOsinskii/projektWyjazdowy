@@ -135,6 +135,7 @@ public static class ParticipantEndpoints
         if (all.FirstOrDefault(x => People.NameKey(x.FullName) == key) is { } same) return same;
         var (first, last) = People.SplitName(n.FullName);
         var created = new Person { FirstName = first, LastName = last };
+        PanelEndpoints.Renew(created);
         db.People.Add(created);
         return created;
     }
