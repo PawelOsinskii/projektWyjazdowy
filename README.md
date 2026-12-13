@@ -3,11 +3,24 @@
 Wymagane: .NET SDK 10, Node.js 22+, Docker Desktop.
 
     docker compose up -d
+    dotnet tool restore
     dotnet test tests/Tests
     dotnet run --project src/Api --urls http://localhost:5000
     cd web && npm install && npm run dev
 
+API przy starcie samo nakłada brakujące migracje na bazę `wyjazdy`.
+Testy integracyjne używają osobnej bazy `wyjazdy_tests` w tym samym kontenerze (kasowanej przy każdym przebiegu);
+inny serwer można wskazać zmienną `WYJAZDY_TEST_DB` (pełny connection string).
+
+## Migracje (EF Core)
+
+Po zmianie modelu w `src/Domain` lub konfiguracji w `src/Api/Data/Db.cs`:
+
+    dotnet ef migrations add NazwaZmiany --project src/Api -o Data/Migrations
+
+Jeśli `dotnet run` trzyma pliki w `bin/Debug`, zatrzymaj API albo dodaj `--configuration Release`.
+Wyczyszczenie lokalnej bazy: `dotnet ef database drop --project src/Api` (przy następnym starcie API powstanie od nowa).
+
 Uwaga: brak logowania — nie wystawiaj na serwer publiczny.
 
-Dalej: logowanie i zespoły, koszty (rodzaje, edycja), uczestnicy i wpłaty, loty i hotele,
-historia zmian, tryb offline (PWA + synchronizacja), testy API i frontendu.
+Dalej: logowanie i zespoły, loty i hotele, historia zmian, tryb offline (PWA + synchronizacja), testy frontendu.

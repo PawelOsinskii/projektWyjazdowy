@@ -1,0 +1,38 @@
+using Api.Data;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+
+namespace Tests.Api;
+
+/// <summary>
+/// API na osobnej bazie <c>wyjazdy_tests</c> (ten sam kontener co w docker-compose).
+/// Baza jest kasowana raz na przebieg testów i tworzona od nowa migracjami przy starcie API.
+/// Każdy test zakłada własne dane, więc testy nie zależą od siebie.
+/// Inny serwer: zmienna środowiskowa WYJAZDY_TEST_DB z pełnym connection stringiem.
+/// </summary>
+public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
+{
+    public static readonly string ConnectionString =
+        Environment.GetEnvironmentVariable("WYJAZDY_TEST_DB")
+        ?? "Host=localhost;Database=wyjazdy_tests;Username=postgres;Password=dev";
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder) =>
+        builder.UseSetting("ConnectionStrings:Db", ConnectionString);
+
+    public async Task InitializeAsync()
+    {
+        await using var db = new Db(new DbContextOptionsBuilder<Db>().UseNpgsql(ConnectionString).Options);
+        await db.Database.EnsureDeletedAsync();
+        _ = Server; // start API => Database.Migrate()
+    }
+
+    public Db CreateDb() => Services.CreateScope().ServiceProvider.GetRequiredService<Db>();
+
+    Task IAsyncLifetime.DisposeAsync() => base.DisposeAsync().AsTask();
+}
+
+[CollectionDefinition("api")]
+public class ApiCollection : ICollectionFixture<ApiFactory>;

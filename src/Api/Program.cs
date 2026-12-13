@@ -1,3 +1,4 @@
+using Api.Data;
 using Domain;
 using Microsoft.EntityFrameworkCore;
 
@@ -6,7 +7,7 @@ builder.Services.AddDbContext<Db>(o => o.UseNpgsql(builder.Configuration.GetConn
 var app = builder.Build();
 
 using (var scope = app.Services.CreateScope())
-    scope.ServiceProvider.GetRequiredService<Db>().Database.EnsureCreated(); // później: migracje
+    scope.ServiceProvider.GetRequiredService<Db>().Database.Migrate();
 
 var trips = app.MapGroup("/api/trips");
 trips.MapGet("/", async (Db db) =>
@@ -29,7 +30,6 @@ trips.MapPost("/{id:guid}/costs", async (Guid id, NewCost n, Db db) =>
     if (n.Amount <= 0) return Results.BadRequest();
     var cost = new Cost { Name = n.Name, Amount = n.Amount };
     t.Costs.Add(cost);
-    db.Entry(cost).State = EntityState.Added;
     await db.SaveChangesAsync();
     return Results.Ok(cost.Id);
 });
@@ -39,7 +39,4 @@ app.Run();
 record NewTrip(string Name, bool Organized, int Payers, int Organizers);
 record NewCost(string Name, decimal Amount);
 
-class Db(DbContextOptions<Db> options) : DbContext(options)
-{
-    public DbSet<Trip> Trips => Set<Trip>();
-}
+public partial class Program;
