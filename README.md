@@ -2,6 +2,11 @@
 
 Wymagane: .NET SDK 10, Node.js 22+, Docker Desktop.
 
+**Szybki start:** dwuklik na `start.cmd` (baza + API + frontend w osobnych oknach, zmiany w kodzie wczytują się same).
+Z telefonu w tej samej sieci Wi-Fi: `start.cmd -Telefon`. Zatrzymanie: zamknij okna „Wyjazdy - API” i „Wyjazdy - frontend”.
+
+Ręcznie:
+
     docker compose up -d
     dotnet tool restore
     dotnet test tests/Tests
