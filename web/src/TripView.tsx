@@ -4,14 +4,14 @@ import { Costs } from './Costs'
 import { useCategories, useTrip } from './data'
 import { money, people } from './format'
 import { Participants } from './Participants'
-import { Plan } from './Plan'
+import { Plan, Travel } from './Plan'
 import { Settings } from './Settings'
 import type { TripDetails } from './types'
 import { FormError, Signed, useSubmit } from './ui'
 
-type Tab = 'costs' | 'participants' | 'plan' | 'settings'
+type Tab = 'costs' | 'participants' | 'plan' | 'travel' | 'settings'
 
-const tabNames: Tab[] = ['costs', 'participants', 'plan', 'settings']
+const tabNames: Tab[] = ['costs', 'participants', 'plan', 'travel', 'settings']
 
 export function TripView({ id, tab: initialTab }: { id: string; tab?: string }) {
   const { data: trip, setData: setTrip, error: loadError, reload } = useTrip(id)
@@ -35,8 +35,8 @@ export function TripView({ id, tab: initialTab }: { id: string; tab?: string }) 
     )
 
   const tabs: [Tab, string][] = trip.organized
-    ? [['costs', 'Koszty'], ['participants', `Uczestnicy (${trip.participants.length})`], ['plan', 'Plan'], ['settings', 'Ustawienia']]
-    : [['costs', 'Koszty'], ['plan', 'Plan'], ['settings', 'Ustawienia']]
+    ? [['costs', 'Koszty'], ['participants', `Uczestnicy (${trip.participants.length})`], ['plan', 'Plan'], ['travel', '✈️ Loty i noclegi'], ['settings', 'Ustawienia']]
+    : [['costs', 'Koszty'], ['plan', 'Plan'], ['travel', '✈️ Loty i noclegi'], ['settings', 'Ustawienia']]
 
   return (
     <main>
@@ -50,12 +50,14 @@ export function TripView({ id, tab: initialTab }: { id: string; tab?: string }) 
 
       <nav className="tabs" role="tablist">
         {tabs.map(([key, label]) => (
-          <button key={key} role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>{label}</button>
+          <button key={key} role="tab" aria-selected={tab === key}
+            onClick={e => { setTab(key); e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }) }}>{label}</button>
         ))}
       </nav>
 
       {tab === 'costs' && <Costs trip={trip} categories={categories} onTrip={setTrip} onCategories={setCategories} />}
       {tab === 'participants' && trip.organized && <Participants trip={trip} onTrip={setTrip} />}
+      {tab === 'travel' && <Travel trip={trip} onTrip={setTrip} />}
       {tab === 'plan' && <Plan trip={trip} categories={categories} onTrip={setTrip} />}
       {tab === 'settings' && <Settings key={JSON.stringify(tripInput(trip))} trip={trip} categories={categories} onTrip={setTrip} onCategories={setCategories} />}
     </main>

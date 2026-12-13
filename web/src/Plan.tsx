@@ -8,14 +8,14 @@ import { Field, FormError, Segmented, useSubmit } from './ui'
 
 type Props = { trip: TripDetails; onTrip: (t: TripDetails) => void }
 
-type Section = 'days' | 'map' | 'travel'
+type Section = 'days' | 'map'
 // Leaflet ładowany dopiero przy otwarciu mapy (mniejszy start aplikacji).
 const MapView = lazy(() => import('./MapView'))
 const sectionKey = 'wyjazdy.planSection'
 
 /** Zakładka „Plan”: dni wyjazdu oraz loty i noclegi (z kopiowaniem na WhatsAppa). */
 export function Plan({ trip, categories, onTrip }: Props & { categories: Category[] }) {
-  const [section, setSectionState] = useState<Section>(() => (sessionStorage.getItem(sectionKey) as Section) || 'days')
+  const [section, setSectionState] = useState<Section>(() => (sessionStorage.getItem(sectionKey) === 'map' ? 'map' : 'days'))
   const setSection = (s: Section) => { setSectionState(s); sessionStorage.setItem(sectionKey, s) }
   const [claude, setClaude] = useState(false)
   // Wybrany dzień (albo cały wyjazd / pomysły) – wspólny dla planu dni i mapy, pamiętany dla wyjazdu.
@@ -27,7 +27,7 @@ export function Plan({ trip, categories, onTrip }: Props & { categories: Categor
     <>
       <div className="plan-switch">
         <Segmented label="Pokaż" value={section} onChange={setSection}
-          options={[['days', 'Plan dni'], ['map', 'Mapa'], ['travel', 'Loty i noclegi']]} />
+          options={[['days', 'Plan dni'], ['map', 'Mapa']]} />
       </div>
       <div className="share-row">
         <ShareCard trip={trip} />
@@ -38,12 +38,12 @@ export function Plan({ trip, categories, onTrip }: Props & { categories: Categor
       </div>
       {section === 'days' && <Days trip={trip} categories={categories} onTrip={onTrip} view={view} onView={setView} />}
       {section === 'map' && <Suspense fallback={<p className="muted small">Wczytywanie mapy…</p>}><MapView trip={trip} day={view} onDay={setView} /></Suspense>}
-      {section === 'travel' && <Travel trip={trip} onTrip={onTrip} />}
     </>
   )
 }
 
-function Travel({ trip, onTrip }: Props) {
+/** Zakładka „Loty i noclegi”. */
+export function Travel({ trip, onTrip }: Props) {
   const [editingFlight, setEditingFlight] = useState<string | null>(null) // id albo 'new'
   const [editingHotel, setEditingHotel] = useState<string | null>(null)
 
