@@ -115,6 +115,13 @@ public class TripPlanTests
         Assert.Equal("https://www.google.com/maps/search/?api=1&query=Hotel%20%C5%BB%C3%B3%C5%82w%2C%20ul.%20D%C5%82uga%205%2C%20Gda%C5%84sk&query_place_id=ChIJabc", link);
     }
 
+    [Fact]
+    public void Maps_link_does_not_repeat_city_already_in_address()
+    {
+        var link = TripPlan.MapsLink(new Hotel { Name = "Alpenhof", Address = "Dorfstraße 1, 5700 Zell am See", City = "Zell am See" });
+        Assert.EndsWith("query=Alpenhof%2C%20Dorfstra%C3%9Fe%201%2C%205700%20Zell%20am%20See", link);
+    }
+
     [Theory]
     [InlineData("Dorfstraße 1, 5700 Zell am See", "Zell am See", "Dorfstraße 1, 5700 Zell am See")]
     [InlineData("ul. Długa 5", "Gdańsk", "ul. Długa 5, Gdańsk")]

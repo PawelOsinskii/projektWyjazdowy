@@ -1,0 +1,320 @@
+import { useState } from 'react'
+import { api, ApiError } from './api'
+import { copyText, dateValue, formatDate, timeText, timeValue } from './format'
+import type { Flight, FlightFields, Hotel, HotelFields, Place, TripDetails } from './types'
+import { Field, FormError, useSubmit } from './ui'
+
+type Props = { trip: TripDetails; onTrip: (t: TripDetails) => void }
+
+export function Plan({ trip, onTrip }: Props) {
+  const [editingFlight, setEditingFlight] = useState<string | null>(null) // id albo 'new'
+  const [editingHotel, setEditingHotel] = useState<string | null>(null)
+
+  return (
+    <section>
+      <ShareCard trip={trip} />
+
+      <h3>Loty</h3>
+      {trip.organized && trip.flights.length > 0 && (
+        <p className="muted small">Uczestników przypinasz do lotów w zakładce Uczestnicy (szczegóły osoby → Edytuj).</p>
+      )}
+      <ul className="list">
+        {trip.flights.map(f => (
+          <li key={f.id}>
+            {editingFlight === f.id
+              ? <FlightForm trip={trip} flight={f} onTrip={onTrip} onClose={() => setEditingFlight(null)} />
+              : <FlightItem flight={f} organized={trip.organized} onEdit={() => setEditingFlight(f.id)} />}
+          </li>
+        ))}
+      </ul>
+      {editingFlight === 'new'
+        ? <FlightForm trip={trip} onTrip={onTrip} onClose={() => setEditingFlight(null)} />
+        : <button className="wide" onClick={() => setEditingFlight('new')}>+ Dodaj lot</button>}
+
+      <h3>Noclegi</h3>
+      <ul className="list">
+        {trip.hotels.map(h => (
+          <li key={h.id}>
+            {editingHotel === h.id
+              ? <HotelForm trip={trip} hotel={h} onTrip={onTrip} onClose={() => setEditingHotel(null)} />
+              : <HotelItem hotel={h} onEdit={() => setEditingHotel(h.id)} />}
+          </li>
+        ))}
+      </ul>
+      {editingHotel === 'new'
+        ? <HotelForm trip={trip} onTrip={onTrip} onClose={() => setEditingHotel(null)} />
+        : <button className="wide" onClick={() => setEditingHotel('new')}>+ Dodaj hotel</button>}
+    </section>
+  )
+}
+
+// --- Kopiowanie na WhatsAppa ---
+
+function ShareCard({ trip }: { trip: TripDetails }) {
+  const [text, setText] = useState<string | null>(null)
+  const [copied, setCopied] = useState(false)
+  const s = useSubmit()
+
+  if (text === null)
+    return (
+      <div className="card">
+        <button className="primary wide" disabled={s.busy}
+          onClick={() => s.run(async () => { setText((await api.message(trip.id)).text); setCopied(false) })}>
+          {s.busy ? 'Przygotowuję…' : 'Kopiuj plan na WhatsAppa'}
+        </button>
+        <p className="hint">Loty z lecącymi, noclegi{trip.organized ? ' i cena od osoby' : ''}. Bez kosztów, zysku i wpłat.</p>
+        <FormError error={s.error} />
+      </div>
+    )
+
+  return (
+    <div className="card">
+      <h2>Plan do wysłania</h2>
+      <pre className="message">{text}</pre>
+      <div className="actions">
+        <button className="primary" onClick={() => s.run(async () => {
+          try { await copyText(text); setCopied(true) }
+          catch { throw new ApiError('Nie udało się skopiować. Zaznacz tekst palcem i skopiuj ręcznie.') }
+        })}>{copied ? 'Skopiowano ✓' : 'Kopiuj'}</button>
+        <a className="button" href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer">Otwórz WhatsApp</a>
+        <span className="grow" />
+        <button onClick={() => setText(null)}>Zamknij</button>
+      </div>
+      <FormError error={s.error} />
+    </div>
+  )
+}
+
+// --- Loty ---
+
+function FlightItem({ flight: f, organized, onEdit }: { flight: Flight; organized: boolean; onEdit: () => void }) {
+  return (
+    <div className="card">
+      <button className="item plain" onClick={onEdit} aria-label={`Edytuj lot ${f.number}`}>
+        <span className="muted small block">{f.timeText}</span>
+        <strong>{f.number}</strong>{f.airline && <span className="muted"> · {f.airline}</span>}
+        <span className="block">{f.routeText}</span>
+        {organized && (
+          <span className="small block">
+            {f.passengers.length > 0 ? <>Lecą: {f.passengers.join(', ')}</> : <span className="muted">Nikt nie jest przypięty</span>}
+          </span>
+        )}
+      </button>
+      <a className="small" href={f.link} target="_blank" rel="noreferrer">Śledź lot (Flightradar24) ↗</a>
+    </div>
+  )
+}
+
+const emptyFlight: FlightFields = {
+  number: '', airline: '', fromCode: '', fromCity: '', toCode: '', toCity: '',
+  departureDate: '', departureTime: null, arrivalDate: null, arrivalTime: null,
+}
+
+function FlightForm({ trip, flight, onTrip, onClose }: Props & { flight?: Flight; onClose: () => void }) {
+  const [f, setF] = useState<FlightFields>(flight ?? emptyFlight)
+  const [options, setOptions] = useState<FlightFields[]>([])
+  const [found, setFound] = useState(false)
+  const s = useSubmit()
+  const lookup = useSubmit()
+  const set = (patch: Partial<FlightFields>) => setF(x => ({ ...x, ...patch }))
+
+  const choose = (o: FlightFields) => { setF(o); setOptions([]); setFound(true) }
+
+  return (
+    <form className="card form" onSubmit={e => {
+      e.preventDefault()
+      s.run(async () => { onTrip(await api.saveFlight(trip.id, flight?.id, f)); onClose() })
+    }}>
+      <h2>{flight ? 'Edycja lotu' : 'Nowy lot'}</h2>
+      <div className="grid2">
+        <Field label="Numer lotu" error={s.field('number') ?? lookup.field('number')}>
+          <input value={f.number} onChange={e => set({ number: e.target.value })} placeholder="np. LO 351"
+            autoCapitalize="characters" autoComplete="off" autoFocus={!flight} required />
+        </Field>
+        <Field label="Data wylotu" error={s.field('departureDate') ?? lookup.field('date')}>
+          <input type="date" value={f.departureDate} onChange={e => set({ departureDate: e.target.value })} required />
+        </Field>
+      </div>
+      <button type="button" className="wide" disabled={lookup.busy}
+        onClick={() => lookup.run(async () => {
+          setFound(false)
+          const list = await api.lookupFlight(f.number, dateValue(f.departureDate))
+          if (list.length === 1) choose(list[0])
+          else setOptions(list)
+        })}>
+        {lookup.busy ? 'Pobieram…' : 'Pobierz dane lotu'}
+      </button>
+      <FormError error={lookup.error} />
+      {found && <p className="positive small" role="status">Pobrano dane lotu – sprawdź i zapisz.</p>}
+      {options.length > 1 && (
+        <div className="choices">
+          <p className="small">Ten numer ma kilka odcinków – wybierz właściwy:</p>
+          {options.map((o, i) => (
+            <button type="button" key={i} className="item card" onClick={() => choose(o)}>
+              {o.fromCity || o.fromCode} → {o.toCity || o.toCode} · {timeText(o.departureTime)}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <Field label="Linia lotnicza" error={s.field('airline')}>
+        <input value={f.airline} onChange={e => set({ airline: e.target.value })} />
+      </Field>
+      <div className="grid-route">
+        <Field label="Skąd – miasto" error={s.field('fromCity')}>
+          <input value={f.fromCity} onChange={e => set({ fromCity: e.target.value })} />
+        </Field>
+        <Field label="Kod" error={s.field('fromCode')}>
+          <input value={f.fromCode} onChange={e => set({ fromCode: e.target.value })} placeholder="WAW" maxLength={4} autoCapitalize="characters" />
+        </Field>
+        <Field label="Dokąd – miasto" error={s.field('toCity')}>
+          <input value={f.toCity} onChange={e => set({ toCity: e.target.value })} />
+        </Field>
+        <Field label="Kod" error={s.field('toCode')}>
+          <input value={f.toCode} onChange={e => set({ toCode: e.target.value })} placeholder="SZG" maxLength={4} autoCapitalize="characters" />
+        </Field>
+      </div>
+      <div className="grid2">
+        <Field label="Godzina wylotu" error={s.field('departureTime')}>
+          <input type="time" value={timeText(f.departureTime)} onChange={e => set({ departureTime: timeValue(e.target.value) })} />
+        </Field>
+        <Field label="Godzina przylotu" error={s.field('arrivalTime')}>
+          <input type="time" value={timeText(f.arrivalTime)} onChange={e => set({ arrivalTime: timeValue(e.target.value) })} />
+        </Field>
+      </div>
+      <Field label="Data przylotu (jeśli inna)" error={s.field('arrivalDate')}>
+        <input type="date" value={f.arrivalDate ?? ''} onChange={e => set({ arrivalDate: dateValue(e.target.value) })} />
+      </Field>
+
+      <FormError error={s.error} />
+      <div className="actions">
+        {flight && (
+          <button type="button" className="danger" disabled={s.busy}
+            onClick={() => confirm(`Usunąć lot ${flight.number}?${flight.passengers.length ? ' Uczestnicy zostaną od niego odpięci.' : ''}`) &&
+              s.run(async () => { onTrip(await api.deleteFlight(trip.id, flight.id)); onClose() })}>
+            Usuń
+          </button>
+        )}
+        <span className="grow" />
+        <button type="button" onClick={onClose}>Anuluj</button>
+        <button className="primary" disabled={s.busy}>{s.busy ? 'Zapisywanie…' : 'Zapisz'}</button>
+      </div>
+    </form>
+  )
+}
+
+// --- Hotele ---
+
+function HotelItem({ hotel: h, onEdit }: { hotel: Hotel; onEdit: () => void }) {
+  const dates = h.checkIn || h.checkOut
+    ? [h.checkIn && formatDate(h.checkIn), h.checkOut && formatDate(h.checkOut)].filter(Boolean).join(' – ')
+    : ''
+  return (
+    <div className="card hotel">
+      {h.photoUrl && <img className="thumb" src={h.photoUrl} alt="" loading="lazy" />}
+      <div className="grow">
+        <button className="item plain" onClick={onEdit} aria-label={`Edytuj hotel ${h.name}`}>
+          <strong className="block">{h.name}</strong>
+          {dates && <span className="muted small block">{dates}</span>}
+          {h.fullAddress && <span className="small block">{h.fullAddress}</span>}
+        </button>
+        <a className="small" href={h.mapsLink} target="_blank" rel="noreferrer">Mapa ↗</a>
+        {h.photoUrl && <span className="hint"> · zdjęcie: Google</span>}
+      </div>
+    </div>
+  )
+}
+
+const emptyHotel: HotelFields = { name: '', address: '', city: '', checkIn: null, checkOut: null, googlePlaceId: null, mapsUrl: null }
+
+function HotelForm({ trip, hotel, onTrip, onClose }: Props & { hotel?: Hotel; onClose: () => void }) {
+  const [h, setH] = useState<HotelFields>(hotel ?? emptyHotel)
+  const [query, setQuery] = useState('')
+  const [results, setResults] = useState<Place[] | null>(null)
+  const s = useSubmit()
+  const search = useSubmit()
+  const set = (patch: Partial<HotelFields>) => setH(x => ({ ...x, ...patch }))
+
+  const choose = (p: Place) => {
+    set({ name: p.name, address: p.address, city: p.city, googlePlaceId: p.placeId, mapsUrl: p.mapsUrl })
+    setResults(null)
+  }
+
+  return (
+    <form className="card form" onSubmit={e => {
+      e.preventDefault()
+      s.run(async () => { onTrip(await api.saveHotel(trip.id, hotel?.id, h)); onClose() })
+    }}>
+      <h2>{hotel ? 'Edycja hotelu' : 'Nowy hotel'}</h2>
+
+      <div className="inline-add">
+        <Field label="Szukaj w Google" error={search.field('query')} hint="wklej nazwę i adres, np. z Bookinga">
+          <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Hotel Alpenhof, Zell am See"
+            onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); (e.currentTarget.form?.querySelector('[data-search]') as HTMLButtonElement)?.click() } }} />
+        </Field>
+        <button type="button" data-search disabled={search.busy || !query.trim()}
+          onClick={() => search.run(async () => setResults(await api.searchPlaces(query)))}>
+          {search.busy ? 'Szukam…' : 'Szukaj'}
+        </button>
+        {!search.field('query') && <FormError error={search.error} />}
+        {results?.length === 0 && <p className="muted small">Nic nie znaleziono – zmień zapytanie albo wpisz dane ręcznie.</p>}
+        {results && results.length > 0 && (
+          <ul className="list">
+            {results.map(p => (
+              <li key={p.placeId}>
+                <button type="button" className="card item place" onClick={() => choose(p)}>
+                  {p.photoUrl ? <img className="thumb" src={p.photoUrl} alt="" loading="lazy" /> : <span className="thumb empty" />}
+                  <span className="grow"><strong className="block">{p.name}</strong><span className="small muted">{p.address}</span></span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {h.googlePlaceId && (
+        <p className="small">
+          <span className="positive">Powiązano z Google ✓</span>{' '}
+          <button type="button" className="link-button" onClick={() => set({ googlePlaceId: null, mapsUrl: null })}>usuń powiązanie</button>
+        </p>
+      )}
+
+      <Field label="Nazwa" error={s.field('name')}>
+        <input value={h.name} onChange={e => set({ name: e.target.value })} required />
+      </Field>
+      <Field label="Adres" error={s.field('address')}>
+        <input value={h.address} onChange={e => set({ address: e.target.value })} />
+      </Field>
+      <Field label="Miasto" error={s.field('city')}>
+        <input value={h.city} onChange={e => set({ city: e.target.value })} />
+      </Field>
+      <div className="grid2">
+        <Field label="Zameldowanie" error={s.field('checkIn')}>
+          <input type="date" value={h.checkIn ?? ''} onChange={e => set({ checkIn: dateValue(e.target.value) })} />
+        </Field>
+        <Field label="Wymeldowanie" error={s.field('checkOut')}>
+          <input type="date" value={h.checkOut ?? ''} onChange={e => set({ checkOut: dateValue(e.target.value) })} />
+        </Field>
+      </div>
+      {!h.googlePlaceId && (
+        <Field label="Link do Map Google (opcjonalnie)" error={s.field('mapsUrl')} hint="puste = wyszukiwanie po nazwie i adresie">
+          <input type="url" inputMode="url" value={h.mapsUrl ?? ''} onChange={e => set({ mapsUrl: e.target.value || null })} placeholder="https://maps.app.goo.gl/…" />
+        </Field>
+      )}
+
+      <FormError error={s.error} />
+      <div className="actions">
+        {hotel && (
+          <button type="button" className="danger" disabled={s.busy}
+            onClick={() => confirm(`Usunąć hotel „${hotel.name}”?`) &&
+              s.run(async () => { onTrip(await api.deleteHotel(trip.id, hotel.id)); onClose() })}>
+            Usuń
+          </button>
+        )}
+        <span className="grow" />
+        <button type="button" onClick={onClose}>Anuluj</button>
+        <button className="primary" disabled={s.busy}>{s.busy ? 'Zapisywanie…' : 'Zapisz'}</button>
+      </div>
+    </form>
+  )
+}

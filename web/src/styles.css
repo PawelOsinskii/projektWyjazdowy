@@ -95,8 +95,8 @@ input, select {
 .segmented button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); font-weight: 600; }
 
 /* Zakładki */
-.tabs { display: flex; gap: 0.25rem; position: sticky; top: 0; z-index: 1; background: var(--bg); padding: 0.5rem 0; margin-bottom: 0.25rem; }
-.tabs button { flex: 1; border: 0; background: transparent; border-bottom: 3px solid transparent; border-radius: 0; color: var(--muted); padding: 0 0.25rem; }
+.tabs { display: flex; gap: 0.25rem; overflow-x: auto; scrollbar-width: none; position: sticky; top: 0; z-index: 1; background: var(--bg); padding: 0.5rem 0; margin-bottom: 0.25rem; }
+.tabs button { flex: 1 0 auto; white-space: nowrap; font-size: 0.95rem; border: 0; background: transparent; border-bottom: 3px solid transparent; border-radius: 0; color: var(--muted); padding: 0 0.25rem; }
 .tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
 
 /* Podsumowanie */
@@ -114,3 +114,21 @@ input, select {
 @media (min-width: 40rem) {
   .stats { grid-template-columns: repeat(4, 1fr); }
 }
+
+/* Plan: loty, hotele, wiadomość */
+button.plain { background: none; border: 0; padding: 0; min-height: auto; margin-bottom: 0.25rem; }
+a.button { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 1rem; border-radius: 10px;
+  border: 1px solid var(--border); background: var(--card); color: var(--text); text-decoration: none; }
+.message { white-space: pre-wrap; word-break: break-word; font: inherit; font-size: 0.9rem; background: var(--bg);
+  border: 1px solid var(--border); border-radius: 10px; padding: 0.75rem; margin: 0 0 0.5rem; max-height: 50vh; overflow: auto;
+  user-select: text; -webkit-user-select: text; }
+.grid-route { display: grid; grid-template-columns: 1fr 5.5rem; gap: 0 0.75rem; }
+.choices { display: grid; gap: 0.5rem; margin-bottom: 0.75rem; }
+.choices .card { margin: 0; }
+.hotel { display: flex; gap: 0.75rem; align-items: flex-start; }
+.thumb { width: 88px; height: 66px; object-fit: cover; border-radius: 8px; flex: none; background: var(--badge); }
+.thumb.empty { display: block; }
+button.place { display: flex; gap: 0.75rem; align-items: center; }
+.check { display: flex; gap: 0.75rem; align-items: flex-start; padding: 0.5rem 0; min-height: var(--tap); border-bottom: 1px solid var(--border); }
+.check:last-of-type { border-bottom: 0; }
+.check input { width: 1.4rem; height: 1.4rem; min-height: auto; margin: 0.1rem 0 0; flex: none; accent-color: var(--accent); }

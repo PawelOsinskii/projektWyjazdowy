@@ -32,7 +32,7 @@ public static class TripPlan
     public static string MapsLink(Hotel h)
     {
         if (!string.IsNullOrWhiteSpace(h.MapsUrl)) return h.MapsUrl;
-        var query = string.Join(", ", new[] { h.Name, h.Address, h.City }.Where(x => !string.IsNullOrWhiteSpace(x)));
+        var query = string.Join(", ", new[] { h.Name.Trim(), FullAddress(h) }.Where(x => x.Length > 0));
         var link = "https://www.google.com/maps/search/?api=1&query=" + Uri.EscapeDataString(query);
         return string.IsNullOrWhiteSpace(h.GooglePlaceId) ? link : link + "&query_place_id=" + Uri.EscapeDataString(h.GooglePlaceId);
     }

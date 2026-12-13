@@ -1,4 +1,4 @@
-import type { Category, CostInput, TripDetails, TripInput, TripListItem } from './types'
+import type { Category, CostInput, FlightFields, HotelFields, Place, TripDetails, TripInput, TripListItem } from './types'
 
 /** Błąd do pokazania użytkownikowi: komunikat ogólny + błędy przy konkretnych polach. */
 export class ApiError extends Error {
@@ -57,7 +57,7 @@ export const api = {
       : request<TripDetails>('POST', `${trip(tripId)}/costs`, b),
   deleteCost: (tripId: string, costId: string) => request<TripDetails>('DELETE', `${trip(tripId)}/costs/${costId}`),
 
-  saveParticipant: (tripId: string, id: string | undefined, b: { fullName: string; amountDue: number | null }) =>
+  saveParticipant: (tripId: string, id: string | undefined, b: { fullName: string; amountDue: number | null; flightIds?: string[] }) =>
     id
       ? request<TripDetails>('PUT', `${trip(tripId)}/participants/${id}`, b)
       : request<TripDetails>('POST', `${trip(tripId)}/participants`, b),
@@ -66,6 +66,18 @@ export const api = {
     request<TripDetails>('POST', `${trip(tripId)}/participants/${id}/payments`, b),
   deletePayment: (tripId: string, id: string, paymentId: string) =>
     request<TripDetails>('DELETE', `${trip(tripId)}/participants/${id}/payments/${paymentId}`),
+
+  saveFlight: (tripId: string, id: string | undefined, b: FlightFields) =>
+    id ? request<TripDetails>('PUT', `${trip(tripId)}/flights/${id}`, b) : request<TripDetails>('POST', `${trip(tripId)}/flights`, b),
+  deleteFlight: (tripId: string, id: string) => request<TripDetails>('DELETE', `${trip(tripId)}/flights/${id}`),
+  lookupFlight: (number: string, date: string | null) => request<FlightFields[]>('POST', '/api/flights/lookup', { number, date }),
+
+  saveHotel: (tripId: string, id: string | undefined, b: HotelFields) =>
+    id ? request<TripDetails>('PUT', `${trip(tripId)}/hotels/${id}`, b) : request<TripDetails>('POST', `${trip(tripId)}/hotels`, b),
+  deleteHotel: (tripId: string, id: string) => request<TripDetails>('DELETE', `${trip(tripId)}/hotels/${id}`),
+  searchPlaces: (query: string) => request<Place[]>('POST', '/api/places/search', { query }),
+
+  message: (tripId: string) => request<{ text: string }>('GET', `${trip(tripId)}/message`),
 }
 
 /** Dane wyjazdu w formie do PUT (np. żeby zmienić tylko cenę). */

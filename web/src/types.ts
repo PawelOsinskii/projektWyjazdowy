@@ -38,7 +38,44 @@ export type Participant = {
   paid: number
   remaining: number
   payments: Payment[]
+  flightIds: string[]
 }
+
+/** Daty jako „2027-02-12”, godziny jako „09:40:00”. */
+export type FlightFields = {
+  number: string
+  airline: string
+  fromCode: string
+  fromCity: string
+  toCode: string
+  toCity: string
+  departureDate: string
+  departureTime: string | null
+  arrivalDate: string | null
+  arrivalTime: string | null
+}
+
+export type Flight = FlightFields & {
+  id: string
+  timeText: string
+  routeText: string
+  link: string
+  passengers: string[]
+}
+
+export type HotelFields = {
+  name: string
+  address: string
+  city: string
+  checkIn: string | null
+  checkOut: string | null
+  googlePlaceId: string | null
+  mapsUrl: string | null
+}
+
+export type Hotel = HotelFields & { id: string; fullAddress: string; mapsLink: string; photoUrl: string | null }
+
+export type Place = { placeId: string; name: string; address: string; city: string; mapsUrl: string | null; photoUrl: string | null }
 
 export type TripDetails = {
   id: string
@@ -52,6 +89,8 @@ export type TripDetails = {
   summary: Summary
   costs: Cost[]
   participants: Participant[]
+  flights: Flight[]
+  hotels: Hotel[]
 }
 
 export type Category = { id: string; name: string; builtIn: boolean; inUse: boolean }

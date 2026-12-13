@@ -38,6 +38,11 @@ export function Participants({ trip, onTrip }: Props) {
               <span className="grow">
                 {p.fullName}
                 {p.amountDue !== null && <span className="muted small block">kwota indywidualna {money(p.amountDue)}</span>}
+                {p.flightIds.length > 0 && (
+                  <span className="muted small block">
+                    ✈ {p.flightIds.map(id => trip.flights.find(f => f.id === id)?.number).filter(Boolean).join(', ')}
+                  </span>
+                )}
               </span>
               <span className="right small">
                 <span className="block">wpłacono {money(p.paid)}</span>
@@ -120,14 +125,16 @@ function ParticipantForm(props: Props & { participant?: Participant; onClose: ()
   const { trip, participant } = props
   const [fullName, setFullName] = useState(participant?.fullName ?? '')
   const [amountDue, setAmountDue] = useState(amountText(participant?.amountDue))
+  const [flightIds, setFlightIds] = useState<string[]>(participant?.flightIds ?? [])
   const s = useSubmit()
+  const toggle = (id: string) => setFlightIds(ids => ids.includes(id) ? ids.filter(x => x !== id) : [...ids, id])
 
   return (
     <form className="card form" onSubmit={e => {
       e.preventDefault()
       s.run(async () => {
         props.onTrip(await api.saveParticipant(trip.id, participant?.id,
-          { fullName, amountDue: readAmount('amountDue', amountDue, false) }))
+          { fullName, amountDue: readAmount('amountDue', amountDue, false), flightIds }))
         props.onClose()
       })
     }}>
@@ -139,6 +146,18 @@ function ParticipantForm(props: Props & { participant?: Participant; onClose: ()
         hint={`puste = cena wyjazdu (${money(trip.pricePerPerson)})`}>
         <input {...amountProps} placeholder={amountText(trip.pricePerPerson)} value={amountDue} onChange={e => setAmountDue(e.target.value)} />
       </Field>
+      {trip.flights.length > 0 && (
+        <fieldset className="field">
+          <legend className="label">Loty</legend>
+          {trip.flights.map(f => (
+            <label key={f.id} className="check">
+              <input type="checkbox" checked={flightIds.includes(f.id)} onChange={() => toggle(f.id)} />
+              <span><strong>{f.number}</strong> {f.routeText}<span className="muted small block">{f.timeText}</span></span>
+            </label>
+          ))}
+          {s.field('flightIds') && <span className="field-error">{s.field('flightIds')}</span>}
+        </fieldset>
+      )}
       <FormError error={s.error} />
       <div className="actions">
         <span className="grow" />

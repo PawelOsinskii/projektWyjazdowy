@@ -3,17 +3,22 @@ import { api, tripInput } from './api'
 import { Costs } from './Costs'
 import { money, people } from './format'
 import { Participants } from './Participants'
+import { Plan } from './Plan'
 import { Settings } from './Settings'
 import type { Category, TripDetails } from './types'
 import { FormError, Signed, useSubmit } from './ui'
 
-type Tab = 'costs' | 'participants' | 'settings'
+type Tab = 'costs' | 'participants' | 'plan' | 'settings'
 
-export function TripView({ id }: { id: string }) {
+const tabNames: Tab[] = ['costs', 'participants', 'plan', 'settings']
+
+export function TripView({ id, tab: initialTab }: { id: string; tab?: string }) {
   const [trip, setTrip] = useState<TripDetails | null>(null)
   const [categories, setCategories] = useState<Category[]>([])
   const [loadError, setLoadError] = useState('')
-  const [tab, setTab] = useState<Tab>('costs')
+  const [tab, setTabState] = useState<Tab>(tabNames.includes(initialTab as Tab) ? initialTab as Tab : 'costs')
+  // Zakładka w adresie: odświeżenie strony lub link otwiera tę samą zakładkę (bez dodawania wpisu w historii).
+  const setTab = (t: Tab) => { setTabState(t); history.replaceState(null, '', `#/trip/${id}/${t}`) }
 
   const load = useCallback(() => {
     setLoadError('')
@@ -36,8 +41,8 @@ export function TripView({ id }: { id: string }) {
     )
 
   const tabs: [Tab, string][] = trip.organized
-    ? [['costs', 'Koszty'], ['participants', `Uczestnicy (${trip.participants.length})`], ['settings', 'Ustawienia']]
-    : [['costs', 'Koszty'], ['settings', 'Ustawienia']]
+    ? [['costs', 'Koszty'], ['participants', `Uczestnicy (${trip.participants.length})`], ['plan', 'Plan'], ['settings', 'Ustawienia']]
+    : [['costs', 'Koszty'], ['plan', 'Plan'], ['settings', 'Ustawienia']]
 
   return (
     <main>
@@ -57,6 +62,7 @@ export function TripView({ id }: { id: string }) {
 
       {tab === 'costs' && <Costs trip={trip} categories={categories} onTrip={setTrip} onCategories={setCategories} />}
       {tab === 'participants' && trip.organized && <Participants trip={trip} onTrip={setTrip} />}
+      {tab === 'plan' && <Plan trip={trip} onTrip={setTrip} />}
       {tab === 'settings' && <Settings key={JSON.stringify(tripInput(trip))} trip={trip} categories={categories} onTrip={setTrip} onCategories={setCategories} />}
     </main>
   )
