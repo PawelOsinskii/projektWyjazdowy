@@ -6,7 +6,7 @@ export type Kind =
   | 'createTrip' | 'updateTrip' | 'deleteTrip'
   | 'saveCost' | 'deleteCost' | 'addCostPayment' | 'payCostRest' | 'deleteCostPayment' | 'setCostPaymentDate'
   | 'saveParticipant' | 'deleteParticipant' | 'addPayment' | 'deletePayment' | 'payParticipantRest' | 'setPaymentDate'
-  | 'saveFlight' | 'deleteFlight' | 'saveHotel' | 'deleteHotel'
+  | 'saveFlight' | 'deleteFlight' | 'assignAllFlights' | 'saveHotel' | 'deleteHotel'
   | 'addCategory' | 'deleteCategory'
   | 'savePlanItem' | 'deletePlanItem' | 'movePlanItem'
   | 'setRate' | 'deleteRate' | 'setInsurance' | 'saveBooking' | 'deleteBooking'
@@ -57,6 +57,7 @@ export function request(op: Op): Request {
     case 'setPaymentDate': return { method: 'PUT', url: `${t}/participants/${op.parentId}/payments/${op.targetId}`, body: op.body }
     case 'saveFlight': return save('flights')
     case 'deleteFlight': return { method: 'DELETE', url: `${t}/flights/${op.targetId}` }
+    case 'assignAllFlights': return { method: 'POST', url: `${t}/flights/assign-all` }
     case 'saveHotel': return save('hotels')
     case 'deleteHotel': return { method: 'DELETE', url: `${t}/hotels/${op.targetId}` }
     case 'savePlanItem': return save('plan')
@@ -146,9 +147,12 @@ export function applyToTrip(d: TripDetails, op: Op, categories: Category[]): Tri
         ...(old ?? { due: 0, paid: 0, remaining: 0, payments: [], flightIds: [], insurancePolicy: '', bookingCodes: [], personId: null, checkIn: [], organizer: false }), id: op.targetId,
         fullName: (b.fullName ?? '').trim(), personId: b.personId ?? old?.personId ?? null, organizer: b.organizer ?? old?.organizer ?? false, amountDue: b.organizer ? null : b.amountDue, flightIds: b.flightIds ?? old?.flightIds ?? [],
         insurancePolicy: b.insurancePolicy ?? old?.insurancePolicy ?? '', pending: true,
+        bookingCodes: b.bookingCode == null ? old?.bookingCodes ?? [] : b.bookingCode.trim() ? [b.bookingCode.replace(/\s/g, '').toUpperCase()] : [],
       })
       return { ...d, participants: upsert(d.participants, op.targetId, make) }
     }
+    case 'assignAllFlights':
+      return { ...d, participants: d.participants.map(p => ({ ...p, flightIds: d.flights.map(f => f.id) })) }
     case 'deleteParticipant': return { ...d, participants: d.participants.filter(p => p.id !== op.targetId) }
     case 'addPayment':
     case 'payParticipantRest': {

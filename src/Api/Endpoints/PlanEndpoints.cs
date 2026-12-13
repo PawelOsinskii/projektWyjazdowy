@@ -70,6 +70,16 @@ public static partial class PlanEndpoints
 
         // --- Hotele ---
 
+        // Wszyscy uczestnicy na wszystkich lotach (wyjątki odznacza się potem przy uczestniku).
+        trip.MapPost("/flights/assign-all", async (Guid tripId, Db db) =>
+        {
+            if (await db.LoadTrip(tripId) is not { } t) return Validation.NotFound("wyjazd");
+            foreach (var p in t.Participants)
+                foreach (var f in t.Flights.Where(f => !p.Flights.Contains(f))) p.Flights.Add(f);
+            await db.SaveChangesAsync();
+            return Results.Ok(await db.Details(t));
+        });
+
         trip.MapPost("/hotels", async (Guid tripId, HotelInput n, Db db, INbpRates nbp, IMemoryCache cache, CancellationToken ct) =>
         {
             if (await db.LoadTrip(tripId) is not { } t) return Validation.NotFound("wyjazd");

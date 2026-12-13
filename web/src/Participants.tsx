@@ -149,6 +149,8 @@ function ParticipantForm(props: Props & { participant?: Participant; onClose: ()
   const [flightIds, setFlightIds] = useState<string[]>(participant?.flightIds ?? [])
   const [policy, setPolicy] = useState(participant?.insurancePolicy ?? '')
   const [organizer, setOrganizer] = useState(participant?.organizer ?? false)
+  const codes = participant?.bookingCodes ?? []
+  const [bookingCode, setBookingCode] = useState(codes.length === 1 ? codes[0] : '')
   const s = useSubmit()
   const toggle = (id: string) => setFlightIds(ids => ids.includes(id) ? ids.filter(x => x !== id) : [...ids, id])
 
@@ -157,7 +159,9 @@ function ParticipantForm(props: Props & { participant?: Participant; onClose: ()
       e.preventDefault()
       s.run(async () => {
         props.onTrip(await api.saveParticipant(trip.id, participant?.id,
-          { fullName, personId, organizer, amountDue: organizer ? null : readAmount('amountDue', amountDue, false), flightIds, insurancePolicy: policy }))
+          { fullName, personId, organizer, amountDue: organizer ? null : readAmount('amountDue', amountDue, false), flightIds, insurancePolicy: policy,
+            // Numer zmieniony tutaj tylko, gdy osoba ma najwyżej jedną rezerwację (kilka – w sekcji Rezerwacje).
+            bookingCode: codes.length > 1 || bookingCode === (codes[0] ?? '') ? null : bookingCode }))
         props.onClose()
       })
     }}>
@@ -190,6 +194,12 @@ function ParticipantForm(props: Props & { participant?: Participant; onClose: ()
           <input {...amountProps} placeholder={amountText(trip.pricePerPerson)} value={amountDue} onChange={e => setAmountDue(e.target.value)} />
         </Field>
       )}
+      <Field label="Nr rezerwacji lotów (opcjonalnie)" error={s.field('bookingCode')}
+        hint={codes.length > 1 ? `kilka rezerwacji (${codes.join(', ')}) – zmienisz je w Loty i noclegi → Rezerwacje`
+          : 'ten sam numer u kilku osób = wspólna rezerwacja; nowa obejmuje wszystkie loty'}>
+        <input value={codes.length > 1 ? codes.join(', ') : bookingCode} disabled={codes.length > 1}
+          onChange={e => setBookingCode(e.target.value.toUpperCase())} placeholder="np. XNDQFY" maxLength={25} autoComplete="off" />
+      </Field>
       <Field label="Własna polisa (opcjonalnie)" error={s.field('insurancePolicy')}
         hint={trip.insurance?.policy ? `puste = polisa grupowa ${trip.insurance.policy}` : 'gdy ubezpiecza się sam'}>
         <input value={policy} onChange={e => setPolicy(e.target.value)} maxLength={50} autoComplete="off" />

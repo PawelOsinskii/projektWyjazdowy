@@ -55,9 +55,7 @@ export function Travel({ trip, onTrip }: Props) {
       <InsuranceCard trip={trip} onTrip={onTrip} />
 
       <h3>Loty</h3>
-      {trip.organized && trip.flights.length > 0 && (
-        <p className="muted small">Uczestników przypinasz do lotów w zakładce Uczestnicy (szczegóły osoby → Edytuj).</p>
-      )}
+      {trip.organized && trip.flights.length > 0 && <AssignAll trip={trip} onTrip={onTrip} />}
       <ul className="list">
         {trip.flights.map(f => (
           <li key={f.id}>
@@ -446,6 +444,25 @@ function FlightForm({ trip, flight, onTrip, onClose }: Props & { flight?: Flight
         <button className="primary" disabled={s.busy}>{s.busy ? 'Zapisywanie…' : 'Zapisz'}</button>
       </div>
     </form>
+  )
+}
+
+/** „Wszyscy lecą tymi lotami” – przypina każdego uczestnika do każdego lotu (wyjątki odznacza się przy uczestniku). */
+function AssignAll({ trip, onTrip }: Props) {
+  const s = useSubmit()
+  const all = trip.participants.length > 0 && trip.participants.every(p => trip.flights.every(f => p.flightIds.includes(f.id)))
+  return (
+    <div className="assign-all">
+      <p className="muted small">Uczestników przypinasz do lotów w zakładce Uczestnicy (szczegóły osoby → Edytuj).</p>
+      {trip.participants.length > 0 && !all && (
+        <button type="button" className="small-button" disabled={s.busy}
+          onClick={() => confirm(`Przypiąć wszystkich uczestników (${trip.participants.length}) do wszystkich lotów (${trip.flights.length})? Wyjątki odznaczysz potem przy osobie.`) &&
+            s.run(async () => onTrip(await api.assignAllFlights(trip.id)))}>
+          ✈️ Wszyscy lecą tymi lotami
+        </button>
+      )}
+      <FormError error={s.error} />
+    </div>
   )
 }
 

@@ -284,3 +284,5 @@ a.button.wide { display: flex; width: 100%; justify-content: center; box-sizing:
 .chip-check:has(input:checked) { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
 .chip-check input { margin: 0; width: 1.1rem; height: 1.1rem; min-height: 0; flex: none; }
 .chip-check:has(input:checked) input { accent-color: var(--accent-text); }
+.assign-all { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; justify-content: space-between; margin-bottom: 0.5rem; }
+.assign-all p { margin: 0; }

@@ -100,4 +100,27 @@ public class TravelInfoApiTests(ApiFactory api)
         d = await c.DeleteAsync($"/api/trips/{t.Id}/bookings/{id}").Ok<TripDetails>();
         Assert.Equal(["XNAGMI"], d.Bookings.Select(x => x.Code));
     }
+
+    [Fact]
+    public async Task Everyone_on_all_flights_and_booking_code_at_participant()
+    {
+        var t = await c.CreateTrip();
+        await c.PostAsJsonAsync($"/api/trips/{t.Id}/flights", Flight("LO 481", "WAW", "OSL", "07:55", "09:55")).Ok<TripDetails>();
+        await c.PostAsJsonAsync($"/api/trips/{t.Id}/flights", Flight("RC 435", "OSL", "FAE", "11:15", "12:05")).Ok<TripDetails>();
+        await c.PostAsJsonAsync($"/api/trips/{t.Id}/participants", new ParticipantInput("Ala Rezerwacyjna", null)).Ok<TripDetails>();
+        var d = await c.PostAsJsonAsync($"/api/trips/{t.Id}/participants", new ParticipantInput("Ola Rezerwacyjna", null)).Ok<TripDetails>();
+
+        d = await c.PostAsync($"/api/trips/{t.Id}/flights/assign-all", null).Ok<TripDetails>();
+        Assert.All(d.Participants, p => Assert.Equal(2, p.FlightIds.Count()));
+
+        var ala = d.Participants.First();
+        ParticipantInput Edit(ParticipantDto p, string? code) => new(p.FullName, p.AmountDue, null, null, p.InsurancePolicy, p.PersonId, null, code);
+        d = await c.PutAsJsonAsync($"/api/trips/{t.Id}/participants/{ala.Id}", Edit(ala, "xndqfy")).Ok<TripDetails>();
+        Assert.Equal(["XNDQFY"], d.Participants.Single(p => p.Id == ala.Id).BookingCodes);
+        Assert.Empty(d.Bookings.Single().FlightIds);                           // na wszystkie loty
+        Assert.All(d.Flights, f => Assert.Equal(["Ola Rezerwacyjna"], f.WithoutBooking));
+        Assert.Equal(2, d.Participants.Single(p => p.Id == ala.Id).FlightIds.Count());   // loty bez zmian (null)
+
+        await c.PutAsJsonAsync($"/api/trips/{t.Id}/participants/{ala.Id}", Edit(ala, new string('X', 21))).Invalid("bookingCode");
+    }
 }

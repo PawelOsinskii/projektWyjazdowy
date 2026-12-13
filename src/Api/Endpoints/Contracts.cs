@@ -22,7 +22,7 @@ public record CostInput(Guid CategoryId, string? Name, decimal Amount, bool InEu
 /// <summary>AmountDue = null – obowiązuje cena od osoby wyjazdu. FlightIds = null – loty bez zmian.</summary>
 /// <summary>Uczestnik: osoba z bazy (PersonId) albo nowe imię i nazwisko (serwer znajdzie osobę o tym samym nazwisku albo ją doda).</summary>
 public record ParticipantInput(string? FullName, decimal? AmountDue, Guid[]? FlightIds = null, Guid? Id = null, string? InsurancePolicy = null,
-    Guid? PersonId = null, bool? Organizer = null);
+    Guid? PersonId = null, bool? Organizer = null, string? BookingCode = null);
 
 /// <summary>Osoba. Pesel / Number dokumentu: null – bez zmian (nie odsłonięte), "" – usuń.</summary>
 public record PersonInput(string? FirstName, string? LastName, DateOnly? BirthDate, string? Pesel, string? Phone, string? Note,

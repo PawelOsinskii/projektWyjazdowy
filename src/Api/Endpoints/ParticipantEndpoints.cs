@@ -25,6 +25,7 @@ public static class ParticipantEndpoints
                 InsurancePolicy = n.InsurancePolicy?.Trim() ?? "", Organizer = n.Organizer ?? false };
             Link(p, person!, db);
             SetFlights(p, n, t);
+            if (n.BookingCode is not null) Domain.Bookings.Assign(t, p, n.BookingCode);
             t.Participants.Add(p);
             await db.SaveChangesAsync();
             return Results.Ok(await db.Details(t));
@@ -44,6 +45,7 @@ public static class ParticipantEndpoints
             p.AmountDue = p.Organizer ? null : n.AmountDue;
             p.InsurancePolicy = n.InsurancePolicy?.Trim() ?? "";
             SetFlights(p, n, t);
+            if (n.BookingCode is not null) Domain.Bookings.Assign(t, p, n.BookingCode);
             await db.SaveChangesAsync();
             return Results.Ok(await db.Details(t));
         });
@@ -107,6 +109,7 @@ public static class ParticipantEndpoints
     static Validation Validate(ParticipantInput n, Trip t)
     {
         var v = new Validation().NotNegative("amountDue", n.AmountDue, "Kwota do zapłaty");
+        if (Domain.Bookings.Normalize(n.BookingCode).Length > 20) v.Error("bookingCode", "Numer rezerwacji może mieć najwyżej 20 znaków.");
         if (n.PersonId is null && string.IsNullOrWhiteSpace(n.FullName)) v.Error("fullName", "Wybierz osobę z bazy albo wpisz imię i nazwisko.");
         else if (n.FullName?.Trim().Length > 200) v.Error("fullName", "Imię i nazwisko może mieć najwyżej 200 znaków.");
         if (n.FlightIds?.Any(id => t.Flights.All(f => f.Id != id)) == true)

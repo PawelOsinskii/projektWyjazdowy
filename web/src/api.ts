@@ -78,7 +78,7 @@ export const api = {
     tripChange(tripId, { kind: 'deleteCostPayment', targetId: paymentId, parentId: costId, label: 'Usunięcie wpłaty na koszt' }),
 
   saveParticipant: (tripId: string, id: string | undefined,
-    b: { fullName: string; amountDue: number | null; flightIds?: string[]; insurancePolicy?: string; personId?: string | null; organizer?: boolean }) =>
+    b: { fullName: string; amountDue: number | null; flightIds?: string[]; insurancePolicy?: string; personId?: string | null; organizer?: boolean; bookingCode?: string | null }) =>
     tripChange(tripId, { kind: 'saveParticipant', targetId: id ?? uuid(), isNew: !id, body: b, label: label('Uczestnik', b.fullName) }),
   deleteParticipant: (tripId: string, id: string) =>
     tripChange(tripId, { kind: 'deleteParticipant', targetId: id, label: 'Usunięcie uczestnika' }),
@@ -99,6 +99,8 @@ export const api = {
     tripChange(tripId, { kind: 'setInsurance', targetId: tripId, body: b, label: 'Ubezpieczenie' }),
   saveFlight: (tripId: string, id: string | undefined, b: FlightFields) =>
     tripChange(tripId, { kind: 'saveFlight', targetId: id ?? uuid(), isNew: !id, body: b, label: label('Lot', b.number) }),
+  assignAllFlights: (tripId: string) =>
+    tripChange(tripId, { kind: 'assignAllFlights', targetId: tripId, label: 'Wszyscy na wszystkich lotach' }),
   deleteFlight: (tripId: string, id: string) =>
     tripChange(tripId, { kind: 'deleteFlight', targetId: id, label: 'Usunięcie lotu' }),
   lookupFlight: (number: string, date: string | null) =>
