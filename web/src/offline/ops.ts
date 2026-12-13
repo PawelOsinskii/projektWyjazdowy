@@ -1,6 +1,6 @@
 // Zmiany zapisywane w kolejce (outbox) i ich „podgląd” na danych z serwera, zanim zostaną wysłane.
 // Podgląd niczego nie przelicza (kwoty, zysk, bilanse liczy tylko serwer) – nowe pozycje są oznaczone jako `pending`.
-import type { Category, Cost, Flight, Hotel, Participant, Payment, TripDetails, TripListItem } from '../types'
+import type { Category, Cost, Flight, Hotel, Participant, Payment, PlanItem, TripDetails, TripListItem } from '../types'
 
 export type Kind =
   | 'createTrip' | 'updateTrip' | 'deleteTrip'
@@ -8,6 +8,7 @@ export type Kind =
   | 'saveParticipant' | 'deleteParticipant' | 'addPayment' | 'deletePayment'
   | 'saveFlight' | 'deleteFlight' | 'saveHotel' | 'deleteHotel'
   | 'addCategory' | 'deleteCategory'
+  | 'savePlanItem' | 'deletePlanItem' | 'movePlanItem'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export type Op = {
@@ -51,6 +52,9 @@ export function request(op: Op): Request {
     case 'deleteFlight': return { method: 'DELETE', url: `${t}/flights/${op.targetId}` }
     case 'saveHotel': return save('hotels')
     case 'deleteHotel': return { method: 'DELETE', url: `${t}/hotels/${op.targetId}` }
+    case 'savePlanItem': return save('plan')
+    case 'deletePlanItem': return { method: 'DELETE', url: `${t}/plan/${op.targetId}` }
+    case 'movePlanItem': return { method: 'POST', url: `${t}/plan/${op.targetId}/move`, body: op.body }
     case 'addCategory': return { method: 'POST', url: '/api/cost-categories', body: withId }
     case 'deleteCategory': return { method: 'DELETE', url: `/api/cost-categories/${op.targetId}` }
   }
@@ -68,6 +72,7 @@ export function tripFromCreate(op: Op): TripDetails {
     id: op.targetId, name: b.name, organized: b.organized, plannedPayers: b.plannedPayers, organizers: b.organizers ?? 0,
     eurRate: b.eurRate ?? 4.3, pricePerPerson: b.pricePerPerson ?? 0, targetProfit: b.targetProfit ?? 0,
     summary: emptySummary, costs: [], participants: [], flights: [], hotels: [],
+    startDate: b.startDate ?? null, endDate: b.endDate ?? null, suggestedStart: null, suggestedEnd: null, days: [], planItems: [],
   }
 }
 
@@ -79,7 +84,8 @@ export function applyToTrip(d: TripDetails, op: Op, categories: Category[]): Tri
   switch (op.kind) {
     case 'updateTrip':
       return { ...d, name: b.name, plannedPayers: b.plannedPayers, organizers: b.organizers,
-        eurRate: b.eurRate ?? d.eurRate, pricePerPerson: b.pricePerPerson ?? d.pricePerPerson, targetProfit: b.targetProfit ?? d.targetProfit }
+        eurRate: b.eurRate ?? d.eurRate, pricePerPerson: b.pricePerPerson ?? d.pricePerPerson, targetProfit: b.targetProfit ?? d.targetProfit,
+        startDate: b.startDate ?? null, endDate: b.endDate ?? null }
     case 'saveCost': {
       const categoryName = categories.find(c => c.id === b.categoryId)?.name ?? ''
       const make = (old?: Cost): Cost => ({
@@ -124,6 +130,26 @@ export function applyToTrip(d: TripDetails, op: Op, categories: Category[]): Tri
       return { ...d, hotels: upsert(d.hotels, op.targetId, make) }
     }
     case 'deleteHotel': return { ...d, hotels: d.hotels.filter(h => h.id !== op.targetId) }
+    case 'savePlanItem': {
+      // Podgląd: punkt na końcu swojego dnia (serwer ustawi go wg godziny po wysłaniu).
+      const old = d.planItems.find(i => i.id === op.targetId)
+      const sameDay = old && old.date === b.date && old.time === b.time
+      const last = Math.max(-1, ...d.planItems.filter(i => i.date === b.date && i.id !== op.targetId).map(i => i.order))
+      const item: PlanItem = { ...b, id: op.targetId, order: sameDay ? old.order : last + 1, mapsLink: old?.mapsLink ?? null, pending: true }
+      const days = b.date && !d.days.includes(b.date) ? [...d.days, b.date].sort() : d.days
+      return { ...d, days, planItems: upsert(d.planItems, op.targetId, () => item) }
+    }
+    case 'deletePlanItem': return { ...d, planItems: d.planItems.filter(i => i.id !== op.targetId) }
+    case 'movePlanItem': {
+      const item = d.planItems.find(i => i.id === op.targetId)
+      if (!item) return d
+      const day = d.planItems.filter(i => i.date === item.date).sort((a, b) => a.order - b.order)
+      const from = day.indexOf(item), to = from + Math.sign(b.delta)
+      if (to < 0 || to >= day.length) return d
+      const other = day[to]
+      return { ...d, planItems: d.planItems.map(i =>
+        i.id === item.id ? { ...i, order: other.order, pending: true } : i.id === other.id ? { ...i, order: item.order } : i) }
+    }
     default: return d
   }
 }

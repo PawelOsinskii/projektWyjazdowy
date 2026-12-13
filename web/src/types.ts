@@ -80,6 +80,25 @@ export type HotelFields = {
 
 export type Hotel = HotelFields & { id: string; fullAddress: string; mapsLink: string; pending?: boolean }
 
+export type PlanItemKind = 'sightseeing' | 'food' | 'activity' | 'transport' | 'other'
+
+export type PlanItemFields = {
+  /** null – „Do zaplanowania”. */
+  date: string | null
+  time: string | null
+  title: string
+  description: string
+  kind: PlanItemKind
+  durationMinutes: number | null
+  placeName: string
+  address: string
+  latitude: number | null
+  longitude: number | null
+  link: string | null
+}
+
+export type PlanItem = PlanItemFields & { id: string; order: number; mapsLink: string | null; pending?: boolean }
+
 export type Place = { name: string; address: string; city: string; latitude: number; longitude: number; mapsLink: string }
 
 export type TripDetails = {
@@ -96,6 +115,14 @@ export type TripDetails = {
   participants: Participant[]
   flights: Flight[]
   hotels: Hotel[]
+  startDate: string | null
+  endDate: string | null
+  /** Daty z lotów i hoteli – podpowiedź, gdy wyjazd nie ma dat. */
+  suggestedStart: string | null
+  suggestedEnd: string | null
+  /** Dni planu (wylicza serwer). */
+  days: string[]
+  planItems: PlanItem[]
   /** Liczba zmian w kolejce – podsumowanie jest wtedy nieaktualne. */
   pendingChanges?: number
   /** Kiedy pobrano dane z serwera. */
@@ -112,6 +139,8 @@ export type TripInput = {
   eurRate?: number
   pricePerPerson?: number
   targetProfit?: number
+  startDate?: string | null
+  endDate?: string | null
 }
 
 export type CostInput = { categoryId: string; name: string; amount: number; inEur: boolean; perPerson: boolean }

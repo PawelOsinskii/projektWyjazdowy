@@ -56,7 +56,7 @@ export function TripView({ id, tab: initialTab }: { id: string; tab?: string }) 
 
       {tab === 'costs' && <Costs trip={trip} categories={categories} onTrip={setTrip} onCategories={setCategories} />}
       {tab === 'participants' && trip.organized && <Participants trip={trip} onTrip={setTrip} />}
-      {tab === 'plan' && <Plan trip={trip} onTrip={setTrip} />}
+      {tab === 'plan' && <Plan trip={trip} categories={categories} onTrip={setTrip} />}
       {tab === 'settings' && <Settings key={JSON.stringify(tripInput(trip))} trip={trip} categories={categories} onTrip={setTrip} onCategories={setCategories} />}
     </main>
   )

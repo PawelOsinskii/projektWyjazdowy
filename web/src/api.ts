@@ -3,7 +3,7 @@ import { fetchHttp, LazyStore } from './offline/http'
 import { problem } from './offline/problem'
 import type { Request } from './offline/ops'
 import { uuid } from './offline/uuid'
-import type { Category, CostInput, FlightFields, HotelFields, Place, TripDetails, TripInput } from './types'
+import type { Category, CostInput, FlightFields, HotelFields, Place, PlanItemFields, TripDetails, TripInput } from './types'
 
 /** Błąd do pokazania użytkownikowi: komunikat ogólny + błędy przy konkretnych polach. */
 export class ApiError extends Error {
@@ -86,6 +86,13 @@ export const api = {
     tripChange(tripId, { kind: 'saveHotel', targetId: id ?? uuid(), isNew: !id, body: b, label: label('Hotel', b.name) }),
   deleteHotel: (tripId: string, id: string) =>
     tripChange(tripId, { kind: 'deleteHotel', targetId: id, label: 'Usunięcie hotelu' }),
+  savePlanItem: (tripId: string, id: string | undefined, b: PlanItemFields) =>
+    tripChange(tripId, { kind: 'savePlanItem', targetId: id ?? uuid(), isNew: !id, body: b, label: label('Punkt planu', b.title) }),
+  deletePlanItem: (tripId: string, id: string) =>
+    tripChange(tripId, { kind: 'deletePlanItem', targetId: id, label: 'Usunięcie punktu planu' }),
+  movePlanItem: (tripId: string, id: string, delta: -1 | 1) =>
+    tripChange(tripId, { kind: 'movePlanItem', targetId: id, body: { delta }, label: 'Kolejność planu' }),
+
   searchPlaces: (query: string) => online<Place[]>({ method: 'POST', url: '/api/places/search', body: { query } }),
 
   message: async (tripId: string) => {
@@ -104,4 +111,5 @@ export const api = {
 export const tripInput = (t: TripDetails): TripInput => ({
   name: t.name, organized: t.organized, plannedPayers: t.plannedPayers, organizers: t.organizers,
   eurRate: t.eurRate, pricePerPerson: t.pricePerPerson, targetProfit: t.targetProfit,
+  startDate: t.startDate, endDate: t.endDate,
 })

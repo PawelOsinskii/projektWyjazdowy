@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { api } from './api'
-import { amountText } from './format'
+import { amountText, dateValue, formatDate } from './format'
 import type { Category, TripDetails } from './types'
 import { Field, FormError, readAmount, readCount, amountProps, useSubmit } from './ui'
 
@@ -18,6 +18,8 @@ export function Settings({ trip, categories, onTrip, onCategories }: Props) {
   const [price, setPrice] = useState(amountText(trip.pricePerPerson))
   const [rate, setRate] = useState(amountText(trip.eurRate))
   const [profit, setProfit] = useState(amountText(trip.targetProfit))
+  const [start, setStart] = useState(trip.startDate ?? '')
+  const [end, setEnd] = useState(trip.endDate ?? '')
   const [saved, setSaved] = useState(false)
   const s = useSubmit()
   const del = useSubmit()
@@ -38,6 +40,8 @@ export function Settings({ trip, categories, onTrip, onCategories }: Props) {
             eurRate: readAmount('eurRate', rate, true)!,
             pricePerPerson: trip.organized ? readAmount('pricePerPerson', price, false) ?? 0 : 0,
             targetProfit: trip.organized ? readAmount('targetProfit', profit, false) ?? 0 : 0,
+            startDate: dateValue(start),
+            endDate: dateValue(end),
           }))
           setSaved(true)
         })
@@ -65,6 +69,19 @@ export function Settings({ trip, categories, onTrip, onCategories }: Props) {
               <input {...amountProps} value={profit} onChange={e => setProfit(e.target.value)} />
             </Field>
           </div>
+        )}
+        <div className="grid2">
+          <Field label="Początek wyjazdu" error={s.field('startDate')}>
+            <input type="date" value={start} onChange={e => setStart(e.target.value)} />
+          </Field>
+          <Field label="Koniec wyjazdu" error={s.field('endDate')}>
+            <input type="date" value={end} min={start || undefined} onChange={e => setEnd(e.target.value)} />
+          </Field>
+        </div>
+        {!start && !end && trip.suggestedStart && (
+          <button type="button" className="link-button small" onClick={() => { setStart(trip.suggestedStart!); setEnd(trip.suggestedEnd ?? '') }}>
+            Użyj dat z lotów i hoteli ({formatDate(trip.suggestedStart)}–{formatDate(trip.suggestedEnd ?? trip.suggestedStart)})
+          </button>
         )}
         <Field label="Kurs euro (zł za 1 €)" error={s.field('eurRate')}>
           <input {...amountProps} placeholder="4,30" value={rate} onChange={e => setRate(e.target.value)} />

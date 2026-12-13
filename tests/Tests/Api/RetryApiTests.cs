@@ -89,4 +89,16 @@ public class RetryApiTests(ApiFactory api)
         await c.PostAsJsonAsync($"/api/trips/{t.Id}/costs", new CostInput(ApiClient.Other, "x", 1, false, false, id))
             .Fails(HttpStatusCode.Conflict);
     }
+
+    [Theory]
+    [InlineData("plan")]
+    [InlineData("participants")]
+    public async Task Unreadable_body_gives_400_not_500(string path)
+    {
+        var t = await c.CreateTrip();
+        var content = new ByteArrayContent([.. "{\"title\":\"Z"u8, 0xe9, .. "\",\"fullName\":1}"u8]);
+        content.Headers.ContentType = new("application/json");
+        Assert.Equal("Niepoprawne dane w zapytaniu.",
+            await c.PostAsync($"/api/trips/{t.Id}/{path}", content).Fails(System.Net.HttpStatusCode.BadRequest));
+    }
 }

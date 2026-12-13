@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { TripDetails } from '../types'
 import { RequestError, SyncEngine, type HttpResult } from './engine'
-import type { Request } from './ops'
+import { applyToTrip, type Op, type Request } from './ops'
 import { MemoryStore } from './store'
 
 const summary = { payers: 8, people: 10, totalCost: 100, costPerPayer: 12.5, expectedIncome: 0, paid: 0,
@@ -9,7 +9,8 @@ const summary = { payers: 8, people: 10, totalCost: 100, costPerPayer: 12.5, exp
 
 const trip = (patch: Partial<TripDetails> = {}): TripDetails => ({
   id: 't1', name: 'Narty', organized: true, plannedPayers: 8, organizers: 2, eurRate: 4.3, pricePerPerson: 700,
-  targetProfit: 0, summary, costs: [], participants: [], flights: [], hotels: [], ...patch,
+  targetProfit: 0, summary, costs: [], participants: [], flights: [], hotels: [],
+  startDate: null, endDate: null, suggestedStart: null, suggestedEnd: null, days: [], planItems: [], ...patch,
 })
 
 const categories = [{ id: 'c-loty', name: 'Loty', builtIn: true, inUse: false }]
@@ -185,5 +186,31 @@ describe('SyncEngine', () => {
     expect(await engine.refreshTrip('t1')).toBe(true)
     await engine.flush()
     expect(engine.status.pending).toBe(0)
+  })
+})
+
+describe('podgląd planu offline', () => {
+  const item = (id: string, date: string | null, order: number) => ({
+    id, date, order, time: null, title: id, description: '', kind: 'sightseeing' as const, durationMinutes: null,
+    placeName: '', address: '', latitude: null, longitude: null, link: null, mapsLink: null,
+  })
+  const op = (kind: Op['kind'], targetId: string, body?: unknown): Op =>
+    ({ kind, tripId: 't1', targetId, body, isNew: true, label: '', createdAt: '', status: 'pending' })
+
+  it('nowy punkt trafia na koniec dnia, a nowy dzień do listy dni', () => {
+    const d = trip({ days: ['2027-02-12'], planItems: [item('A', '2027-02-12', 0)] })
+    const b = { ...item('B', '2027-02-13', 0) }
+    const r = applyToTrip(d, op('savePlanItem', 'B', b), [])
+    expect(r.days).toEqual(['2027-02-12', '2027-02-13'])
+    const c = applyToTrip(r, op('savePlanItem', 'C', { ...item('C', '2027-02-12', 0) }), [])
+    expect(c.planItems.find(i => i.id === 'C')).toMatchObject({ order: 1, pending: true })
+  })
+
+  it('przesunięcie zamienia sąsiadów w dniu', () => {
+    const d = trip({ planItems: [item('A', '2027-02-12', 0), item('B', '2027-02-12', 1), item('X', null, 0)] })
+    const r = applyToTrip(d, op('movePlanItem', 'B', { delta: -1 }), [])
+    const order = r.planItems.filter(i => i.date === '2027-02-12').sort((a, b) => a.order - b.order).map(i => i.id)
+    expect(order).toEqual(['B', 'A'])
+    expect(applyToTrip(r, op('movePlanItem', 'B', { delta: -1 }), [])).toEqual(r)
   })
 })

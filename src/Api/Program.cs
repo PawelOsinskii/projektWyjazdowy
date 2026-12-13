@@ -5,7 +5,12 @@ using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddDbContext<Db>(o => o.UseNpgsql(builder.Configuration.GetConnectionString("Db")));
-builder.Services.AddProblemDetails();
+builder.Services.AddProblemDetails(o => o.CustomizeProblemDetails = c =>
+{
+    // Nieczytelne dane w zapytaniu (zły JSON, złe kodowanie) – 400 z polskim opisem zamiast błędu serwera.
+    if (c.ProblemDetails.Status == StatusCodes.Status400BadRequest && c.ProblemDetails.Title is null or "Bad Request")
+        c.ProblemDetails.Title = "Niepoprawne dane w zapytaniu.";
+});
 
 // Usługi zewnętrzne; klucze w user-secrets (dotnet user-secrets set "AeroDataBox:ApiKey" "...", "Geoapify:ApiKey").
 builder.Services.Configure<AeroDataBoxOptions>(builder.Configuration.GetSection("AeroDataBox"));
@@ -17,7 +22,11 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
     scope.ServiceProvider.GetRequiredService<Db>().Database.Migrate();
 
-app.UseExceptionHandler();
+app.UseExceptionHandler(new ExceptionHandlerOptions
+{
+    // W trybie Development minimal API rzuca wyjątek zamiast zwracać 400 – oddajemy jego kod zamiast 500.
+    StatusCodeSelector = e => e is BadHttpRequestException b ? b.StatusCode : StatusCodes.Status500InternalServerError,
+});
 app.UseStatusCodePages();
 
 app.MapTripEndpoints();

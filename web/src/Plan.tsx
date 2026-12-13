@@ -1,12 +1,31 @@
 import { useState } from 'react'
 import { api, ApiError } from './api'
 import { copyText, dateValue, formatDate, timeText, timeValue } from './format'
-import type { Flight, FlightFields, Hotel, HotelFields, Place, TripDetails } from './types'
-import { Field, FormError, useSubmit } from './ui'
+import { Days } from './Days'
+import type { Category, Flight, FlightFields, Hotel, HotelFields, Place, TripDetails } from './types'
+import { Field, FormError, Segmented, useSubmit } from './ui'
 
 type Props = { trip: TripDetails; onTrip: (t: TripDetails) => void }
 
-export function Plan({ trip, onTrip }: Props) {
+type Section = 'days' | 'travel'
+const sectionKey = 'wyjazdy.planSection'
+
+/** Zakładka „Plan”: dni wyjazdu oraz loty i noclegi (z kopiowaniem na WhatsAppa). */
+export function Plan({ trip, categories, onTrip }: Props & { categories: Category[] }) {
+  const [section, setSectionState] = useState<Section>(() => (sessionStorage.getItem(sectionKey) as Section) || 'days')
+  const setSection = (s: Section) => { setSectionState(s); sessionStorage.setItem(sectionKey, s) }
+  return (
+    <>
+      <div className="plan-switch">
+        <Segmented label="Pokaż" value={section} onChange={setSection}
+          options={[['days', `Dni (${trip.planItems.length})`], ['travel', 'Loty i noclegi']]} />
+      </div>
+      {section === 'days' ? <Days trip={trip} categories={categories} onTrip={onTrip} /> : <Travel trip={trip} onTrip={onTrip} />}
+    </>
+  )
+}
+
+function Travel({ trip, onTrip }: Props) {
   const [editingFlight, setEditingFlight] = useState<string | null>(null) // id albo 'new'
   const [editingHotel, setEditingHotel] = useState<string | null>(null)
 
