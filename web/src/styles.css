@@ -307,3 +307,6 @@ a.button.wide { display: flex; width: 100%; justify-content: center; box-sizing:
 .list.past .card { opacity: 0.8; }
 .companions li { padding: 0.35rem 0; border-bottom: 1px solid var(--border); }
 .panel .tabs { margin-top: 0.75rem; }
+.next-up .next-name { font-size: 1.25rem; }
+.next-up .open-hint { color: var(--accent); font-weight: 600; margin-top: 0.4rem; }
+.panel > .wide { margin-top: 1rem; }

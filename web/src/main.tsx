@@ -17,7 +17,7 @@ function useHash() {
   useEffect(() => {
     const onChange = () => {
       // Przewijamy na górę tylko przy zmianie widoku (lista ↔ wyjazd), nie przy zmianie zakładki.
-      const view = (h: string) => h.split('/').slice(0, 3).join('/')
+      const view = (h: string) => (h.startsWith('#/u/') ? h : h.split('/').slice(0, 3).join('/'))
       if (view(location.hash) !== view(hashRef.current)) window.scrollTo(0, 0)
       hashRef.current = location.hash
       setHash(location.hash)
@@ -32,8 +32,8 @@ function App() {
   const hash = useHash()
   const trip = hash.match(/^#\/trip\/([0-9a-f-]{36})(?:\/(\w+))?$/i)
   // Panel uczestnika: osobny widok bez kolejki zmian organizatora.
-  const panel = hash.match(/^#\/u\/([A-Za-z0-9_-]{20,64})$/)
-  if (panel) return <ParticipantPanel token={panel[1]} />
+  const panel = hash.match(/^#\/u\/([A-Za-z0-9_-]{20,64})(?:\/t\/([0-9a-f-]{36}))?$/i)
+  if (panel) return <ParticipantPanel token={panel[1]} tripId={panel[2]} />
   return <>
     <StatusBar />
     {trip && trip[2] === 'print' ? <PrintView key={trip[1]} id={trip[1]} />

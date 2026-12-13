@@ -10,20 +10,17 @@ const kindIcon = (k: string) => kinds.find(x => x[0] === k)?.[2] ?? '📌'
 const docName = { idCard: 'Dowód osobisty', passport: 'Paszport' } as const
 
 /** Panel uczestnika (osobisty link): tylko do odczytu, bez kwot i danych wrażliwych – dane przygotowuje serwer. */
-type Tab = 'flights' | 'hotels' | 'plan' | 'info' | 'me' | 'trips'
-const tabs: [Tab, string][] = [
-  ['flights', '✈️ Loty'], ['hotels', '🏨 Nocleg'], ['plan', '🗓️ Plan'], ['info', 'ℹ️ Info'], ['me', '📄 Dokumenty'], ['trips', '🧳 Wyjazdy'],
-]
+type Tab = 'flights' | 'hotels' | 'plan' | 'info'
+const tabs: [Tab, string][] = [['flights', '✈️ Loty'], ['hotels', '🏨 Nocleg'], ['plan', '🗓️ Plan'], ['info', 'ℹ️ Info']]
 
-export function ParticipantPanel({ token }: { token: string }) {
+/** Panel uczestnika: strona główna z listą wyjazdów (#/u/{kod}) albo jeden wyjazd (#/u/{kod}/t/{id}). */
+export function ParticipantPanel({ token, tripId }: { token: string; tripId?: string }) {
   const [panel, setPanel] = useState<Panel | null>(null)
   const [offline, setOffline] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [tab, setTab] = useState<Tab>((sessionStorage.getItem('wyjazdy.panel.tab') as Tab) || 'flights')
-  const [tripId, setTripId] = useState<string | null>(null)
 
   useEffect(() => {
-    document.title = 'Mój wyjazd'
+    document.title = 'Moje wyjazdy'
     api.panel(token).then(r => { setPanel(r.data); setOffline(r.offline) },
       e => setError(e instanceof Error ? e.message : 'Nie udało się wczytać.'))
   }, [token])
@@ -31,61 +28,76 @@ export function ParticipantPanel({ token }: { token: string }) {
   if (error) return <main><p className="error card">{error}</p></main>
   if (!panel) return <main><p className="muted">Wczytywanie…</p></main>
 
+  const home = `#/u/${token}`
   const all = [...(panel.nearest ? [panel.nearest] : []), ...panel.upcoming, ...panel.history]
-  const trip = all.find(t => t.id === tripId) ?? all[0] ?? null
-  const choose = (t: Tab) => { setTab(t); sessionStorage.setItem('wyjazdy.panel.tab', t) }
-  const shown = trip ? tabs : tabs.filter(([k]) => k === 'me' || k === 'trips')
-  const current = shown.some(([k]) => k === tab) ? tab : shown[0][0]
-
+  const trip = tripId ? all.find(t => t.id === tripId) : undefined
   return (
     <main className="panel">
-      <header className="bar"><h1>Cześć, {panel.firstName}!</h1></header>
       {offline && <p className="small muted">Bez internetu – pokazuję ostatnio pobrane informacje.</p>}
-      <InstallHint />
-
-      {trip ? <NextUp trip={trip} nearest={trip === panel.nearest} />
-        : <p className="card">Nie masz teraz zaplanowanego wyjazdu.</p>}
-
-      <nav className="tabs" role="tablist">
-        {shown.map(([key, label]) => (
-          <button key={key} role="tab" aria-selected={current === key}
-            onClick={e => { choose(key); e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }) }}>
-            {label}
-          </button>
-        ))}
-      </nav>
-
-      {trip && current === 'flights' && <FlightsSection trip={trip} />}
-      {trip && current === 'hotels' && <HotelsSection trip={trip} />}
-      {trip && current === 'plan' && <PlanSection trip={trip} />}
-      {trip && current === 'info' && <InfoSection trip={trip} />}
-      {current === 'me' && <>
-        <Documents panel={panel} />
-        <Contact panel={panel} token={token} offline={offline} />
-      </>}
-      {current === 'trips' && <TripsSection panel={panel} selected={trip?.id ?? null}
-        onSelect={id => { setTripId(id); choose('flights'); scrollTo(0, 0) }} />}
+      {trip ? <TripPage trip={trip} home={home} nearest={trip === panel.nearest} />
+        : <Home panel={panel} token={token} offline={offline} home={home} />}
     </main>
   )
 }
 
-function TripsSection({ panel, selected, onSelect }: { panel: Panel; selected: string | null; onSelect: (id: string) => void }) {
-  const item = (t: PanelTrip) => (
+/** Strona główna: wyróżniony najbliższy wyjazd, kolejne, zwinięte przeszłe; dokumenty i kontakt. */
+function Home({ panel, token, offline, home }: { panel: Panel; token: string; offline: boolean; home: string }) {
+  const [showPast, setShowPast] = useState(false)
+  const [writing, setWriting] = useState(false)
+  const card = (t: PanelTrip, highlight = false) => (
     <li key={t.id}>
-      <button className={'card item plain trip-pick' + (t.id === selected ? ' selected' : '')} onClick={() => onSelect(t.id)}>
-        <strong className="block">{t.name}</strong>
-        <span className="muted small">{period(t)}{t.period.status === 'ongoing' && ' · trwa'}</span>
-      </button>
+      <a className={'card item' + (highlight ? ' next-up' : '') + (t.period.status === 'past' ? ' past' : '')} href={`${home}/t/${t.id}`}>
+        {highlight && <span className="muted small block">{t.period.status === 'ongoing' ? 'Trwa teraz' : 'Najbliższy wyjazd'}</span>}
+        <strong className={highlight ? 'next-name' : ''}>{t.name}</strong>
+        <span className="small block trip-dates">📅 {period(t) || 'daty wkrótce'}{t.period.status === 'ongoing' && <span className="now-tag"> trwa</span>}</span>
+        {highlight && <span className="small block open-hint">Szczegóły: loty, nocleg, plan ›</span>}
+      </a>
     </li>
   )
-  const upcoming = [...(panel.nearest ? [panel.nearest] : []), ...panel.upcoming]
   return <>
-    <h3>Moje wyjazdy</h3>
-    {upcoming.length === 0 ? <p className="muted small">Brak zaplanowanych wyjazdów.</p> : <ul className="list">{upcoming.map(item)}</ul>}
-    {panel.history.length > 0 && <>
-      <h3>Historia</h3>
-      <ul className="list past">{panel.history.map(item)}</ul>
+    <header className="bar"><h1>Cześć, {panel.firstName}!</h1></header>
+    <InstallHint />
+    {panel.nearest ? <ul className="list">{card(panel.nearest, true)}</ul>
+      : <p className="card">Nie masz teraz zaplanowanego wyjazdu.</p>}
+    {panel.upcoming.length > 0 && <>
+      <h2>Kolejne wyjazdy</h2>
+      <ul className="list">{panel.upcoming.map(t => card(t))}</ul>
     </>}
+    {panel.history.length > 0 && (
+      <section className="past-trips">
+        <button className="wide past-toggle" aria-expanded={showPast} onClick={() => setShowPast(!showPast)}>
+          {showPast ? '▾' : '▸'} Wyjazdy przeszłe ({panel.history.length})
+        </button>
+        {showPast && <ul className="list">{panel.history.map(t => card(t))}</ul>}
+      </section>
+    )}
+    <Documents panel={panel} />
+    {writing
+      ? <Contact panel={panel} token={token} offline={offline} onClose={() => setWriting(false)} />
+      : <button className="wide" onClick={() => setWriting(true)}>✉️ Napisz do organizatora{panel.organizer.name && ` (${panel.organizer.name})`}</button>}
+  </>
+}
+
+/** Jeden wyjazd: karta z wylotem i „bądź na lotnisku”, zakładki, powrót na stronę główną. */
+function TripPage({ trip, home, nearest }: { trip: PanelTrip; home: string; nearest: boolean }) {
+  const [tab, setTab] = useState<Tab>((sessionStorage.getItem('wyjazdy.panel.tab') as Tab) || 'flights')
+  const current = tabs.some(([k]) => k === tab) ? tab : 'flights'
+  useEffect(() => { document.title = trip.name }, [trip.name])
+  return <>
+    <a className="back" href={home}>‹ Moje wyjazdy</a>
+    <NextUp trip={trip} nearest={nearest} />
+    <nav className="tabs" role="tablist">
+      {tabs.map(([key, label]) => (
+        <button key={key} role="tab" aria-selected={current === key}
+          onClick={e => { setTab(key); sessionStorage.setItem('wyjazdy.panel.tab', key); e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }) }}>
+          {label}
+        </button>
+      ))}
+    </nav>
+    {current === 'flights' && <FlightsSection trip={trip} />}
+    {current === 'hotels' && <HotelsSection trip={trip} />}
+    {current === 'plan' && <PlanSection trip={trip} />}
+    {current === 'info' && <InfoSection trip={trip} />}
   </>
 }
 
@@ -243,7 +255,7 @@ function Documents({ panel }: { panel: Panel }) {
   )
 }
 
-function Contact({ panel, token, offline }: { panel: Panel; token: string; offline: boolean }) {
+function Contact({ panel, token, offline, onClose }: { panel: Panel; token: string; offline: boolean; onClose: () => void }) {
   const [text, setText] = useState('')
   const [sent, setSent] = useState(false)
   const s = useSubmit()
@@ -267,6 +279,7 @@ function Contact({ panel, token, offline }: { panel: Panel; token: string; offli
             </a>
           )}
           <span className="grow" />
+          <button type="button" onClick={onClose}>Zamknij</button>
           <button className="primary" disabled={s.busy || offline || !text.trim()}>{s.busy ? 'Wysyłanie…' : 'Wyślij'}</button>
         </div>
         {o.phone && <p className="small muted">Pilne? Zadzwoń: <a href={`tel:${o.phone.replace(/\s/g, '')}`}>{o.phone}</a></p>}
