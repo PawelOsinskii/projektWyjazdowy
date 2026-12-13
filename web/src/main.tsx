@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { engine } from './api'
 import { StatusBar } from './StatusBar'
 import { TripList } from './TripList'
+import { PrintView } from './Print'
 import { TripView } from './TripView'
 import './styles.css'
 
@@ -28,7 +29,8 @@ function App() {
   const trip = useHash().match(/^#\/trip\/([0-9a-f-]{36})(?:\/(\w+))?$/i)
   return <>
     <StatusBar />
-    {trip ? <TripView key={trip[1]} id={trip[1]} tab={trip[2]} /> : <TripList />}
+    {trip && trip[2] === 'print' ? <PrintView key={trip[1]} id={trip[1]} />
+      : trip ? <TripView key={trip[1]} id={trip[1]} tab={trip[2]} /> : <TripList />}
   </>
 }
 

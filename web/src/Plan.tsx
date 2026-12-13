@@ -22,7 +22,10 @@ export function Plan({ trip, categories, onTrip }: Props & { categories: Categor
         <Segmented label="Pokaż" value={section} onChange={setSection}
           options={[['days', `Dni (${trip.planItems.length})`], ['map', 'Mapa'], ['travel', 'Loty i noclegi']]} />
       </div>
-      <ShareCard trip={trip} />
+      <div className="share-row">
+        <ShareCard trip={trip} />
+        <a className="button wide" href={`#/trip/${trip.id}/print`}>🖨️ Plan do druku / PDF</a>
+      </div>
       {section === 'days' && <Days trip={trip} categories={categories} onTrip={onTrip} />}
       {section === 'map' && <Suspense fallback={<p className="muted small">Wczytywanie mapy…</p>}><MapView trip={trip} /></Suspense>}
       {section === 'travel' && <Travel trip={trip} onTrip={onTrip} />}
