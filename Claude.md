@@ -109,7 +109,7 @@ Używana na komputerze i w przeglądarce telefonu, często w podróży przy sła
    hotel), potem kolejne wyjazdy i historia; loty z jego numerem rezerwacji i przyciskiem „Zrób odprawę” (strona odprawy linii
    lotniczej), noclegi i pokój, plan z mapą, ubezpieczenie, daty ważności jego dokumentów, imiona i nazwiska współuczestników.
    Nigdy kwot, PESEL-u ani numerów dokumentów. „Napisz do organizatora”.
-10. Logowanie organizatora i wystawienie na serwer.
+10. Logowanie organizatora (✅ konto, sesja 90 dni, limity prób) i wystawienie na serwer (Google Cloud Run + Neon, bezpiecznik kosztów 5 zł).
 11. Historia zmian (kto, co, kiedy) + wykrywanie konfliktów przy edycji offline.
 12. Testy end-to-end frontendu (Playwright).
 

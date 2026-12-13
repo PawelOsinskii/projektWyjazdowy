@@ -1,7 +1,9 @@
 using Api.Data;
 using Api.External;
+using System.Net.Http.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -27,6 +29,8 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     {
         builder.UseSetting("ConnectionStrings:Db", ConnectionString);
         builder.UseSetting("Nbp:DisableDailyRefresh", "true");
+        builder.UseSetting("Limits:PerMinute", "1000000");
+        builder.UseSetting("Limits:LoginPer15Min", "1000000");
         builder.UseSetting("Encryption:Key", Convert.ToBase64String(new byte[32].Select((_, i) => (byte)i).ToArray()));
         // Testy nigdy nie łączą się z prawdziwymi usługami zewnętrznymi.
         builder.ConfigureTestServices(s =>
@@ -45,6 +49,48 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await using var db = new Db(new DbContextOptionsBuilder<Db>().UseNpgsql(ConnectionString).Options);
         await db.Database.EnsureDeletedAsync();
         _ = Server; // start API => Database.Migrate()
+    }
+
+    public const string Email = "organizator@test.pl";
+    public const string Password = "testowe-haslo-123";
+    static readonly SemaphoreSlim Gate = new(1, 1);
+    string? session;
+
+    /// <summary>Każdy klient testów wysyła ciasteczko sesji organizatora (konto zakładane przy pierwszym logowaniu).</summary>
+    protected override void ConfigureClient(HttpClient client)
+    {
+        base.ConfigureClient(client);
+        client.DefaultRequestHeaders.Add("Cookie", Session());
+    }
+
+    string Session()
+    {
+        Gate.Wait();
+        try { return session ??= LogIn(Server.CreateClient()).GetAwaiter().GetResult(); }
+        finally { Gate.Release(); }
+    }
+
+    /// <summary>Po zmianie hasła stare sesje przestają działać – kolejni klienci logują się od nowa.</summary>
+    public void ResetSession() => session = null;
+
+    static async Task<string> LogIn(HttpClient raw)
+    {
+        var s = await raw.PostAsJsonAsync("/api/auth/setup", new { email = Email, password = Password });
+        if (!s.IsSuccessStatusCode && (int)s.StatusCode != 409) throw new InvalidOperationException($"Setup: {s.StatusCode}");
+        var r = await raw.PostAsJsonAsync("/api/auth/login", new { email = Email, password = Password });
+        r.EnsureSuccessStatusCode();
+        return string.Join("; ", r.Headers.GetValues("Set-Cookie").Select(c => c.Split(';')[0]));
+    }
+
+    /// <summary>Klient bez zalogowania.</summary>
+    public HttpClient CreateAnonymousClient() => Server.CreateClient();
+
+    /// <summary>Klient jak przeglądarka: zapamiętuje ciasteczka, zalogowany od nowa (do testów wylogowania i zmiany hasła).</summary>
+    public async Task<HttpClient> CreateBrowserClient()
+    {
+        var c = new HttpClient(new CookieContainerHandler { InnerHandler = Server.CreateHandler() }) { BaseAddress = new Uri("http://localhost") };
+        (await c.PostAsJsonAsync("/api/auth/login", new { email = Email, password = Password })).EnsureSuccessStatusCode();
+        return c;
     }
 
     public Db CreateDb() => Services.CreateScope().ServiceProvider.GetRequiredService<Db>();

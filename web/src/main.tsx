@@ -7,6 +7,9 @@ import { PrintView } from './Print'
 import { PeopleView } from './PeopleView'
 import { MessagesView } from './MessagesView'
 import { ParticipantPanel } from './ParticipantPanel'
+import { AccountView } from './AccountView'
+import { Login } from './Login'
+import { checkAuth, useAuth } from './auth'
 import { TripView } from './TripView'
 import './styles.css'
 
@@ -34,11 +37,20 @@ function App() {
   // Panel uczestnika: osobny widok bez kolejki zmian organizatora.
   const panel = hash.match(/^#\/u\/([A-Za-z0-9_-]{20,64})(?:\/t\/([0-9a-f-]{36}))?$/i)
   if (panel) return <ParticipantPanel token={panel[1]} tripId={panel[2]} />
+  return <Organizer hash={hash} trip={trip} />
+}
+
+/** Część organizatora – tylko po zalogowaniu (bez sieci działa na danych zapisanych w telefonie). */
+function Organizer({ hash, trip }: { hash: string; trip: RegExpMatchArray | null }) {
+  const { state } = useAuth()
+  useEffect(() => { void checkAuth() }, [])
+  if (state === 'out' || state === 'setup') return <Login setup={state === 'setup'} />
   return <>
     <StatusBar />
     {trip && trip[2] === 'print' ? <PrintView key={trip[1]} id={trip[1]} />
       : trip ? <TripView key={trip[1]} id={trip[1]} tab={trip[2]} />
-      : hash === '#/people' ? <PeopleView /> : hash === '#/messages' ? <MessagesView /> : <TripList />}
+      : hash === '#/people' ? <PeopleView /> : hash === '#/messages' ? <MessagesView />
+      : hash === '#/account' ? <AccountView /> : <TripList />}
   </>
 }
 

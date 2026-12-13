@@ -1,6 +1,11 @@
 using Api.Data;
 using Api.Endpoints;
 using Api.External;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -26,6 +31,48 @@ builder.Services.AddHttpClient<IFlightLookup, AeroDataBoxFlightLookup>(c => c.Ti
 builder.Services.AddHttpClient<IPlaceSearch, GeoapifyPlaceSearch>(c => c.Timeout = TimeSpan.FromSeconds(15));
 builder.Services.AddHttpClient<IMapTiles, GeoapifyMapTiles>(c => c.Timeout = TimeSpan.FromSeconds(15));
 builder.Services.AddHttpClient<INbpRates, NbpRates>(c => c.Timeout = TimeSpan.FromSeconds(10));
+
+// Logowanie organizatora: ciasteczko (90 dni, przedłużane), bez logowania tylko panel uczestnika, mapa i /api/auth.
+builder.Services.AddDataProtection().PersistKeysToDbContext<Db>().SetApplicationName("wyjazdy");
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(o =>
+{
+    o.Cookie.Name = "wyjazdy.auth";
+    o.Cookie.HttpOnly = true;
+    o.Cookie.SameSite = SameSiteMode.Strict;
+    o.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+    o.ExpireTimeSpan = TimeSpan.FromDays(90);
+    o.SlidingExpiration = true;
+    o.Events.OnRedirectToLogin = c => { c.Response.StatusCode = StatusCodes.Status401Unauthorized; return Task.CompletedTask; };
+    o.Events.OnRedirectToAccessDenied = c => { c.Response.StatusCode = StatusCodes.Status403Forbidden; return Task.CompletedTask; };
+    o.Events.OnValidatePrincipal = AuthEndpoints.ValidateSession;
+});
+builder.Services.AddAuthorizationBuilder()
+    .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+
+// Limity zapytań z jednego adresu IP (ochrona przed atakiem i kosztami chmury); logowanie – osobno, ostrzej.
+builder.Services.AddRateLimiter(o =>
+{
+    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    o.OnRejected = async (c, ct) =>
+    {
+        c.HttpContext.Response.ContentType = "application/problem+json";
+        await c.HttpContext.Response.WriteAsync("{\"title\":\"Za dużo prób – odczekaj chwilę i spróbuj ponownie.\",\"status\":429}", ct);
+    };
+    o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(c =>
+        RateLimitPartition.GetFixedWindowLimiter(Ip(c), _ => new FixedWindowRateLimiterOptions
+            { PermitLimit = builder.Configuration.GetValue("Limits:PerMinute", 600), Window = TimeSpan.FromMinutes(1) }));
+    o.AddPolicy(AuthEndpoints.LoginLimit, c =>
+        RateLimitPartition.GetFixedWindowLimiter(Ip(c), _ => new FixedWindowRateLimiterOptions
+            { PermitLimit = builder.Configuration.GetValue("Limits:LoginPer15Min", 10), Window = TimeSpan.FromMinutes(15) }));
+});
+// Za pośrednikiem w chmurze (Cloud Run) prawdziwy adres klienta jest w X-Forwarded-For – tylko gdy włączone w konfiguracji.
+builder.Services.Configure<ForwardedHeadersOptions>(o =>
+{
+    o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    o.KnownIPNetworks.Clear();
+    o.KnownProxies.Clear();
+});
+
 var app = builder.Build();
 
 using (var scope = app.Services.CreateScope())
@@ -37,6 +84,27 @@ app.UseExceptionHandler(new ExceptionHandlerOptions
     StatusCodeSelector = e => e is BadHttpRequestException b ? b.StatusCode : StatusCodes.Status500InternalServerError,
 });
 app.UseStatusCodePages();
+if (app.Configuration.GetValue<bool>("Proxy:Forwarded")) app.UseForwardedHeaders();
+app.Use(async (c, next) =>
+{
+    c.Response.Headers.XContentTypeOptions = "nosniff";
+    c.Response.Headers["Referrer-Policy"] = "no-referrer";
+    c.Response.Headers.XFrameOptions = "DENY";
+    await next();
+});
+
+// Frontend (zbudowany do wwwroot w obrazie Dockera): index.html i service worker zawsze świeże, pliki z hashem – na rok.
+app.UseDefaultFiles();
+app.UseStaticFiles(new StaticFileOptions
+{
+    OnPrepareResponse = c => c.Context.Response.Headers.CacheControl =
+        c.Context.Request.Path.StartsWithSegments("/assets") ? "public, max-age=31536000, immutable" : "no-cache",
+});
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapAuthEndpoints();
 
 app.MapTripEndpoints();
 app.MapCostEndpoints();
@@ -50,7 +118,11 @@ app.MapPeopleEndpoints();
 app.MapPanelEndpoints();
 app.MapNearbyEndpoints();
 app.MapMapEndpoints();
+app.MapFallbackToFile("{*path:regex(^(?!api/).*$)}", "index.html").AllowAnonymous();
 
 app.Run();
 
-public partial class Program;
+public partial class Program
+{
+    static string Ip(HttpContext c) => c.Connection.RemoteIpAddress?.ToString() ?? "local";
+}

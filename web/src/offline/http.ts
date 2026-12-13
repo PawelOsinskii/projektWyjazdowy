@@ -1,6 +1,7 @@
 import type { Http } from './engine'
 import { IdbStore, type Snapshot, type Store } from './store'
 import type { Op } from './ops'
+import { AUTH_EVENT } from '../auth'
 
 /** fetch z limitem czasu: przy słabym internecie po 10 s uznajemy, że sieci nie ma (zmiana trafia do kolejki). */
 export const fetchHttp: Http = async req => {
@@ -13,6 +14,11 @@ export const fetchHttp: Http = async req => {
       body: req.body === undefined ? undefined : JSON.stringify(req.body),
       signal: ctrl.signal,
     })
+    // Sesja organizatora wygasła: logowanie, a zmiany czekają w kolejce jak bez sieci.
+    if (r.status === 401 && !req.url.startsWith('/api/panel/') && !req.url.startsWith('/api/auth/')) {
+      dispatchEvent(new Event(AUTH_EVENT))
+      return { kind: 'network' }
+    }
     const data = r.status === 204 ? null : await r.json().catch(() => null)
     return r.ok ? { kind: 'ok', status: r.status, data } : { kind: 'error', status: r.status, data }
   } catch {

@@ -18,6 +18,6 @@ public static class MapEndpoints
                 return Results.File(png, "image/png");
             }
             catch (ExternalServiceException e) { return e.ToProblem(); }
-        });
+        }).AllowAnonymous();   // mapa w panelu uczestnika
     }
 }

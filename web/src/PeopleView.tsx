@@ -70,7 +70,7 @@ export function PeopleView() {
 }
 
 /** Przełącznik „Wyjazdy / Osoby” na ekranach głównych. */
-export function MainNav({ current }: { current: 'trips' | 'people' | 'messages' }) {
+export function MainNav({ current }: { current: 'trips' | 'people' | 'messages' | 'account' }) {
   const [unread, setUnread] = useState(0)
   useEffect(() => { api.messages().then(l => setUnread(l.filter(m => !m.read).length), () => {}) }, [])
   return (
@@ -80,6 +80,7 @@ export function MainNav({ current }: { current: 'trips' | 'people' | 'messages' 
       <a href="#/messages" className={current === 'messages' ? 'active' : ''}>
         Wiadomości{unread > 0 && <span className="count-badge">{unread}</span>}
       </a>
+      <a href="#/account" className={'nav-icon' + (current === 'account' ? ' active' : '')} aria-label="Konto" title="Konto">⚙️</a>
     </nav>
   )
 }

@@ -317,3 +317,5 @@ a.button.wide { display: flex; width: 100%; justify-content: center; box-sizing:
 .button.disabled { display: inline-flex; align-items: center; justify-content: center; min-height: var(--tap); padding: 0 1rem; border-radius: 10px;
   border: 1px dashed var(--border); color: var(--muted); box-sizing: border-box; }
 .button.disabled.wide { display: flex; width: 100%; }
+.main-nav .nav-icon { flex: 0 0 3rem; }
+.login { max-width: 26rem; margin: 0 auto; }

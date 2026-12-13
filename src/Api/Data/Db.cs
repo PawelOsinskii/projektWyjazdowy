@@ -1,9 +1,10 @@
 using Domain;
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace Api.Data;
 
-public class Db(DbContextOptions<Db> options, TimeProvider? clock = null) : DbContext(options)
+public class Db(DbContextOptions<Db> options, TimeProvider? clock = null) : DbContext(options), IDataProtectionKeyContext
 {
     /// <summary>Dzisiejsza data (lokalnie) – w testach podmieniana przez własny TimeProvider.</summary>
     public DateOnly Today => DateOnly.FromDateTime(Now);
@@ -16,6 +17,9 @@ public class Db(DbContextOptions<Db> options, TimeProvider? clock = null) : DbCo
     public DbSet<Person> People => Set<Person>();
     public DbSet<ParticipantMessage> Messages => Set<ParticipantMessage>();
     public DbSet<OrganizerProfile> Organizer => Set<OrganizerProfile>();
+    public DbSet<Account> Accounts => Set<Account>();
+    /// <summary>Klucze sesji (Data Protection) – restart serwera nie wylogowuje.</summary>
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder b)
     {
@@ -56,6 +60,13 @@ public class Db(DbContextOptions<Db> options, TimeProvider? clock = null) : DbCo
             e.HasOne(x => x.Person).WithMany().HasForeignKey(x => x.PersonId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<Trip>().WithMany().HasForeignKey(x => x.TripId).IsRequired(false).OnDelete(DeleteBehavior.SetNull);
             e.HasIndex(x => x.CreatedAt);
+        });
+        b.Entity<Account>(e =>
+        {
+            e.Property(x => x.Email).HasMaxLength(200);
+            e.HasIndex(x => x.Email).IsUnique();
+            e.Property(x => x.PasswordHash).HasMaxLength(300);
+            e.Property(x => x.SessionStamp).HasMaxLength(40);
         });
         b.Entity<OrganizerProfile>(e =>
         {

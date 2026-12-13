@@ -88,7 +88,7 @@ public static class PanelEndpoints
                 .Where(t => t.Participants.Any(p => p.PersonId == person.Id)).ToListAsync();
             var list = ParticipantPanel.Trips(person, trips, db.Today, db.Now);
             return Results.Ok(PanelMap.From(person, list, await db.Organizer.FindAsync(OrganizerProfile.SingleId), db.Today));
-        });
+        }).AllowAnonymous();   // panel uczestnika – wejście z osobistego linku, bez logowania
 
         app.MapPost("/api/panel/{token}/messages", async (string token, PanelMessageInput n, Db db, TimeProvider clock) =>
         {
@@ -104,7 +104,7 @@ public static class PanelEndpoints
             db.Messages.Add(new ParticipantMessage { PersonId = person.Id, TripId = n.TripId, Text = n.Text!.Trim(), CreatedAt = clock.GetUtcNow() });
             await db.SaveChangesAsync();
             return Results.Ok();
-        });
+        }).AllowAnonymous();   // panel uczestnika – wejście z osobistego linku, bez logowania
     }
 
     static async Task<Person?> Find(Db db, string token)
