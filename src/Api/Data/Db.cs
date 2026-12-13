@@ -10,6 +10,7 @@ public class Db(DbContextOptions<Db> options, TimeProvider? clock = null) : DbCo
 
     public DbSet<Trip> Trips => Set<Trip>();
     public DbSet<CostCategory> CostCategories => Set<CostCategory>();
+    public DbSet<Person> People => Set<Person>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder b)
     {
@@ -19,6 +20,25 @@ public class Db(DbContextOptions<Db> options, TimeProvider? clock = null) : DbCo
 
     protected override void OnModelCreating(ModelBuilder b)
     {
+        // Osoby: PESEL i numery dokumentów zaszyfrowane (FieldCipher), dlatego kolumny dłuższe niż sam tekst.
+        b.Entity<Person>(e =>
+        {
+            e.Property(x => x.FirstName).HasMaxLength(100);
+            e.Property(x => x.LastName).HasMaxLength(100);
+            e.Property(x => x.Phone).HasMaxLength(30);
+            e.Property(x => x.Note).HasMaxLength(500);
+            e.Property(x => x.Pesel).HasMaxLength(200).HasConversion(v => FieldCipher.Enc(v), v => FieldCipher.Dec(v));
+            e.Ignore(x => x.FullName);
+            e.OwnsMany(x => x.Documents, d =>
+            {
+                d.ToTable("PersonDocuments");
+                d.WithOwner().HasForeignKey("PersonId");
+                d.HasKey(x => x.Id);
+                d.Property(x => x.Id).ValueGeneratedNever();
+                d.Property(x => x.Kind).HasConversion<string>().HasMaxLength(20);
+                d.Property(x => x.Number).HasMaxLength(200).HasConversion(v => FieldCipher.Enc(v), v => FieldCipher.Dec(v));
+            });
+        });
         // Rezerwacja: osoby i loty – usunięcie uczestnika lub lotu usuwa tylko powiązanie.
         b.Entity<Booking>(e =>
         {
@@ -99,6 +119,8 @@ public class Db(DbContextOptions<Db> options, TimeProvider? clock = null) : DbCo
         {
             e.Property(x => x.FullName).HasMaxLength(200);
             e.Property(x => x.InsurancePolicy).HasMaxLength(50).HasDefaultValue("");
+            // Usunięcie osoby z bazy jest możliwe tylko, gdy nie jest na żadnym wyjeździe (sprawdza API).
+            e.HasOne(x => x.Person).WithMany().HasForeignKey(x => x.PersonId).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
             e.HasMany(x => x.Payments).WithOne().HasForeignKey("ParticipantId").IsRequired().OnDelete(DeleteBehavior.Cascade);
             // Przypięcie do lotów wyjazdu; usunięcie lotu lub uczestnika usuwa tylko powiązanie.
             e.HasMany(x => x.Flights).WithMany().UsingEntity("ParticipantFlight");

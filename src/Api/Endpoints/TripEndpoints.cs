@@ -98,6 +98,7 @@ public static class TripEndpoints
         q.Include(t => t.Costs).ThenInclude(c => c.Payments)
          .Include(t => t.Participants).ThenInclude(p => p.Payments)
          .Include(t => t.Participants).ThenInclude(p => p.Flights)
+         .Include(t => t.Participants).ThenInclude(p => p.Person)
          .Include(t => t.Flights)
          .Include(t => t.Hotels)
          .Include(t => t.PlanItems)

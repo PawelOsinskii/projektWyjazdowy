@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { api } from './api'
 import { amountText, formatDate, money, today } from './format'
 import type { Participant, TripDetails } from './types'
@@ -48,6 +48,7 @@ export function Participants({ trip, onTrip }: Props) {
                 )}
                 {(p.bookingCodes ?? []).length > 0 && <span className="muted small block">🎫 {p.bookingCodes.join(', ')}</span>}
                 {p.insurancePolicy && <span className="muted small block">🛡️ polisa {p.insurancePolicy}</span>}
+                {(p.checkIn ?? []).length > 0 && <span className="small block check-in">⚠️ {p.checkIn.join(', ')}</span>}
               </span>
               {p.pending
                 ? <span className="right small"><span className="pending-tag">czeka na wysłanie</span></span>
@@ -133,6 +134,14 @@ function ParticipantDetails({ trip, participant: p, onTrip, onDeleted }: Props &
 function ParticipantForm(props: Props & { participant?: Participant; onClose: () => void }) {
   const { trip, participant } = props
   const [fullName, setFullName] = useState(participant?.fullName ?? '')
+  const [personId, setPersonId] = useState<string | null>(participant?.personId ?? null)
+  const [people, setPeople] = useState(api.cachedPeople())
+  useEffect(() => { api.people().then(setPeople, () => {}) }, [])
+  const taken = new Set(trip.participants.filter(x => x.id !== participant?.id).map(x => x.personId))
+  const q = fullName.trim().toLowerCase()
+  const suggestions = personId || q.length < 2 ? []
+    : people.filter(p => !taken.has(p.id) && p.fullName.toLowerCase().includes(q)).slice(0, 6)
+  const exact = people.some(p => p.fullName.toLowerCase() === q)
   const [amountDue, setAmountDue] = useState(amountText(participant?.amountDue))
   const [flightIds, setFlightIds] = useState<string[]>(participant?.flightIds ?? [])
   const [policy, setPolicy] = useState(participant?.insurancePolicy ?? '')
@@ -144,14 +153,29 @@ function ParticipantForm(props: Props & { participant?: Participant; onClose: ()
       e.preventDefault()
       s.run(async () => {
         props.onTrip(await api.saveParticipant(trip.id, participant?.id,
-          { fullName, amountDue: readAmount('amountDue', amountDue, false), flightIds, insurancePolicy: policy }))
+          { fullName, personId, amountDue: readAmount('amountDue', amountDue, false), flightIds, insurancePolicy: policy }))
         props.onClose()
       })
     }}>
       <h2>{participant ? 'Edycja uczestnika' : 'Nowy uczestnik'}</h2>
-      <Field label="Imię i nazwisko" error={s.field('fullName')}>
-        <input value={fullName} onChange={e => setFullName(e.target.value)} autoComplete="off" autoFocus required />
+      <Field label="Osoba" error={s.field('fullName') ?? s.field('personId')}
+        hint={personId ? 'z bazy osób – dane zmienisz w zakładce Osoby'
+          : q.length >= 2 && !exact && suggestions.length === 0 ? 'nowa osoba – trafi do bazy osób' : 'zacznij pisać, wybierz z bazy albo wpisz nową'}>
+        <input value={fullName} onChange={e => { setFullName(e.target.value); setPersonId(null) }}
+          placeholder="Imię i nazwisko" autoComplete="off" autoFocus={!participant} required />
       </Field>
+      {suggestions.length > 0 && (
+        <ul className="suggestions">
+          {suggestions.map(p => (
+            <li key={p.id}>
+              <button type="button" onClick={() => { setPersonId(p.id); setFullName(p.fullName) }}>
+                {p.fullName}{p.birthDate && <span className="muted small"> · ur. {formatDate(p.birthDate)}</span>}
+                {p.trips.length > 0 && <span className="muted small block">✈ {p.trips.slice(0, 3).map(t => t.name).join(', ')}</span>}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
       <Field label="Kwota do zapłaty (zł)" error={s.field('amountDue')}
         hint={`puste = cena wyjazdu (${money(trip.pricePerPerson)})`}>
         <input {...amountProps} placeholder={amountText(trip.pricePerPerson)} value={amountDue} onChange={e => setAmountDue(e.target.value)} />

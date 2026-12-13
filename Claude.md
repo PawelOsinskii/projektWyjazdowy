@@ -88,7 +88,7 @@ Używana na komputerze i w przeglądarce telefonu, często w podróży przy sła
       prompt dla Claude (bez imion i kwot) + import odpowiedzi JSON z podglądem, „dodaj / zastąp” i pinezkami z Geoapify
       (odrzucane dalej niż 150 km od hoteli i punktów wyjazdu) – bez płatnego API.
 6. ✅ Wiele walut z kursami NBP (wpłaty w obcej walucie z kwotą w zł z karty); rezerwacje lotów, ubezpieczenie, „o której na lotnisku”.
-7. Baza osób (imię, nazwisko, data urodzenia, PESEL, telefon, dokumenty z datą ważności – PESEL i numery szyfrowane),
+7. ✅ Baza osób (imię, nazwisko, data urodzenia, PESEL, telefon, dokumenty z datą ważności – PESEL i numery szyfrowane),
    uczestnicy wybierani z bazy, przeniesienie obecnych uczestników.
 8. Pokoje w hotelach (pokoje z liczbą miejsc, przypisanie osób).
 9. Panel uczestnika przez osobisty link (bez hasła, wysyłany na WhatsAppa): najbliższy wyjazd na górze (wylot, „bądź na lotnisku”,

@@ -143,8 +143,8 @@ export function applyToTrip(d: TripDetails, op: Op, categories: Category[]): Tri
         ? { ...c, payments: c.payments.map(x => x.id === op.targetId ? { ...x, paidOn: b.paidOn, amountPln: b.amountPln ?? x.amountPln, pending: true } : x) } : c) }
     case 'saveParticipant': {
       const make = (old?: Participant): Participant => ({
-        ...(old ?? { due: 0, paid: 0, remaining: 0, payments: [], flightIds: [], insurancePolicy: '', bookingCodes: [] }), id: op.targetId,
-        fullName: b.fullName.trim(), amountDue: b.amountDue, flightIds: b.flightIds ?? old?.flightIds ?? [],
+        ...(old ?? { due: 0, paid: 0, remaining: 0, payments: [], flightIds: [], insurancePolicy: '', bookingCodes: [], personId: null, checkIn: [] }), id: op.targetId,
+        fullName: (b.fullName ?? '').trim(), personId: b.personId ?? old?.personId ?? null, amountDue: b.amountDue, flightIds: b.flightIds ?? old?.flightIds ?? [],
         insurancePolicy: b.insurancePolicy ?? old?.insurancePolicy ?? '', pending: true,
       })
       return { ...d, participants: upsert(d.participants, op.targetId, make) }

@@ -3,7 +3,7 @@ import { fetchHttp, LazyStore } from './offline/http'
 import { problem } from './offline/problem'
 import type { Request } from './offline/ops'
 import { uuid } from './offline/uuid'
-import type { Category, CostInput, FlightFields, HotelFields, Place, PlanItemFields, TripDetails, TripInput, NearbySetup, NearbyResult, ImportDone, ImportPreview, Insurance, BookingInput } from './types'
+import type { Category, CostInput, FlightFields, HotelFields, Place, PlanItemFields, TripDetails, TripInput, NearbySetup, NearbyResult, ImportDone, ImportPreview, Insurance, BookingInput, Person, PersonInput, PersonSecret } from './types'
 
 /** Błąd do pokazania użytkownikowi: komunikat ogólny + błędy przy konkretnych polach. */
 export class ApiError extends Error {
@@ -42,6 +42,8 @@ async function online<T>(req: Request, offline = 'Brak internetu – wpisz dane 
 
 const label = (what: string, name?: string | null) => (name?.trim() ? `${what} „${name.trim()}”` : what)
 
+const PEOPLE_KEY = 'wyjazdy.people'
+
 export const api = {
   createTrip: async (b: TripInput) => {
     const id = uuid()
@@ -75,7 +77,8 @@ export const api = {
   deleteCostPayment: (tripId: string, costId: string, paymentId: string) =>
     tripChange(tripId, { kind: 'deleteCostPayment', targetId: paymentId, parentId: costId, label: 'Usunięcie wpłaty na koszt' }),
 
-  saveParticipant: (tripId: string, id: string | undefined, b: { fullName: string; amountDue: number | null; flightIds?: string[]; insurancePolicy?: string }) =>
+  saveParticipant: (tripId: string, id: string | undefined,
+    b: { fullName: string; amountDue: number | null; flightIds?: string[]; insurancePolicy?: string; personId?: string | null }) =>
     tripChange(tripId, { kind: 'saveParticipant', targetId: id ?? uuid(), isNew: !id, body: b, label: label('Uczestnik', b.fullName) }),
   deleteParticipant: (tripId: string, id: string) =>
     tripChange(tripId, { kind: 'deleteParticipant', targetId: id, label: 'Usunięcie uczestnika' }),
@@ -140,6 +143,27 @@ export const api = {
     await engine.refreshTrip(tripId)
     return (await engine.tripView(tripId))!
   },
+
+  // --- Baza osób: tylko z internetem; lista (bez danych wrażliwych) zapamiętana do podpowiedzi offline ---
+  people: async () => {
+    const list = await online<Person[]>({ method: 'GET', url: '/api/people' }, 'Baza osób wymaga internetu.')
+    localStorage.setItem(PEOPLE_KEY, JSON.stringify(list))
+    return list
+  },
+  cachedPeople: (): Person[] => { try { return JSON.parse(localStorage.getItem(PEOPLE_KEY) ?? '[]') } catch { return [] } },
+  savePerson: async (id: string | undefined, b: PersonInput) => {
+    const list = await online<Person[]>(id ? { method: 'PUT', url: `/api/people/${id}`, body: b }
+      : { method: 'POST', url: '/api/people', body: { ...b, id: uuid() } }, 'Zapis osoby wymaga internetu.')
+    localStorage.setItem(PEOPLE_KEY, JSON.stringify(list))
+    return list
+  },
+  deletePerson: async (id: string) => {
+    const list = await online<Person[]>({ method: 'DELETE', url: `/api/people/${id}` }, 'Usunięcie osoby wymaga internetu.')
+    localStorage.setItem(PEOPLE_KEY, JSON.stringify(list))
+    return list
+  },
+  /** PESEL i numery dokumentów – tylko na żądanie, nigdzie nie zapisywane w przeglądarce. */
+  personSecret: (id: string) => online<PersonSecret>({ method: 'GET', url: `/api/people/${id}/secret` }, 'Pokazanie danych wymaga internetu.'),
 
   searchPlaces: (query: string) => online<Place[]>({ method: 'POST', url: '/api/places/search', body: { query } }),
 

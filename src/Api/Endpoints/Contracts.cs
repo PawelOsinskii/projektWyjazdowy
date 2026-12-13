@@ -20,7 +20,24 @@ public record CostInput(Guid CategoryId, string? Name, decimal Amount, bool InEu
 }
 
 /// <summary>AmountDue = null – obowiązuje cena od osoby wyjazdu. FlightIds = null – loty bez zmian.</summary>
-public record ParticipantInput(string? FullName, decimal? AmountDue, Guid[]? FlightIds = null, Guid? Id = null, string? InsurancePolicy = null);
+/// <summary>Uczestnik: osoba z bazy (PersonId) albo nowe imię i nazwisko (serwer znajdzie osobę o tym samym nazwisku albo ją doda).</summary>
+public record ParticipantInput(string? FullName, decimal? AmountDue, Guid[]? FlightIds = null, Guid? Id = null, string? InsurancePolicy = null,
+    Guid? PersonId = null);
+
+/// <summary>Osoba. Pesel / Number dokumentu: null – bez zmian (nie odsłonięte), "" – usuń.</summary>
+public record PersonInput(string? FirstName, string? LastName, DateOnly? BirthDate, string? Pesel, string? Phone, string? Note,
+    DocumentInput[]? Documents, Guid? Id = null);
+
+public record DocumentInput(Guid? Id, string? Kind, string? Number, DateOnly? ExpiresOn);
+
+/// <summary>Osoba bez danych wrażliwych (zamiast PESEL-u i numerów – czy są wpisane).</summary>
+public record PersonDto(Guid Id, string FirstName, string LastName, string FullName, DateOnly? BirthDate, string Phone, string Note,
+    bool HasPesel, IEnumerable<DocumentDto> Documents, IEnumerable<PersonTripDto> Trips);
+
+public record DocumentDto(Guid Id, string Kind, DateOnly? ExpiresOn, bool HasNumber);
+public record PersonTripDto(Guid Id, string Name, PeriodDto Period);
+public record PersonSecretDto(string Pesel, IEnumerable<DocumentSecretDto> Documents);
+public record DocumentSecretDto(Guid Id, string Number);
 
 public record FlightInput(string? Number, string? Airline, string? FromCode, string? FromCity, string? ToCode, string? ToCity,
     DateOnly? DepartureDate, TimeOnly? DepartureTime, DateOnly? ArrivalDate, TimeOnly? ArrivalTime, Guid? Id = null);
@@ -95,7 +112,8 @@ public record TripDetails(Guid Id, string Name, bool Organized, int PlannedPayer
             return new ParticipantDto(p.Id, p.FullName, p.AmountDue, b.Due, b.Paid, b.Remaining,
                 p.Payments.OrderBy(x => x.PaidOn).Select(x => new PaymentDto(x.Id, x.Amount, x.PaidOn)),
                 TripPlan.SortedFlights(t).Where(f => p.Flights.Any(x => x.Id == f.Id)).Select(f => f.Id), p.InsurancePolicy,
-                Domain.Bookings.ForParticipant(t, p).Select(b => b.Code));
+                Domain.Bookings.ForParticipant(t, p).Select(b => b.Code), p.PersonId,
+                p.Person is { } person ? People.CheckInIssues(person, TripPeriod.Of(t, today).End, today) : []);
         }),
         TripPlan.SortedFlights(t).Select(f => new FlightDto(f.Id, f.Number, f.Airline, f.FromCode, f.FromCity, f.ToCode, f.ToCity,
             f.DepartureDate, f.DepartureTime, f.ArrivalDate, f.ArrivalTime,
@@ -154,7 +172,7 @@ public record PayRestInput(DateOnly? PaidOn, Guid? Id = null, decimal? AmountPln
 
 public record ParticipantDto(Guid Id, string FullName, decimal? AmountDue, decimal Due, decimal Paid,
     decimal Remaining, IEnumerable<PaymentDto> Payments, IEnumerable<Guid> FlightIds, string InsurancePolicy,
-    IEnumerable<string> BookingCodes);
+    IEnumerable<string> BookingCodes, Guid? PersonId, IEnumerable<string> CheckIn);
 
 /// <summary>Lot z gotowymi tekstami (czas, trasa), linkiem do Flightradar24 i lecącymi uczestnikami.</summary>
 public record FlightDto(Guid Id, string Number, string Airline, string FromCode, string FromCity, string ToCode, string ToCity,

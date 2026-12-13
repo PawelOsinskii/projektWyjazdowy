@@ -71,6 +71,9 @@ export type Participant = {
   flightIds: string[]
   insurancePolicy: string
   bookingCodes: string[]
+  personId: string | null
+  /** Uwagi do odprawy (brak dokumentu, dokument nieważny przed powrotem). */
+  checkIn: string[]
   pending?: boolean
 }
 
@@ -217,3 +220,17 @@ export type ImportedItem = {
 }
 export type ImportPreview = { items: ImportedItem[]; warnings: string[] }
 export type ImportDone = { trip: TripDetails; added: number; pinned: number; warnings: string[] }
+
+// --- Baza osób (bez PESEL-u i numerów dokumentów – te tylko przez „Pokaż”) ---
+export type DocumentKind = 'idCard' | 'passport'
+export type PersonDocument = { id: string; kind: DocumentKind; expiresOn: string | null; hasNumber: boolean }
+export type Person = {
+  id: string; firstName: string; lastName: string; fullName: string; birthDate: string | null; phone: string; note: string
+  hasPesel: boolean; documents: PersonDocument[]; trips: { id: string; name: string; period: Period }[]
+}
+/** pesel / number: null – bez zmian (nie odsłonięte), '' – usuń. */
+export type PersonInput = {
+  firstName: string; lastName: string; birthDate: string | null; pesel: string | null; phone: string; note: string
+  documents: { id: string | null; kind: DocumentKind; number: string | null; expiresOn: string | null }[]
+}
+export type PersonSecret = { pesel: string; documents: { id: string; number: string }[] }

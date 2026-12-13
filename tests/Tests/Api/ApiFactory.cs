@@ -27,6 +27,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     {
         builder.UseSetting("ConnectionStrings:Db", ConnectionString);
         builder.UseSetting("Nbp:DisableDailyRefresh", "true");
+        builder.UseSetting("Encryption:Key", Convert.ToBase64String(new byte[32].Select((_, i) => (byte)i).ToArray()));
         // Testy nigdy nie łączą się z prawdziwymi usługami zewnętrznymi.
         builder.ConfigureTestServices(s =>
         {

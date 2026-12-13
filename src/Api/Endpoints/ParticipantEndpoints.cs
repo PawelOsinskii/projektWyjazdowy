@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Api.Data;
 using Domain;
 
@@ -16,9 +17,12 @@ public static class ParticipantEndpoints
             if (!t.Organized) return FamilyTrip();
             if (await db.Retried<Participant>(t, n.Id, t => t.Participants.Any(p => p.Id == n.Id)) is { } retried) return retried;
             var v = Validate(n, t);
+            var person = await FindPerson(n, db, v);
+            if (person is not null && t.Participants.Any(x => x.PersonId == person.Id))
+                v.Error("fullName", $"{person.FullName} już jest na tym wyjeździe.");
             if (!v.IsValid) return v.Problem();
-            var p = new Participant { Id = n.Id ?? Guid.NewGuid(), FullName = n.FullName!.Trim(), AmountDue = n.AmountDue,
-                InsurancePolicy = n.InsurancePolicy?.Trim() ?? "" };
+            var p = new Participant { Id = n.Id ?? Guid.NewGuid(), AmountDue = n.AmountDue, InsurancePolicy = n.InsurancePolicy?.Trim() ?? "" };
+            Link(p, person!, db);
             SetFlights(p, n, t);
             t.Participants.Add(p);
             await db.SaveChangesAsync();
@@ -30,8 +34,11 @@ public static class ParticipantEndpoints
             if (await db.LoadTrip(tripId) is not { } t) return Validation.NotFound("wyjazd");
             if (t.Participants.FirstOrDefault(p => p.Id == participantId) is not { } p) return Validation.NotFound("uczestnik");
             var v = Validate(n, t);
+            var person = await FindPerson(n, db, v);
+            if (person is not null && t.Participants.Any(x => x != p && x.PersonId == person.Id))
+                v.Error("fullName", $"{person.FullName} już jest na tym wyjeździe.");
             if (!v.IsValid) return v.Problem();
-            p.FullName = n.FullName!.Trim();
+            Link(p, person!, db);
             p.AmountDue = n.AmountDue;
             p.InsurancePolicy = n.InsurancePolicy?.Trim() ?? "";
             SetFlights(p, n, t);
@@ -97,12 +104,41 @@ public static class ParticipantEndpoints
 
     static Validation Validate(ParticipantInput n, Trip t)
     {
-        var v = new Validation().Required("fullName", n.FullName, 200, "Imię i nazwisko")
-            .NotNegative("amountDue", n.AmountDue, "Kwota do zapłaty");
+        var v = new Validation().NotNegative("amountDue", n.AmountDue, "Kwota do zapłaty");
+        if (n.PersonId is null && string.IsNullOrWhiteSpace(n.FullName)) v.Error("fullName", "Wybierz osobę z bazy albo wpisz imię i nazwisko.");
+        else if (n.FullName?.Trim().Length > 200) v.Error("fullName", "Imię i nazwisko może mieć najwyżej 200 znaków.");
         if (n.FlightIds?.Any(id => t.Flights.All(f => f.Id != id)) == true)
             v.Error("flightIds", "Wybrany lot nie należy do tego wyjazdu.");
         if (n.InsurancePolicy?.Trim().Length > 50) v.Error("insurancePolicy", "Numer polisy może mieć najwyżej 50 znaków.");
         return v;
+    }
+
+    /// <summary>
+    /// Osoba uczestnika: wskazana z bazy albo – po imieniu i nazwisku – istniejąca o tym samym nazwisku lub nowa w bazie.
+    /// </summary>
+    static async Task<Person?> FindPerson(ParticipantInput n, Db db, Validation v)
+    {
+        if (n.PersonId is { } id)
+        {
+            var found = await db.People.FindAsync(id);
+            if (found is null) v.Error("personId", "Nie znaleziono osoby w bazie.");
+            return found;
+        }
+        if (string.IsNullOrWhiteSpace(n.FullName)) return null;
+        var key = People.NameKey(n.FullName);
+        var all = await db.People.ToListAsync();
+        if (all.FirstOrDefault(x => People.NameKey(x.FullName) == key) is { } same) return same;
+        var (first, last) = People.SplitName(n.FullName);
+        var created = new Person { FirstName = first, LastName = last };
+        db.People.Add(created);
+        return created;
+    }
+
+    static void Link(Participant p, Person person, Db db)
+    {
+        p.Person = person;
+        p.PersonId = person.Id;
+        p.FullName = person.FullName;
     }
 
     /// <summary>Przypina uczestnika do wybranych lotów wyjazdu (null – bez zmian).</summary>

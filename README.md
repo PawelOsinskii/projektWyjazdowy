@@ -30,6 +30,16 @@ Podsumowanie przelicza tylko serwer – do czasu wysłania zmian jest oznaczone 
   `cd web && npm run build && npx vite preview` → http://localhost:4173.
   Na telefonie pod `http://192.168…` dane i kolejka działają, ale instalacja i otwieranie bez sieci wymagają https.
 
+## Klucz szyfrowania danych osób (wymagany)
+
+PESEL i numery dokumentów są w bazie zaszyfrowane (AES-256-GCM). Bez klucza API nie wystartuje.
+Jednorazowo na każdym komputerze / serwerze (32 losowe bajty w base64):
+
+    dotnet user-secrets set "Encryption:Key" "<32 bajty w base64>" --project src/Api
+
+Na serwerze – zmienna środowiskowa `Encryption__Key`. **Zrób kopię klucza** (np. w menedżerze haseł):
+bez niego zaszyfrowanych PESEL-i i numerów dokumentów nie da się odczytać. Kopia bazy bez klucza ich nie zawiera w jawnej postaci.
+
 ## Klucze usług zewnętrznych (opcjonalne)
 
 Bez kluczy wszystko działa, tylko loty i hotele wpisuje się ręcznie. Klucze trzymamy w user-secrets (poza repozytorium):

@@ -5,6 +5,8 @@ using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSingleton(TimeProvider.System);
+// Klucz szyfrowania PESEL-u i numerów dokumentów (user-secrets „Encryption:Key”) – bez niego API nie wystartuje.
+FieldCipher.Current = FieldCipher.FromConfig(builder.Configuration);
 builder.Services.AddMemoryCache();
 // Kursy NBP odświeżane codziennie od 12:00 (w testach wyłączone).
 if (!builder.Configuration.GetValue<bool>("Nbp:DisableDailyRefresh"))
@@ -44,6 +46,7 @@ app.MapPlanEndpoints();
 app.MapItineraryEndpoints();
 app.MapRateEndpoints();
 app.MapBookingEndpoints();
+app.MapPeopleEndpoints();
 app.MapNearbyEndpoints();
 app.MapMapEndpoints();
 

@@ -257,3 +257,20 @@ a.button.wide { display: flex; width: 100%; justify-content: center; box-sizing:
 .card.insurance { display: block; width: 100%; text-align: left; margin-bottom: 1rem; font: inherit; color: inherit; cursor: pointer; }
 .warn { color: #b45309; }
 @media (prefers-color-scheme: dark) { .warn { color: #fbbf24; } }
+
+/* Baza osób */
+.main-nav { margin: 0 0 1rem; }
+.main-nav a { flex: 1; text-align: center; padding: 0.6rem; text-decoration: none; color: inherit; background: var(--bg); }
+.main-nav a + a { border-left: 1px solid var(--border); }
+.main-nav a.active { background: var(--accent); color: var(--accent-text); font-weight: 600; }
+.search { width: 100%; margin-bottom: 0.75rem; }
+.person-row { display: block; width: 100%; text-align: left; }
+.sensitive { border: 1px dashed var(--border); border-radius: 10px; padding: 0.75rem; }
+.doc-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; margin: 0.5rem 0; align-items: center; }
+.doc-row > button { justify-self: end; }
+@media (min-width: 40rem) { .doc-row { grid-template-columns: 9rem 1fr 10rem auto; } }
+.suggestions { list-style: none; margin: 0.25rem 0 0; padding: 0; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.suggestions button { width: 100%; text-align: left; border: 0; border-radius: 0; background: var(--bg); padding: 0.6rem 0.75rem; }
+.suggestions li + li button { border-top: 1px solid var(--border); }
+.check-in { color: #b45309; }
+@media (prefers-color-scheme: dark) { .check-in { color: #fbbf24; } }

@@ -1,3 +1,4 @@
+import { MainNav } from './PeopleView'
 import { useState } from 'react'
 import { api } from './api'
 import { useTrips } from './data'
@@ -17,6 +18,7 @@ export function TripList() {
         <h1>Wyjazdy</h1>
         {!adding && <button className="primary" onClick={() => setAdding(true)}>+ Nowy wyjazd</button>}
       </header>
+      <MainNav current="trips" />
 
       {adding && <NewTripForm onCancel={() => setAdding(false)} onCreated={id => (location.hash = `#/trip/${id}`)} />}
 

@@ -4,6 +4,7 @@ import { engine } from './api'
 import { StatusBar } from './StatusBar'
 import { TripList } from './TripList'
 import { PrintView } from './Print'
+import { PeopleView } from './PeopleView'
 import { TripView } from './TripView'
 import './styles.css'
 
@@ -26,11 +27,13 @@ function useHash() {
 }
 
 function App() {
-  const trip = useHash().match(/^#\/trip\/([0-9a-f-]{36})(?:\/(\w+))?$/i)
+  const hash = useHash()
+  const trip = hash.match(/^#\/trip\/([0-9a-f-]{36})(?:\/(\w+))?$/i)
   return <>
     <StatusBar />
     {trip && trip[2] === 'print' ? <PrintView key={trip[1]} id={trip[1]} />
-      : trip ? <TripView key={trip[1]} id={trip[1]} tab={trip[2]} /> : <TripList />}
+      : trip ? <TripView key={trip[1]} id={trip[1]} tab={trip[2]} />
+      : hash === '#/people' ? <PeopleView /> : <TripList />}
   </>
 }
 

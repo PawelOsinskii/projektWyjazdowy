@@ -89,6 +89,10 @@ public class CostPayment
 public class Participant
 {
     public Guid Id { get; set; } = Guid.NewGuid();
+    /// <summary>Osoba z bazy; null tylko w obliczeniach bez bazy (testy).</summary>
+    public Guid? PersonId { get; set; }
+    public Person? Person { get; set; }
+    /// <summary>Imię i nazwisko – kopia z osoby (aktualizowana przy zmianie osoby).</summary>
     public string FullName { get; set; } = "";
     /// <summary>Indywidualna kwota; null – obowiązuje cena od osoby wyjazdu.</summary>
     public decimal? AmountDue { get; set; }
