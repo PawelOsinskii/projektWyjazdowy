@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { api } from './api'
 import { NearbyPanel } from './Nearby'
-import { amountText, dateValue, formatDate, timeText, timeValue } from './format'
+import { amountText, dateValue, timeText, timeValue } from './format'
 import type { Category, PlanItem, PlanItemFields, PlanItemKind, Place, TripDetails } from './types'
 import { Field, FormError, Segmented, amountProps, readAmount, useSubmit } from './ui'
 
@@ -21,10 +21,40 @@ const costCategoryFor: Record<PlanItemKind, string> = {
   sightseeing: 'Bilety', activity: 'Bilety', food: 'Jedzenie', transport: 'Transport na miejscu', other: 'Inne',
 }
 
-const weekday = ['nd', 'pn', 'wt', 'śr', 'cz', 'pt', 'sb']
+const weekday = ['niedziela', 'poniedziałek', 'wtorek', 'środa', 'czwartek', 'piątek', 'sobota']
+const pad = (n: number) => String(n).padStart(2, '0')
+/** „piątek 29.01” */
 export function dayLabel(iso: string) {
   const d = new Date(iso + 'T00:00:00')
-  return `${weekday[d.getDay()]} ${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}`
+  return `${weekday[d.getDay()]} ${pad(d.getDate())}.${pad(d.getMonth() + 1)}`
+}
+/** „Dzień 1 · piątek 29.01” – do list wyboru dnia (mieści się na telefonie). */
+export const dayOption = (iso: string, n: number) => `Dzień ${n + 1} · ${dayLabel(iso)}`
+
+/** Wybór widoku planu i mapy: cały wyjazd, jeden dzień albo pomysły. */
+export const ALL = 'all'
+export const IDEAS = 'ideas'
+
+export function DaySelect({ trip, value, onChange, label }:
+  { trip: TripDetails; value: string; onChange: (v: string) => void; label: string }) {
+  const i = trip.days.indexOf(value)
+  return (
+    <div className="day-select">
+      <Field label={label}>
+        <select value={value} onChange={e => onChange(e.target.value)}>
+          <option value={ALL}>Cały wyjazd</option>
+          {trip.days.map((d, n) => <option key={d} value={d}>{dayOption(d, n)}</option>)}
+          <option value={IDEAS}>Do zaplanowania</option>
+        </select>
+      </Field>
+      {i >= 0 && (
+        <div className="day-step">
+          <button disabled={i === 0} onClick={() => onChange(trip.days[i - 1])} aria-label="Poprzedni dzień">‹</button>
+          <button disabled={i === trip.days.length - 1} onClick={() => onChange(trip.days[i + 1])} aria-label="Następny dzień">›</button>
+        </div>
+      )}
+    </div>
+  )
 }
 
 const durations: [number | null, string][] = [
@@ -35,7 +65,7 @@ export const durationText = (m: number | null) =>
 
 const byOrder = (a: PlanItem, b: PlanItem) => a.order - b.order
 
-export function Days({ trip, categories, onTrip }: Props) {
+export function Days({ trip, categories, onTrip, view, onView }: Props & { view: string; onView: (v: string) => void }) {
   // id punktu albo 'new:<data>' / 'new:' (pomysł)
   const [editing, setEditing] = useState<string | null>(null)
   const move = useSubmit()
@@ -80,7 +110,9 @@ export function Days({ trip, categories, onTrip }: Props) {
         ? panel('')
         : <button className="wide" onClick={() => setNearby('')}>🔍 Atrakcje w pobliżu</button>}
 
-      {trip.days.map((day, n) => (
+      {trip.days.length > 0 && <DaySelect trip={trip} value={view} onChange={onView} label="Pokaż dni" />}
+
+      {trip.days.map((day, n) => (view === ALL || view === day) && (
         <div key={day} className="day">
           <div className="row day-head">
             <h3>Dzień {n + 1} · {dayLabel(day)}</h3>
@@ -92,11 +124,11 @@ export function Days({ trip, categories, onTrip }: Props) {
         </div>
       ))}
 
-      <div className="day">
+      {(view === ALL || view === IDEAS) && <div className="day">
         <h3>Do zaplanowania</h3>
         {ideas.length === 0 && <p className="muted small">Pomysły bez dnia – np. atrakcje, które chcesz zobaczyć. Dzień ustawisz później.</p>}
         {list(ideas, null)}
-      </div>
+      </div>}
     </section>
   )
 }
@@ -213,7 +245,7 @@ function ItemForm(props: Props & { item?: PlanItem; date?: string | null; onClos
       <Field label="Dzień" error={s.field('date')}>
         <select value={f.date ?? ''} onChange={e => set({ date: dateValue(e.target.value) })}>
           <option value="">Do zaplanowania (bez dnia)</option>
-          {trip.days.map((d, n) => <option key={d} value={d}>Dzień {n + 1} · {dayLabel(d)} ({formatDate(d)})</option>)}
+          {trip.days.map((d, n) => <option key={d} value={d}>{dayOption(d, n)}</option>)}
         </select>
       </Field>
       <div className="grid2">

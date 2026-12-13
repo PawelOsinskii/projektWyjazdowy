@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from './api'
-import { dayLabel } from './Days'
-import { formatDate } from './format'
+import { dayOption } from './Days'
 import type { NearbyResult, NearbySetup, Place, TripDetails } from './types'
 import { Field, FormError, Segmented, useSubmit } from './ui'
 
@@ -144,7 +143,7 @@ export function NearbyPanel({ trip, day, onTrip, onClose }: {
           <Field label="Dodawaj do">
             <select value={target} onChange={e => setTarget(e.target.value)}>
               <option value="">Do zaplanowania (bez dnia)</option>
-              {trip.days.map((d, n) => <option key={d} value={d}>Dzień {n + 1} · {dayLabel(d)} ({formatDate(d)})</option>)}
+              {trip.days.map((d, n) => <option key={d} value={d}>{dayOption(d, n)}</option>)}
             </select>
           </Field>
           <FormError error={add.error} />

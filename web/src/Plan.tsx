@@ -2,7 +2,7 @@ import { lazy, Suspense, useState } from 'react'
 import { api, ApiError } from './api'
 import { copyText, dateValue, formatDate, timeText, timeValue } from './format'
 import { ClaudePlan } from './ClaudePlan'
-import { Days } from './Days'
+import { ALL, Days, IDEAS } from './Days'
 import type { Category, Flight, FlightFields, Hotel, HotelFields, Place, TripDetails } from './types'
 import { Field, FormError, Segmented, useSubmit } from './ui'
 
@@ -18,6 +18,11 @@ export function Plan({ trip, categories, onTrip }: Props & { categories: Categor
   const [section, setSectionState] = useState<Section>(() => (sessionStorage.getItem(sectionKey) as Section) || 'days')
   const setSection = (s: Section) => { setSectionState(s); sessionStorage.setItem(sectionKey, s) }
   const [claude, setClaude] = useState(false)
+  // Wybrany dzień (albo cały wyjazd / pomysły) – wspólny dla planu dni i mapy, pamiętany dla wyjazdu.
+  const viewKey = `wyjazdy.planDay.${trip.id}`
+  const [viewState, setViewState] = useState(() => sessionStorage.getItem(viewKey) ?? ALL)
+  const view = viewState === ALL || viewState === IDEAS || trip.days.includes(viewState) ? viewState : ALL
+  const setView = (v: string) => { setViewState(v); sessionStorage.setItem(viewKey, v) }
   return (
     <>
       <div className="plan-switch">
@@ -31,8 +36,8 @@ export function Plan({ trip, categories, onTrip }: Props & { categories: Categor
           ? <ClaudePlan trip={trip} onTrip={onTrip} onShowMap={() => setSection('map')} onClose={() => setClaude(false)} />
           : <button className="wide" onClick={() => setClaude(true)}>🤖 Plan od Claude (prompt i import)</button>}
       </div>
-      {section === 'days' && <Days trip={trip} categories={categories} onTrip={onTrip} />}
-      {section === 'map' && <Suspense fallback={<p className="muted small">Wczytywanie mapy…</p>}><MapView trip={trip} /></Suspense>}
+      {section === 'days' && <Days trip={trip} categories={categories} onTrip={onTrip} view={view} onView={setView} />}
+      {section === 'map' && <Suspense fallback={<p className="muted small">Wczytywanie mapy…</p>}><MapView trip={trip} day={view} onDay={setView} /></Suspense>}
       {section === 'travel' && <Travel trip={trip} onTrip={onTrip} />}
     </>
   )

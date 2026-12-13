@@ -226,3 +226,9 @@ a.button.wide { display: flex; width: 100%; justify-content: center; box-sizing:
 .import-time { width: 3rem; flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
 .import-warnings { margin: 0.5rem 0; padding-left: 1.2rem; color: var(--muted); font-size: 0.9rem; }
 .form textarea { width: 100%; }
+
+/* Wybór dnia (plan dni i mapa) */
+.day-select { display: flex; gap: 0.5rem; align-items: flex-end; }
+.day-select > :first-child { flex: 1; min-width: 0; }
+.day-step { display: flex; gap: 0.25rem; margin-bottom: 0.75rem; }
+.day-step button { min-width: var(--tap); font-size: 1.2rem; }

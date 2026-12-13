@@ -1,25 +1,21 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import { dayLabel } from './Days'
+import { ALL, DaySelect, IDEAS, dayLabel } from './Days'
 import { formatDate, timeText } from './format'
 import type { TripDetails } from './types'
-import { Field } from './ui'
 
 /** Kolory dni (powtarzają się co 12 dni); czytelne w trybie jasnym i ciemnym. */
 const COLORS = ['#1f6feb', '#d1242f', '#1a7f37', '#bf8700', '#8250df', '#e16f24', '#0598bc', '#bf3989', '#116329', '#953800', '#0a3069', '#6639ba']
 const IDEA = '#6e7781'
-const ALL = 'all'
-const IDEAS = 'ideas'
 
 type Pin = { lat: number; lon: number; label: string; color: string; title: string; sub: string; link: string | null; hotel?: boolean }
 
 /** Mapa planu: punkty dni (kolor dnia, numer w kolejności), pomysły i hotele; trasa dnia w Mapach Google. */
-export default function MapView({ trip }: { trip: TripDetails }) {
+export default function MapView({ trip, day, onDay }: { trip: TripDetails; day: string; onDay: (v: string) => void }) {
   const box = useRef<HTMLDivElement>(null)
   const map = useRef<L.Map | null>(null)
   const layer = useRef<L.LayerGroup | null>(null)
-  const [day, setDay] = useState<string>(ALL)
 
   const pins: Pin[] = []
   trip.days.forEach((d, n) => {
@@ -83,13 +79,7 @@ export default function MapView({ trip }: { trip: TripDetails }) {
 
   return (
     <section className="map-view">
-      <Field label="Pokaż na mapie">
-        <select value={day} onChange={e => setDay(e.target.value)}>
-          <option value={ALL}>Cały wyjazd</option>
-          {trip.days.map((d, n) => <option key={d} value={d}>Dzień {n + 1} · {dayLabel(d)} ({formatDate(d)})</option>)}
-          <option value={IDEAS}>Do zaplanowania</option>
-        </select>
-      </Field>
+      <DaySelect trip={trip} value={day} onChange={onDay} label="Pokaż na mapie" />
       {route && (
         <a className="button primary wide" href={route.link} target="_blank" rel="noreferrer">
           🧭 Trasa dnia w Mapach Google ({route.stops} przyst.)
