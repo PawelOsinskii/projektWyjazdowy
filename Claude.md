@@ -48,6 +48,11 @@ Używana na komputerze i w przeglądarce telefonu, często w podróży przy sła
   czeka na „Opłatę pobrano” (= opłacone w całości z dniem pobrania); ręczna po terminie = zaległa.
   „Do opłacenia”: wymaga uwagi → najbliższe 30 dni → później → bez terminu; sumy: pobierze się automatycznie / do zapłacenia ręcznie.
 
+- Lot: „na lotnisku najpóźniej” = wylot − 1,5 h. Przesiadka (inny lot przylatuje na lotnisko wylotu najwyżej 12 h wcześniej;
+  po kodzie lotniska, bez kodów po mieście) – zamiast godziny czas przesiadki. Liczone dla każdego lecącego po jego lotach.
+- Numer rezerwacji lotu tylko dla organizatora (nie na WhatsAppa ani do wydruku dla grupy). Ubezpieczenie grupowe wyjazdu
+  (ubezpieczyciel, polisa, telefon alarmowy) i opcjonalna własna polisa uczestnika.
+
 ## Funkcje (wzór: prototyp HTML)
 1. Lista wyjazdów, dodawanie z wyborem rodzaju, usuwanie z potwierdzeniem.
 2. Koszty: rodzaj (słownik: Loty, Nocleg, Paliwo i opłaty, Transport na miejscu, Bilety, Jedzenie,

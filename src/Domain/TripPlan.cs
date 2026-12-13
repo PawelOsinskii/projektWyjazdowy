@@ -106,6 +106,12 @@ public static class TripPlan
             {
                 var parts = new[] { FlightTime(f), f.Number, Route(f) };
                 sb.AppendLine(string.Join(" · ", parts.Where(x => x.Length > 0)));
+                foreach (var (info, who) in Airport.ForPassengers(t, f))
+                {
+                    sb.Append("   ").Append(info.IsConnection ? "🔁 " : "⏰ ").Append(info.Text);
+                    if (who.Count > 0) sb.Append(" (").Append(string.Join(", ", who)).Append(')');
+                    sb.AppendLine();
+                }
                 var names = Passengers(t, f).Select(p => p.FullName).ToList();
                 if (names.Count > 0) sb.Append("   Lecą: ").AppendLine(string.Join(", ", names));
             }
@@ -131,6 +137,14 @@ public static class TripPlan
                 if (address.Length > 0) sb.AppendLine(address);
                 sb.AppendLine(MapsLink(h));
             }
+        }
+
+        if (!dayOnly && !t.Insurance.IsEmpty)
+        {
+            sb.AppendLine().AppendLine("🛡️ *Ubezpieczenie*");
+            if (t.Insurance.Company.Length > 0) sb.AppendLine(t.Insurance.Company);
+            if (t.Insurance.Policy.Length > 0) sb.Append("Polisa: ").AppendLine(t.Insurance.Policy);
+            if (t.Insurance.Phone.Length > 0) sb.Append("Telefon alarmowy: ").AppendLine(t.Insurance.Phone);
         }
 
         if (o.Scope != MessageScope.Travel)

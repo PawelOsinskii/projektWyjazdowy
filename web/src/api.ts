@@ -3,7 +3,7 @@ import { fetchHttp, LazyStore } from './offline/http'
 import { problem } from './offline/problem'
 import type { Request } from './offline/ops'
 import { uuid } from './offline/uuid'
-import type { Category, CostInput, FlightFields, HotelFields, Place, PlanItemFields, TripDetails, TripInput, NearbySetup, NearbyResult, ImportDone, ImportPreview } from './types'
+import type { Category, CostInput, FlightFields, HotelFields, Place, PlanItemFields, TripDetails, TripInput, NearbySetup, NearbyResult, ImportDone, ImportPreview, Insurance } from './types'
 
 /** Błąd do pokazania użytkownikowi: komunikat ogólny + błędy przy konkretnych polach. */
 export class ApiError extends Error {
@@ -75,7 +75,7 @@ export const api = {
   deleteCostPayment: (tripId: string, costId: string, paymentId: string) =>
     tripChange(tripId, { kind: 'deleteCostPayment', targetId: paymentId, parentId: costId, label: 'Usunięcie wpłaty na koszt' }),
 
-  saveParticipant: (tripId: string, id: string | undefined, b: { fullName: string; amountDue: number | null; flightIds?: string[] }) =>
+  saveParticipant: (tripId: string, id: string | undefined, b: { fullName: string; amountDue: number | null; flightIds?: string[]; insurancePolicy?: string }) =>
     tripChange(tripId, { kind: 'saveParticipant', targetId: id ?? uuid(), isNew: !id, body: b, label: label('Uczestnik', b.fullName) }),
   deleteParticipant: (tripId: string, id: string) =>
     tripChange(tripId, { kind: 'deleteParticipant', targetId: id, label: 'Usunięcie uczestnika' }),
@@ -88,6 +88,8 @@ export const api = {
   deletePayment: (tripId: string, id: string, paymentId: string) =>
     tripChange(tripId, { kind: 'deletePayment', targetId: paymentId, parentId: id, label: 'Usunięcie wpłaty' }),
 
+  setInsurance: (tripId: string, b: Insurance) =>
+    tripChange(tripId, { kind: 'setInsurance', targetId: tripId, body: b, label: 'Ubezpieczenie' }),
   saveFlight: (tripId: string, id: string | undefined, b: FlightFields) =>
     tripChange(tripId, { kind: 'saveFlight', targetId: id ?? uuid(), isNew: !id, body: b, label: label('Lot', b.number) }),
   deleteFlight: (tripId: string, id: string) =>

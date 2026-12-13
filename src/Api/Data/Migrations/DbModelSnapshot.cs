@@ -191,6 +191,13 @@ namespace Api.Data.Migrations
                     b.Property<TimeOnly?>("ArrivalTime")
                         .HasColumnType("time without time zone");
 
+                    b.Property<string>("BookingRef")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("");
+
                     b.Property<DateOnly>("DepartureDate")
                         .HasColumnType("date");
 
@@ -291,6 +298,13 @@ namespace Api.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
+
+                    b.Property<string>("InsurancePolicy")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasDefaultValue("");
 
                     b.Property<Guid>("TripId")
                         .HasColumnType("uuid");
@@ -535,6 +549,46 @@ namespace Api.Data.Migrations
                             b1.WithOwner()
                                 .HasForeignKey("TripId");
                         });
+
+                    b.OwnsOne("Domain.Insurance", "Insurance", b1 =>
+                        {
+                            b1.Property<Guid>("TripId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<string>("Company")
+                                .IsRequired()
+                                .ValueGeneratedOnAdd()
+                                .HasMaxLength(100)
+                                .HasColumnType("character varying(100)")
+                                .HasDefaultValue("")
+                                .HasColumnName("InsuranceCompany");
+
+                            b1.Property<string>("Phone")
+                                .IsRequired()
+                                .ValueGeneratedOnAdd()
+                                .HasMaxLength(30)
+                                .HasColumnType("character varying(30)")
+                                .HasDefaultValue("")
+                                .HasColumnName("InsurancePhone");
+
+                            b1.Property<string>("Policy")
+                                .IsRequired()
+                                .ValueGeneratedOnAdd()
+                                .HasMaxLength(50)
+                                .HasColumnType("character varying(50)")
+                                .HasDefaultValue("")
+                                .HasColumnName("InsurancePolicy");
+
+                            b1.HasKey("TripId");
+
+                            b1.ToTable("Trips");
+
+                            b1.WithOwner()
+                                .HasForeignKey("TripId");
+                        });
+
+                    b.Navigation("Insurance")
+                        .IsRequired();
 
                     b.Navigation("Rates");
                 });

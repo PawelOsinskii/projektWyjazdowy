@@ -46,6 +46,7 @@ export function Participants({ trip, onTrip }: Props) {
                     ✈ {p.flightIds.map(id => trip.flights.find(f => f.id === id)?.number).filter(Boolean).join(', ')}
                   </span>
                 )}
+                {p.insurancePolicy && <span className="muted small block">🛡️ polisa {p.insurancePolicy}</span>}
               </span>
               {p.pending
                 ? <span className="right small"><span className="pending-tag">czeka na wysłanie</span></span>
@@ -133,6 +134,7 @@ function ParticipantForm(props: Props & { participant?: Participant; onClose: ()
   const [fullName, setFullName] = useState(participant?.fullName ?? '')
   const [amountDue, setAmountDue] = useState(amountText(participant?.amountDue))
   const [flightIds, setFlightIds] = useState<string[]>(participant?.flightIds ?? [])
+  const [policy, setPolicy] = useState(participant?.insurancePolicy ?? '')
   const s = useSubmit()
   const toggle = (id: string) => setFlightIds(ids => ids.includes(id) ? ids.filter(x => x !== id) : [...ids, id])
 
@@ -141,7 +143,7 @@ function ParticipantForm(props: Props & { participant?: Participant; onClose: ()
       e.preventDefault()
       s.run(async () => {
         props.onTrip(await api.saveParticipant(trip.id, participant?.id,
-          { fullName, amountDue: readAmount('amountDue', amountDue, false), flightIds }))
+          { fullName, amountDue: readAmount('amountDue', amountDue, false), flightIds, insurancePolicy: policy }))
         props.onClose()
       })
     }}>
@@ -152,6 +154,10 @@ function ParticipantForm(props: Props & { participant?: Participant; onClose: ()
       <Field label="Kwota do zapłaty (zł)" error={s.field('amountDue')}
         hint={`puste = cena wyjazdu (${money(trip.pricePerPerson)})`}>
         <input {...amountProps} placeholder={amountText(trip.pricePerPerson)} value={amountDue} onChange={e => setAmountDue(e.target.value)} />
+      </Field>
+      <Field label="Własna polisa (opcjonalnie)" error={s.field('insurancePolicy')}
+        hint={trip.insurance?.policy ? `puste = polisa grupowa ${trip.insurance.policy}` : 'gdy ubezpiecza się sam'}>
+        <input value={policy} onChange={e => setPolicy(e.target.value)} maxLength={50} autoComplete="off" />
       </Field>
       {trip.flights.length > 0 && (
         <fieldset className="field">

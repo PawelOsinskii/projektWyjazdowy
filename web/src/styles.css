@@ -249,3 +249,9 @@ a.button.wide { display: flex; width: 100%; justify-content: center; box-sizing:
 .pln-input { width: 7rem; text-align: right; }
 .payments .row.wrap { flex-wrap: wrap; }
 .pay-pln { margin-top: 0.5rem; }
+
+/* Lot: „o której na lotnisku”, przesiadka, nr rezerwacji; ubezpieczenie */
+.airport-note { margin-top: 0.2rem; font-weight: 600; }
+.airport-note.connection { font-weight: 500; }
+.mono { font-family: ui-monospace, Consolas, monospace; letter-spacing: 0.03em; }
+.card.insurance { display: block; width: 100%; text-align: left; margin-bottom: 1rem; font: inherit; color: inherit; cursor: pointer; }

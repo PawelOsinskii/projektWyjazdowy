@@ -33,6 +33,14 @@ public class Db(DbContextOptions<Db> options, TimeProvider? clock = null) : DbCo
                 r.Property(x => x.Rate).HasPrecision(14, 6);
             });
             e.HasMany(x => x.Costs).WithOne().HasForeignKey("TripId").IsRequired().OnDelete(DeleteBehavior.Cascade);
+            e.OwnsOne(x => x.Insurance, i =>
+            {
+                i.Property(x => x.Company).HasMaxLength(100).HasColumnName("InsuranceCompany").HasDefaultValue("");
+                i.Property(x => x.Policy).HasMaxLength(50).HasColumnName("InsurancePolicy").HasDefaultValue("");
+                i.Property(x => x.Phone).HasMaxLength(30).HasColumnName("InsurancePhone").HasDefaultValue("");
+                i.Ignore(x => x.IsEmpty);
+            });
+            e.Navigation(x => x.Insurance).IsRequired();
             e.HasMany(x => x.Participants).WithOne().HasForeignKey("TripId").IsRequired().OnDelete(DeleteBehavior.Cascade);
             e.HasMany(x => x.Flights).WithOne().HasForeignKey("TripId").IsRequired().OnDelete(DeleteBehavior.Cascade);
             e.HasMany(x => x.Hotels).WithOne().HasForeignKey("TripId").IsRequired().OnDelete(DeleteBehavior.Cascade);
@@ -50,6 +58,7 @@ public class Db(DbContextOptions<Db> options, TimeProvider? clock = null) : DbCo
         b.Entity<Flight>(e =>
         {
             e.Property(x => x.Number).HasMaxLength(20);
+            e.Property(x => x.BookingRef).HasMaxLength(20).HasDefaultValue("");
             e.Property(x => x.Airline).HasMaxLength(100);
             e.Property(x => x.FromCode).HasMaxLength(4);
             e.Property(x => x.ToCode).HasMaxLength(4);
@@ -81,6 +90,7 @@ public class Db(DbContextOptions<Db> options, TimeProvider? clock = null) : DbCo
         b.Entity<Participant>(e =>
         {
             e.Property(x => x.FullName).HasMaxLength(200);
+            e.Property(x => x.InsurancePolicy).HasMaxLength(50).HasDefaultValue("");
             e.HasMany(x => x.Payments).WithOne().HasForeignKey("ParticipantId").IsRequired().OnDelete(DeleteBehavior.Cascade);
             // Przypięcie do lotów wyjazdu; usunięcie lotu lub uczestnika usuwa tylko powiązanie.
             e.HasMany(x => x.Flights).WithMany().UsingEntity("ParticipantFlight");

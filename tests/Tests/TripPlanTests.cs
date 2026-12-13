@@ -46,8 +46,9 @@ public class TripPlanTests
     public void Message_lists_passengers_under_each_flight()
     {
         var m = TripPlan.Message(Sample());
-        Assert.Contains("12.02 (pt) 06:10–07:05 · LO 3904 · Gdańsk (GDN) → Warszawa (WAW)\n   Lecą: Piotr", m.ReplaceLineEndings("\n"));
-        Assert.Contains("12.02 (pt) 09:40–11:25 · LO 351 · Warszawa (WAW) → Salzburg (SZG)\n   Lecą: Franek, Jarek, Paweł, Piotr", m.ReplaceLineEndings("\n"));
+        Assert.Contains("12.02 (pt) 06:10–07:05 · LO 3904 · Gdańsk (GDN) → Warszawa (WAW)\n   ⏰ Na lotnisku najpóźniej o 04:40\n   Lecą: Piotr", m.ReplaceLineEndings("\n"));
+        // Reszta grupy wylatuje z Warszawy, a Piotr (dolot z Gdańska) ma tam przesiadkę.
+        Assert.Contains("12.02 (pt) 09:40–11:25 · LO 351 · Warszawa (WAW) → Salzburg (SZG)\n   ⏰ Na lotnisku najpóźniej o 08:10 (Franek, Jarek, Paweł)\n   🔁 Przesiadka: Warszawa, 2 h 35 min (Piotr)\n   Lecą: Franek, Jarek, Paweł, Piotr", m.ReplaceLineEndings("\n"));
     }
 
     [Fact]

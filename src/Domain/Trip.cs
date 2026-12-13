@@ -30,6 +30,17 @@ public class Trip
     public DateOnly? StartDate { get; set; }
     public DateOnly? EndDate { get; set; }
     public List<PlanItem> PlanItems { get; set; } = [];
+    /// <summary>Ubezpieczenie grupowe wyjazdu (wszystko opcjonalne).</summary>
+    public Insurance Insurance { get; set; } = new();
+}
+
+/// <summary>Polisa wyjazdu: ubezpieczyciel, numer polisy, telefon alarmowy (centrum pomocy).</summary>
+public class Insurance
+{
+    public string Company { get; set; } = "";
+    public string Policy { get; set; } = "";
+    public string Phone { get; set; } = "";
+    public bool IsEmpty => Company.Length == 0 && Policy.Length == 0 && Phone.Length == 0;
 }
 
 public class Cost
@@ -82,6 +93,8 @@ public class Participant
     public List<Payment> Payments { get; set; } = [];
     /// <summary>Loty wyjazdu, którymi leci uczestnik (może mieć kilka, np. dolot z innego miasta).</summary>
     public List<Flight> Flights { get; set; } = [];
+    /// <summary>Własna polisa uczestnika (gdy nie jest objęty polisą grupową albo ma dodatkową).</summary>
+    public string InsurancePolicy { get; set; } = "";
 }
 
 public class Payment

@@ -69,6 +69,7 @@ export type Participant = {
   remaining: number
   payments: Payment[]
   flightIds: string[]
+  insurancePolicy: string
   pending?: boolean
 }
 
@@ -84,7 +85,13 @@ export type FlightFields = {
   departureTime: string | null
   arrivalDate: string | null
   arrivalTime: string | null
+  /** Numer rezerwacji (PNR) – tylko dla organizatora. */
+  bookingRef?: string
 }
+
+/** „Na lotnisku najpóźniej o…” albo „Przesiadka: …”; names puste – dotyczy wszystkich lecących. */
+export type AirportNote = { text: string; isConnection: boolean; beAtDate: string | null; beAt: string | null; names: string[] }
+export type Insurance = { company: string; policy: string; phone: string }
 
 export type Flight = FlightFields & {
   id: string
@@ -92,6 +99,7 @@ export type Flight = FlightFields & {
   routeText: string
   link: string
   passengers: string[]
+  airport: AirportNote[]
   pending?: boolean
 }
 
@@ -149,6 +157,7 @@ export type TripDetails = {
   /** Waluty użyte w kosztach bez kursu (liczą się jako 0 zł). */
   missingRates: string[]
   currencies: CurrencyInfo[]
+  insurance: Insurance
   pricePerPerson: number
   targetProfit: number
   summary: Summary

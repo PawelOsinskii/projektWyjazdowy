@@ -17,7 +17,8 @@ public static class ParticipantEndpoints
             if (await db.Retried<Participant>(t, n.Id, t => t.Participants.Any(p => p.Id == n.Id)) is { } retried) return retried;
             var v = Validate(n, t);
             if (!v.IsValid) return v.Problem();
-            var p = new Participant { Id = n.Id ?? Guid.NewGuid(), FullName = n.FullName!.Trim(), AmountDue = n.AmountDue };
+            var p = new Participant { Id = n.Id ?? Guid.NewGuid(), FullName = n.FullName!.Trim(), AmountDue = n.AmountDue,
+                InsurancePolicy = n.InsurancePolicy?.Trim() ?? "" };
             SetFlights(p, n, t);
             t.Participants.Add(p);
             await db.SaveChangesAsync();
@@ -32,6 +33,7 @@ public static class ParticipantEndpoints
             if (!v.IsValid) return v.Problem();
             p.FullName = n.FullName!.Trim();
             p.AmountDue = n.AmountDue;
+            p.InsurancePolicy = n.InsurancePolicy?.Trim() ?? "";
             SetFlights(p, n, t);
             await db.SaveChangesAsync();
             return Results.Ok(await db.Details(t));
@@ -99,6 +101,7 @@ public static class ParticipantEndpoints
             .NotNegative("amountDue", n.AmountDue, "Kwota do zapłaty");
         if (n.FlightIds?.Any(id => t.Flights.All(f => f.Id != id)) == true)
             v.Error("flightIds", "Wybrany lot nie należy do tego wyjazdu.");
+        if (n.InsurancePolicy?.Trim().Length > 50) v.Error("insurancePolicy", "Numer polisy może mieć najwyżej 50 znaków.");
         return v;
     }
 

@@ -43,6 +43,19 @@ public static class TripEndpoints
             return Results.Ok(await db.Details(t));
         });
 
+        // Ubezpieczenie grupowe (osobno od ustawień wyjazdu, żeby zapis ustawień go nie czyścił).
+        trips.MapPut("/{id:guid}/insurance", async (Guid id, InsuranceInput n, Db db) =>
+        {
+            if (await db.LoadTrip(id) is not { } t) return Validation.NotFound("wyjazd");
+            var v = new Validation();
+            foreach (var (field, value, max) in new[] { ("company", n.Company, 100), ("policy", n.Policy, 50), ("phone", n.Phone, 30) })
+                if (value?.Trim().Length > max) v.Error(field, $"Najwyżej {max} znaków.");
+            if (!v.IsValid) return v.Problem();
+            t.Insurance = new Insurance { Company = n.Company?.Trim() ?? "", Policy = n.Policy?.Trim() ?? "", Phone = n.Phone?.Trim() ?? "" };
+            await db.SaveChangesAsync();
+            return Results.Ok(await db.Details(t));
+        });
+
         trips.MapDelete("/{id:guid}", async (Guid id, Db db) =>
             await db.Trips.Where(t => t.Id == id).ExecuteDeleteAsync() == 0
                 ? Validation.NotFound("wyjazd")

@@ -50,6 +50,8 @@ export function Travel({ trip, onTrip }: Props) {
   return (
     <section>
 
+      <InsuranceCard trip={trip} onTrip={onTrip} />
+
       <h3>Loty</h3>
       {trip.organized && trip.flights.length > 0 && (
         <p className="muted small">Uczestników przypinasz do lotów w zakładce Uczestnicy (szczegóły osoby → Edytuj).</p>
@@ -81,6 +83,55 @@ export function Travel({ trip, onTrip }: Props) {
         ? <HotelForm trip={trip} onTrip={onTrip} onClose={() => setEditingHotel(null)} />
         : <button className="wide" onClick={() => setEditingHotel('new')}>+ Dodaj hotel</button>}
     </section>
+  )
+}
+
+/** Ubezpieczenie grupowe: ubezpieczyciel, numer polisy, telefon alarmowy (trafia też na WhatsAppa i do wydruku). */
+function InsuranceCard({ trip, onTrip }: Props) {
+  const ins = trip.insurance ?? { company: '', policy: '', phone: '' }
+  const [open, setOpen] = useState(false)
+  const [f, setF] = useState(ins)
+  const s = useSubmit()
+  const empty = !ins.company && !ins.policy && !ins.phone
+
+  if (!open)
+    return (
+      <button className="card insurance" onClick={() => { setF(ins); setOpen(true) }} aria-label="Edytuj ubezpieczenie">
+        <span className="muted small block">🛡️ Ubezpieczenie</span>
+        {empty ? <span className="muted">Dodaj polisę grupową (ubezpieczyciel, numer, telefon alarmowy)</span> : (
+          <>
+            <strong>{ins.company || 'Polisa'}</strong>{ins.policy && <span> · nr <span className="mono">{ins.policy}</span></span>}
+            {ins.phone && <span className="block small">Telefon alarmowy: <a href={`tel:${ins.phone.replace(/\s/g, '')}`} onClick={e => e.stopPropagation()}>{ins.phone}</a></span>}
+          </>
+        )}
+      </button>
+    )
+
+  return (
+    <form className="card form" onSubmit={e => {
+      e.preventDefault()
+      s.run(async () => { onTrip(await api.setInsurance(trip.id, f)); setOpen(false) })
+    }}>
+      <h2>Ubezpieczenie grupowe</h2>
+      <Field label="Ubezpieczyciel" error={s.field('company')}>
+        <input value={f.company} onChange={e => setF({ ...f, company: e.target.value })} placeholder="np. Warta" maxLength={100} />
+      </Field>
+      <div className="grid2">
+        <Field label="Numer polisy" error={s.field('policy')}>
+          <input value={f.policy} onChange={e => setF({ ...f, policy: e.target.value })} maxLength={50} />
+        </Field>
+        <Field label="Telefon alarmowy" error={s.field('phone')}>
+          <input type="tel" value={f.phone} onChange={e => setF({ ...f, phone: e.target.value })} placeholder="+48 …" maxLength={30} />
+        </Field>
+      </div>
+      <p className="hint">Własną polisę uczestnika wpiszesz w jego szczegółach (zakładka Uczestnicy).</p>
+      <FormError error={s.error} />
+      <div className="actions">
+        <button type="button" onClick={() => setOpen(false)}>Anuluj</button>
+        <span className="grow" />
+        <button className="primary" disabled={s.busy}>{s.busy ? 'Zapisywanie…' : 'Zapisz'}</button>
+      </div>
+    </form>
   )
 }
 
@@ -175,6 +226,12 @@ function FlightItem({ flight: f, organized, onEdit }: { flight: Flight; organize
         <strong>{f.number}</strong>{f.airline && <span className="muted"> · {f.airline}</span>}
         {f.pending && <span className="pending-tag"> czeka na wysłanie</span>}
         <span className="block">{f.routeText}</span>
+        {f.airport.map(a => (
+          <span key={a.text} className={`block small airport-note${a.isConnection ? ' connection' : ''}`}>
+            {a.isConnection ? '🔁' : '⏰'} {a.text}{a.names.length > 0 && <span className="muted"> ({a.names.join(', ')})</span>}
+          </span>
+        ))}
+        {f.bookingRef && <span className="block small muted">Rezerwacja: <strong className="mono">{f.bookingRef}</strong></span>}
         {organized && (
           <span className="small block">
             {f.passengers.length > 0 ? <>Lecą: {f.passengers.join(', ')}</> : <span className="muted">Nikt nie jest przypięty</span>}
@@ -199,7 +256,7 @@ function FlightForm({ trip, flight, onTrip, onClose }: Props & { flight?: Flight
   const lookup = useSubmit()
   const set = (patch: Partial<FlightFields>) => setF(x => ({ ...x, ...patch }))
 
-  const choose = (o: FlightFields) => { setF(o); setOptions([]); setFound(true) }
+  const choose = (o: FlightFields) => { setF({ ...o, bookingRef: f.bookingRef }); setOptions([]); setFound(true) }
 
   return (
     <form className="card form" onSubmit={e => {
@@ -238,9 +295,15 @@ function FlightForm({ trip, flight, onTrip, onClose }: Props & { flight?: Flight
         </div>
       )}
 
-      <Field label="Linia lotnicza" error={s.field('airline')}>
-        <input value={f.airline} onChange={e => set({ airline: e.target.value })} />
-      </Field>
+      <div className="grid2">
+        <Field label="Linia lotnicza" error={s.field('airline')}>
+          <input value={f.airline} onChange={e => set({ airline: e.target.value })} />
+        </Field>
+        <Field label="Nr rezerwacji (opcjonalnie)" error={s.field('bookingRef')} hint="tylko dla Ciebie">
+          <input value={f.bookingRef ?? ''} onChange={e => set({ bookingRef: e.target.value })} placeholder="XNDQFY"
+            maxLength={20} autoCapitalize="characters" />
+        </Field>
+      </div>
       <div className="grid-route">
         <Field label="Skąd – miasto" error={s.field('fromCity')}>
           <input value={f.fromCity} onChange={e => set({ fromCity: e.target.value })} />

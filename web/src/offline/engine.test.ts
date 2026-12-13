@@ -11,7 +11,7 @@ const trip = (patch: Partial<TripDetails> = {}): TripDetails => ({
   id: 't1', name: 'Narty', organized: true, plannedPayers: 8, organizers: 2, pricePerPerson: 700,
   targetProfit: 0, summary, costs: [], participants: [], flights: [], hotels: [],
   startDate: null, endDate: null, suggestedStart: null, suggestedEnd: null, days: [], planItems: [], toPay: { items: [], autoPln: 0, manualPln: 0, totalPln: 0 }, dayRoutes: [],
-  period: { start: null, end: null, status: 'noDates' }, rates: [], missingRates: [], currencies: [], ...patch,
+  period: { start: null, end: null, status: 'noDates' }, rates: [], missingRates: [], currencies: [], insurance: { company: '', policy: '', phone: '' }, ...patch,
 })
 
 const categories = [{ id: 'c-loty', name: 'Loty', builtIn: true, inUse: false }]
@@ -162,7 +162,7 @@ describe('SyncEngine', () => {
 
   it('edycja i usunięcie offline zmieniają podgląd', async () => {
     await store.put('trip:t1', trip({ participants: [{ id: 'p1', fullName: 'Jan', amountDue: null, due: 700, paid: 0,
-      remaining: 700, payments: [], flightIds: [] }] }), 'x')
+      remaining: 700, payments: [], flightIds: [], insurancePolicy: '' }] }), 'x')
     net.online = false
     await engine.mutate({ kind: 'saveParticipant', tripId: 't1', targetId: 'p1', isNew: false, label: 'Jan',
       body: { fullName: 'Jan Kowalski', amountDue: 500 } })
@@ -245,7 +245,7 @@ describe('podgląd wpłat na koszt offline', () => {
   })
 
   it('uczestnik „opłacone w całości” z listy dostaje wpłatę na resztę', () => {
-    const jan = { id: 'k1', fullName: 'Jan', amountDue: null, due: 700, paid: 200, remaining: 500,
+    const jan = { id: 'k1', fullName: 'Jan', amountDue: null, insurancePolicy: '', due: 700, paid: 200, remaining: 500,
       payments: [{ id: 'p1', amount: 200, paidOn: '2026-11-01' }], flightIds: [] }
     const r = applyToTrip(trip({ participants: [jan] }), op('payParticipantRest', 'p2', { paidOn: '2026-12-13' }), [])
     expect(r.participants[0].payments.at(-1)).toEqual({ id: 'p2', amount: 500, paidOn: '2026-12-13', pending: true })

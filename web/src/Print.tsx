@@ -33,7 +33,7 @@ export function PrintView({ id }: { id: string }) {
           <button className="primary" onClick={() => print()}>🖨️ Drukuj / Zapisz jako PDF</button>
         </div>
         <label className="check"><input type="checkbox" checked={withNotes} onChange={e => setWithNotes(e.target.checked)} /> Opisy punktów</label>
-        <label className="check"><input type="checkbox" checked={withCosts} onChange={e => setWithCosts(e.target.checked)} /> Koszty i płatności (tylko dla Ciebie)</label>
+        <label className="check"><input type="checkbox" checked={withCosts} onChange={e => setWithCosts(e.target.checked)} /> Koszty, płatności i nr rezerwacji (tylko dla Ciebie)</label>
         <p className="hint">W oknie drukowania wybierz „Zapisz jako PDF”. Linki w PDF są klikalne.
           {trip.pendingChanges ? ` Zmiany czekające na wysłanie (${trip.pendingChanges}) mogą jeszcze nie być widoczne w kwotach.` : ''}</p>
       </div>
@@ -54,8 +54,13 @@ export function PrintView({ id }: { id: string }) {
               {trip.flights.map(f => (
                 <tr key={f.id}>
                   <td className="nowrap">{f.timeText}</td>
-                  <td className="nowrap"><a href={f.link}>{f.number}</a>{f.airline && <span className="muted"> · {f.airline}</span>}</td>
-                  <td>{f.routeText}{trip.organized && f.passengers.length > 0 && <span className="block small">Lecą: {f.passengers.join(', ')}</span>}</td>
+                  <td className="nowrap"><a href={f.link}>{f.number}</a>{f.airline && <span className="muted"> · {f.airline}</span>}
+                    {withCosts && f.bookingRef && <span className="block small">rez. {f.bookingRef}</span>}</td>
+                  <td>{f.routeText}
+                    {(f.airport ?? []).map(a => (
+                      <span key={a.text} className="block small"><strong>{a.isConnection ? '🔁' : '⏰'} {a.text}</strong>{a.names.length > 0 && ` (${a.names.join(', ')})`}</span>
+                    ))}
+                    {trip.organized && f.passengers.length > 0 && <span className="block small">Lecą: {f.passengers.join(', ')}</span>}</td>
                 </tr>
               ))}
             </tbody>
@@ -73,6 +78,14 @@ export function PrintView({ id }: { id: string }) {
               <span className="block">{h.fullAddress} · <a href={h.mapsLink}>mapa</a></span>
             </p>
           ))}
+        </section>
+      )}
+
+      {trip.insurance && (trip.insurance.company || trip.insurance.policy || trip.insurance.phone) && (
+        <section className="print-block">
+          <h2>🛡️ Ubezpieczenie</h2>
+          <p>{[trip.insurance.company, trip.insurance.policy && `polisa ${trip.insurance.policy}`,
+            trip.insurance.phone && `telefon alarmowy ${trip.insurance.phone}`].filter(Boolean).join(' · ')}</p>
         </section>
       )}
 

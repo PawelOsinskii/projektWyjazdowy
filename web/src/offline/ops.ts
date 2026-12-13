@@ -9,7 +9,7 @@ export type Kind =
   | 'saveFlight' | 'deleteFlight' | 'saveHotel' | 'deleteHotel'
   | 'addCategory' | 'deleteCategory'
   | 'savePlanItem' | 'deletePlanItem' | 'movePlanItem'
-  | 'setRate' | 'deleteRate'
+  | 'setRate' | 'deleteRate' | 'setInsurance'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export type Op = {
@@ -62,6 +62,7 @@ export function request(op: Op): Request {
     case 'savePlanItem': return save('plan')
     case 'deletePlanItem': return { method: 'DELETE', url: `${t}/plan/${op.targetId}` }
     case 'movePlanItem': return { method: 'POST', url: `${t}/plan/${op.targetId}/move`, body: op.body }
+    case 'setInsurance': return { method: 'PUT', url: `${t}/insurance`, body: op.body }
     case 'setRate': return { method: 'PUT', url: `${t}/rates/${op.targetId}`, body: op.body }
     case 'deleteRate': return { method: 'DELETE', url: `${t}/rates/${op.targetId}` }
     case 'addCategory': return { method: 'POST', url: '/api/cost-categories', body: withId }
@@ -81,7 +82,7 @@ export function tripFromCreate(op: Op): TripDetails {
   const b = op.body
   return {
     id: op.targetId, name: b.name, organized: b.organized, plannedPayers: b.plannedPayers, organizers: b.organizers ?? 0,
-    pricePerPerson: b.pricePerPerson ?? 0, targetProfit: b.targetProfit ?? 0, rates: [], missingRates: [], currencies: [],
+    pricePerPerson: b.pricePerPerson ?? 0, targetProfit: b.targetProfit ?? 0, rates: [], missingRates: [], currencies: [], insurance: { company: '', policy: '', phone: '' },
     summary: emptySummary, costs: [], participants: [], flights: [], hotels: [],
     startDate: b.startDate ?? null, endDate: b.endDate ?? null, suggestedStart: null, suggestedEnd: null, days: [], planItems: [], toPay: { items: [], autoPln: 0, manualPln: 0, totalPln: 0 }, dayRoutes: [], period: noPeriod,
   }
@@ -115,6 +116,7 @@ export function applyToTrip(d: TripDetails, op: Op, categories: Category[]): Tri
       return { ...d, rates }
     }
     case 'deleteRate': return { ...d, rates: d.rates.filter(r => r.code !== op.targetId) }
+    case 'setInsurance': return { ...d, insurance: { company: b.company ?? '', policy: b.policy ?? '', phone: b.phone ?? '' } }
     case 'addCostPayment':
     case 'payCostRest':
       return { ...d, costs: d.costs.map(c => {
@@ -131,8 +133,9 @@ export function applyToTrip(d: TripDetails, op: Op, categories: Category[]): Tri
         ? { ...c, payments: c.payments.map(x => x.id === op.targetId ? { ...x, paidOn: b.paidOn, amountPln: b.amountPln ?? x.amountPln, pending: true } : x) } : c) }
     case 'saveParticipant': {
       const make = (old?: Participant): Participant => ({
-        ...(old ?? { due: 0, paid: 0, remaining: 0, payments: [], flightIds: [] }), id: op.targetId,
-        fullName: b.fullName.trim(), amountDue: b.amountDue, flightIds: b.flightIds ?? old?.flightIds ?? [], pending: true,
+        ...(old ?? { due: 0, paid: 0, remaining: 0, payments: [], flightIds: [], insurancePolicy: '' }), id: op.targetId,
+        fullName: b.fullName.trim(), amountDue: b.amountDue, flightIds: b.flightIds ?? old?.flightIds ?? [],
+        insurancePolicy: b.insurancePolicy ?? old?.insurancePolicy ?? '', pending: true,
       })
       return { ...d, participants: upsert(d.participants, op.targetId, make) }
     }
@@ -153,7 +156,8 @@ export function applyToTrip(d: TripDetails, op: Op, categories: Category[]): Tri
         ? { ...p, payments: p.payments.map(x => x.id === op.targetId ? { ...x, paidOn: b.paidOn, pending: true } : x) } : p) }
     case 'saveFlight': {
       const make = (old?: Flight): Flight => ({
-        ...(old ?? { passengers: [], link: '' }), ...b, id: op.targetId, pending: true,
+        // Godziny „na lotnisku” przeliczy serwer – do wysłania zmiany bez nich.
+        ...(old ?? { passengers: [], link: '' }), ...b, airport: [], id: op.targetId, pending: true,
         timeText: [b.departureDate, b.departureTime?.slice(0, 5)].filter(Boolean).join(' '),
         routeText: `${b.fromCity || b.fromCode} → ${b.toCity || b.toCode}`,
       })
