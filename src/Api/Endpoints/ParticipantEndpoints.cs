@@ -14,9 +14,10 @@ public static class ParticipantEndpoints
         {
             if (await db.LoadTrip(tripId) is not { } t) return Validation.NotFound("wyjazd");
             if (!t.Organized) return FamilyTrip();
+            if (await db.Retried<Participant>(t, n.Id, t => t.Participants.Any(p => p.Id == n.Id)) is { } retried) return retried;
             var v = Validate(n, t);
             if (!v.IsValid) return v.Problem();
-            var p = new Participant { FullName = n.FullName!.Trim(), AmountDue = n.AmountDue };
+            var p = new Participant { Id = n.Id ?? Guid.NewGuid(), FullName = n.FullName!.Trim(), AmountDue = n.AmountDue };
             SetFlights(p, n, t);
             t.Participants.Add(p);
             await db.SaveChangesAsync();
@@ -49,9 +50,10 @@ public static class ParticipantEndpoints
         {
             if (await db.LoadTrip(tripId) is not { } t) return Validation.NotFound("wyjazd");
             if (t.Participants.FirstOrDefault(p => p.Id == participantId) is not { } p) return Validation.NotFound("uczestnik");
+            if (await db.Retried<Payment>(t, n.Id, _ => p.Payments.Any(x => x.Id == n.Id)) is { } retried) return retried;
             var v = new Validation().Positive("amount", n.Amount, "Kwota wpłaty");
             if (!v.IsValid) return v.Problem();
-            p.Payments.Add(new Payment { Amount = n.Amount, PaidOn = n.PaidOn ?? DateOnly.FromDateTime(DateTime.Now) });
+            p.Payments.Add(new Payment { Id = n.Id ?? Guid.NewGuid(), Amount = n.Amount, PaidOn = n.PaidOn ?? DateOnly.FromDateTime(DateTime.Now) });
             await db.SaveChangesAsync();
             return Results.Ok(await db.Details(t));
         });

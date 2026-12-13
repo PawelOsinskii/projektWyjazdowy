@@ -47,4 +47,7 @@ public class Validation
         errors.ToDictionary(e => e.Key, e => e.Value.ToArray()), title: "Popraw zaznaczone pola.");
 
     public static IResult NotFound(string what) => Results.Problem(statusCode: 404, title: $"Nie znaleziono: {what}.");
+
+    /// <summary>Identyfikator nadany przez przeglądarkę jest już użyty gdzie indziej (np. w innym wyjeździe).</summary>
+    public static IResult IdTaken() => Results.Problem(statusCode: 409, title: "Ten identyfikator jest już użyty.");
 }

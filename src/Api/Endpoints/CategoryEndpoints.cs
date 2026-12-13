@@ -14,12 +14,13 @@ public static class CategoryEndpoints
 
         categories.MapPost("/", async (CategoryInput n, Db db) =>
         {
+            if (n.Id is { } id && await db.CostCategories.FindAsync(id) is not null) return Results.Ok(await List(db));
             var v = new Validation().Required("name", n.Name, 100, "Nazwa rodzaju");
             var name = n.Name?.Trim() ?? "";
             if (v.IsValid && await db.CostCategories.AnyAsync(c => c.Name.ToLower() == name.ToLower()))
                 v.Error("name", "Taki rodzaj już istnieje.");
             if (!v.IsValid) return v.Problem();
-            var category = new CostCategory { Name = name };
+            var category = new CostCategory { Id = n.Id ?? Guid.NewGuid(), Name = name };
             db.Add(category);
             await db.SaveChangesAsync();
             return Results.Created($"/api/cost-categories/{category.Id}", await List(db));

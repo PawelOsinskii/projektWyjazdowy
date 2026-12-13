@@ -26,9 +26,10 @@ public static partial class PlanEndpoints
         trip.MapPost("/flights", async (Guid tripId, FlightInput n, Db db) =>
         {
             if (await db.LoadTrip(tripId) is not { } t) return Validation.NotFound("wyjazd");
+            if (await db.Retried<Flight>(t, n.Id, t => t.Flights.Any(f => f.Id == n.Id)) is { } retried) return retried;
             var v = Validate(n);
             if (!v.IsValid) return v.Problem();
-            var f = new Flight();
+            var f = new Flight { Id = n.Id ?? Guid.NewGuid() };
             Apply(f, n);
             t.Flights.Add(f);
             await db.SaveChangesAsync();
@@ -61,9 +62,10 @@ public static partial class PlanEndpoints
         trip.MapPost("/hotels", async (Guid tripId, HotelInput n, Db db) =>
         {
             if (await db.LoadTrip(tripId) is not { } t) return Validation.NotFound("wyjazd");
+            if (await db.Retried<Hotel>(t, n.Id, t => t.Hotels.Any(h => h.Id == n.Id)) is { } retried) return retried;
             var v = Validate(n);
             if (!v.IsValid) return v.Problem();
-            var h = new Hotel();
+            var h = new Hotel { Id = n.Id ?? Guid.NewGuid() };
             Apply(h, n);
             t.Hotels.Add(h);
             await db.SaveChangesAsync();

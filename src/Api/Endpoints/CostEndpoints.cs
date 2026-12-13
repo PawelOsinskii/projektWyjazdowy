@@ -13,9 +13,10 @@ public static class CostEndpoints
         costs.MapPost("/", async (Guid tripId, CostInput n, Db db) =>
         {
             if (await db.LoadTrip(tripId) is not { } t) return Validation.NotFound("wyjazd");
+            if (await db.Retried<Cost>(t, n.Id, t => t.Costs.Any(c => c.Id == n.Id)) is { } retried) return retried;
             var (v, category) = await Validate(n, db);
             if (!v.IsValid) return v.Problem();
-            var c = new Cost();
+            var c = new Cost { Id = n.Id ?? Guid.NewGuid() };
             Apply(c, n, category!);
             t.Costs.Add(c);
             await db.SaveChangesAsync();

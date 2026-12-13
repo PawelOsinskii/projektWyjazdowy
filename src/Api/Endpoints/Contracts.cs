@@ -3,30 +3,32 @@ using Domain;
 namespace Api.Endpoints;
 
 // --- Żądania ---
+// Id w żądaniach dodających jest opcjonalne: nadaje je przeglądarka (tryb offline). Ponowne wysłanie tego samego
+// żądania (np. po zerwanym połączeniu) nie tworzy duplikatu – zwraca stan bieżący.
 
 public record TripInput(string? Name, bool Organized, int PlannedPayers, int Organizers,
-    decimal? EurRate = null, decimal? PricePerPerson = null, decimal? TargetProfit = null);
+    decimal? EurRate = null, decimal? PricePerPerson = null, decimal? TargetProfit = null, Guid? Id = null);
 
 /// <summary>Pusta nazwa = nazwa rodzaju.</summary>
-public record CostInput(Guid CategoryId, string? Name, decimal Amount, bool InEur, bool PerPerson);
+public record CostInput(Guid CategoryId, string? Name, decimal Amount, bool InEur, bool PerPerson, Guid? Id = null);
 
 /// <summary>AmountDue = null – obowiązuje cena od osoby wyjazdu. FlightIds = null – loty bez zmian.</summary>
-public record ParticipantInput(string? FullName, decimal? AmountDue, Guid[]? FlightIds = null);
+public record ParticipantInput(string? FullName, decimal? AmountDue, Guid[]? FlightIds = null, Guid? Id = null);
 
 public record FlightInput(string? Number, string? Airline, string? FromCode, string? FromCity, string? ToCode, string? ToCity,
-    DateOnly? DepartureDate, TimeOnly? DepartureTime, DateOnly? ArrivalDate, TimeOnly? ArrivalTime);
+    DateOnly? DepartureDate, TimeOnly? DepartureTime, DateOnly? ArrivalDate, TimeOnly? ArrivalTime, Guid? Id = null);
 
 public record FlightLookupInput(string? Number, DateOnly? Date);
 
 public record HotelInput(string? Name, string? Address, string? City, DateOnly? CheckIn, DateOnly? CheckOut,
-    double? Latitude, double? Longitude, string? MapsUrl);
+    double? Latitude, double? Longitude, string? MapsUrl, Guid? Id = null);
 
 public record PlaceSearchInput(string? Query);
 
 /// <summary>PaidOn = null – dzisiaj.</summary>
-public record PaymentInput(decimal Amount, DateOnly? PaidOn);
+public record PaymentInput(decimal Amount, DateOnly? PaidOn, Guid? Id = null);
 
-public record CategoryInput(string? Name);
+public record CategoryInput(string? Name, Guid? Id = null);
 
 // --- Odpowiedzi (wszystkie liczby wyliczone w Domain) ---
 

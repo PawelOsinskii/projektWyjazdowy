@@ -20,9 +20,10 @@ public static class TripEndpoints
 
         trips.MapPost("/", async (TripInput n, Db db) =>
         {
+            if (n.Id is { } id && await db.LoadTrip(id) is { } existing) return Results.Ok(await db.Details(existing));
             var v = Validate(n);
             if (!v.IsValid) return v.Problem();
-            var t = new Trip { Organized = n.Organized };
+            var t = new Trip { Id = n.Id ?? Guid.NewGuid(), Organized = n.Organized };
             Apply(t, n);
             db.Add(t);
             await db.SaveChangesAsync();
@@ -79,6 +80,16 @@ public static class TripEndpoints
          .Include(t => t.Flights)
          .Include(t => t.Hotels)
          .AsSplitQuery();
+
+    /// <summary>
+    /// Dodawanie z identyfikatorem od przeglądarki: null – można dodać; Ok – już jest w tym wyjeździe (powtórzone żądanie);
+    /// 409 – identyfikator zajęty gdzie indziej.
+    /// </summary>
+    public static async Task<IResult?> Retried<T>(this Db db, Trip t, Guid? id, Func<Trip, bool> existsInTrip) where T : class =>
+        id is not { } value ? null
+        : existsInTrip(t) ? Results.Ok(await db.Details(t))
+        : await db.Set<T>().FindAsync(value) is not null ? Validation.IdTaken()
+        : null;
 
     public static Task<Trip?> LoadTrip(this Db db, Guid id) => db.Trips.WithEverything().FirstOrDefaultAsync(t => t.Id == id);
 
