@@ -49,9 +49,9 @@ Write-Step 'API (http://localhost:5000)'
 if (Test-Port 5000) {
     Write-Host 'Port 5000 jest juz zajety - zakladam, ze API juz dziala.' -ForegroundColor Yellow
 } else {
-    # Przy zmianach, ktorych nie da sie wczytac "na zywo", dotnet watch sam uruchamia API od nowa (bez pytania).
+    # Kazda zmiana w kodzie uruchamia API od nowa (kilka sekund). Bez "hot reload", bo ten nie dodaje nowych endpointow (405).
     Start-Process powershell -WorkingDirectory $root -ArgumentList '-NoExit', '-Command',
-        "`$host.UI.RawUI.WindowTitle = 'Wyjazdy - API'; `$env:DOTNET_WATCH_RESTART_ON_RUDE_EDIT = '1'; dotnet watch --project src/Api run --urls http://localhost:5000"
+        "`$host.UI.RawUI.WindowTitle = 'Wyjazdy - API'; dotnet watch --no-hot-reload --project src/Api run --urls http://localhost:5000"
 }
 
 # -Pwa: wersja zbudowana (service worker) na porcie 4173; zwykle: serwer deweloperski na 5173.

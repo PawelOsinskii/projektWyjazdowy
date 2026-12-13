@@ -22,7 +22,7 @@ export function Plan({ trip, categories, onTrip }: Props & { categories: Categor
     <>
       <div className="plan-switch">
         <Segmented label="Pokaż" value={section} onChange={setSection}
-          options={[['days', `Dni (${trip.planItems.length})`], ['map', 'Mapa'], ['travel', 'Loty i noclegi']]} />
+          options={[['days', 'Plan dni'], ['map', 'Mapa'], ['travel', 'Loty i noclegi']]} />
       </div>
       <div className="share-row">
         <ShareCard trip={trip} />
