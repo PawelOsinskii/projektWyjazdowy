@@ -22,6 +22,61 @@ namespace Api.Data.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("BookingFlight", b =>
+                {
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("FlightsId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("BookingId", "FlightsId");
+
+                    b.HasIndex("FlightsId");
+
+                    b.ToTable("BookingFlight");
+                });
+
+            modelBuilder.Entity("BookingParticipant", b =>
+                {
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ParticipantsId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("BookingId", "ParticipantsId");
+
+                    b.HasIndex("ParticipantsId");
+
+                    b.ToTable("BookingParticipant");
+                });
+
+            modelBuilder.Entity("Domain.Booking", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid>("TripId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TripId");
+
+                    b.ToTable("Booking");
+                });
+
             modelBuilder.Entity("Domain.Cost", b =>
                 {
                     b.Property<Guid>("Id")
@@ -190,13 +245,6 @@ namespace Api.Data.Migrations
 
                     b.Property<TimeOnly?>("ArrivalTime")
                         .HasColumnType("time without time zone");
-
-                    b.Property<string>("BookingRef")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasDefaultValue("");
 
                     b.Property<DateOnly>("DepartureDate")
                         .HasColumnType("date");
@@ -453,6 +501,45 @@ namespace Api.Data.Migrations
                     b.ToTable("ParticipantFlight");
                 });
 
+            modelBuilder.Entity("BookingFlight", b =>
+                {
+                    b.HasOne("Domain.Booking", null)
+                        .WithMany()
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Domain.Flight", null)
+                        .WithMany()
+                        .HasForeignKey("FlightsId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("BookingParticipant", b =>
+                {
+                    b.HasOne("Domain.Booking", null)
+                        .WithMany()
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Domain.Participant", null)
+                        .WithMany()
+                        .HasForeignKey("ParticipantsId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Domain.Booking", b =>
+                {
+                    b.HasOne("Domain.Trip", null)
+                        .WithMany("Bookings")
+                        .HasForeignKey("TripId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Domain.Cost", b =>
                 {
                     b.HasOne("Domain.CostCategory", "Category")
@@ -620,6 +707,8 @@ namespace Api.Data.Migrations
 
             modelBuilder.Entity("Domain.Trip", b =>
                 {
+                    b.Navigation("Bookings");
+
                     b.Navigation("Costs");
 
                     b.Navigation("Flights");

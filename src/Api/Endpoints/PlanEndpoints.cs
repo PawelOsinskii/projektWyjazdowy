@@ -152,8 +152,6 @@ public static partial class PlanEndpoints
             if (Clean(value).Length > 100) v.Error(field, "Najwyżej 100 znaków.");
         if (n.DepartureDate is null) v.Error("departureDate", "Podaj datę wylotu.");
         if (n.ArrivalDate < n.DepartureDate) v.Error("arrivalDate", "Przylot nie może być przed wylotem.");
-        var booking = Clean(n.BookingRef);
-        if (booking.Length > 20) v.Error("bookingRef", "Numer rezerwacji może mieć najwyżej 20 znaków.");
         return v;
     }
 
@@ -169,7 +167,6 @@ public static partial class PlanEndpoints
         f.DepartureTime = n.DepartureTime;
         f.ArrivalDate = n.ArrivalDate == n.DepartureDate ? null : n.ArrivalDate;
         f.ArrivalTime = n.ArrivalTime;
-        f.BookingRef = Clean(n.BookingRef).ToUpperInvariant();
     }
 
     static Validation Validate(HotelInput n)

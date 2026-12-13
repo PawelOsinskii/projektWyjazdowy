@@ -17,8 +17,6 @@ public class Flight
     /// <summary>Data przylotu, jeśli inna niż wylotu (lot nocny).</summary>
     public DateOnly? ArrivalDate { get; set; }
     public TimeOnly? ArrivalTime { get; set; }
-    /// <summary>Numer rezerwacji (PNR, np. „XNDQFY”) – tylko dla organizatora, nie trafia na WhatsAppa ani do wydruku dla grupy.</summary>
-    public string BookingRef { get; set; } = "";
 }
 
 public class Hotel

@@ -55,7 +55,7 @@ export function PrintView({ id }: { id: string }) {
                 <tr key={f.id}>
                   <td className="nowrap">{f.timeText}</td>
                   <td className="nowrap"><a href={f.link}>{f.number}</a>{f.airline && <span className="muted"> · {f.airline}</span>}
-                    {withCosts && f.bookingRef && <span className="block small">rez. {f.bookingRef}</span>}</td>
+                    {withCosts && (f.bookings ?? []).length > 0 && <span className="block small">rez. {f.bookings.map(b => b.code).join(', ')}</span>}</td>
                   <td>{f.routeText}
                     {(f.airport ?? []).map(a => (
                       <span key={a.text} className="block small"><strong>{a.isConnection ? '🔁' : '⏰'} {a.text}</strong>{a.names.length > 0 && ` (${a.names.join(', ')})`}</span>

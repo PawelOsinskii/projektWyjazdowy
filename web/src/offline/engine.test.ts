@@ -11,7 +11,7 @@ const trip = (patch: Partial<TripDetails> = {}): TripDetails => ({
   id: 't1', name: 'Narty', organized: true, plannedPayers: 8, organizers: 2, pricePerPerson: 700,
   targetProfit: 0, summary, costs: [], participants: [], flights: [], hotels: [],
   startDate: null, endDate: null, suggestedStart: null, suggestedEnd: null, days: [], planItems: [], toPay: { items: [], autoPln: 0, manualPln: 0, totalPln: 0 }, dayRoutes: [],
-  period: { start: null, end: null, status: 'noDates' }, rates: [], missingRates: [], currencies: [], insurance: { company: '', policy: '', phone: '' }, ...patch,
+  period: { start: null, end: null, status: 'noDates' }, rates: [], missingRates: [], currencies: [], insurance: { company: '', policy: '', phone: '' }, bookings: [], ...patch,
 })
 
 const categories = [{ id: 'c-loty', name: 'Loty', builtIn: true, inUse: false }]
@@ -162,7 +162,7 @@ describe('SyncEngine', () => {
 
   it('edycja i usunięcie offline zmieniają podgląd', async () => {
     await store.put('trip:t1', trip({ participants: [{ id: 'p1', fullName: 'Jan', amountDue: null, due: 700, paid: 0,
-      remaining: 700, payments: [], flightIds: [], insurancePolicy: '' }] }), 'x')
+      remaining: 700, payments: [], flightIds: [], insurancePolicy: '', bookingCodes: [] }] }), 'x')
     net.online = false
     await engine.mutate({ kind: 'saveParticipant', tripId: 't1', targetId: 'p1', isNew: false, label: 'Jan',
       body: { fullName: 'Jan Kowalski', amountDue: 500 } })
@@ -245,7 +245,7 @@ describe('podgląd wpłat na koszt offline', () => {
   })
 
   it('uczestnik „opłacone w całości” z listy dostaje wpłatę na resztę', () => {
-    const jan = { id: 'k1', fullName: 'Jan', amountDue: null, insurancePolicy: '', due: 700, paid: 200, remaining: 500,
+    const jan = { id: 'k1', fullName: 'Jan', amountDue: null, insurancePolicy: '', bookingCodes: [], due: 700, paid: 200, remaining: 500,
       payments: [{ id: 'p1', amount: 200, paidOn: '2026-11-01' }], flightIds: [] }
     const r = applyToTrip(trip({ participants: [jan] }), op('payParticipantRest', 'p2', { paidOn: '2026-12-13' }), [])
     expect(r.participants[0].payments.at(-1)).toEqual({ id: 'p2', amount: 500, paidOn: '2026-12-13', pending: true })
@@ -275,5 +275,19 @@ describe('kursy walut offline', () => {
     expect(request({ ...o, tripId: 't1' })).toEqual({ method: 'PUT', url: '/api/trips/t1/rates/DKK', body: { rate: 0.6 } })
     const d = applyToTrip(trip({ currencies: [{ code: 'DKK', name: 'korona duńska', symbol: 'DKK', popular: true }] }), o, [])
     expect(d.rates).toEqual([{ code: 'DKK', name: 'korona duńska', symbol: 'DKK', inUse: false, rate: 0.6, nbpDate: null, pending: true }])
+  })
+})
+
+describe('rezerwacje offline', () => {
+  const op = (kind: Op['kind'], targetId: string, body?: unknown, isNew = true): Op =>
+    ({ kind, tripId: 't1', targetId, isNew, body, label: '', createdAt: '', status: 'pending' })
+
+  it('nowa rezerwacja idzie jako POST z Id i od razu widać ją z osobami', () => {
+    const o = op('saveBooking', 'b1', { code: ' xnd qfy ', note: '', participantIds: ['k1'], flightIds: [] })
+    expect(request(o)).toEqual({ method: 'POST', url: '/api/trips/t1/bookings', body: { ...o.body, id: 'b1' } })
+    const jan = { id: 'k1', fullName: 'Jan', amountDue: null, insurancePolicy: '', bookingCodes: [], due: 0, paid: 0, remaining: 0, payments: [], flightIds: [] }
+    const d = applyToTrip(trip({ participants: [jan] }), o, [])
+    expect(d.bookings).toEqual([{ id: 'b1', code: 'XNDQFY', note: '', participantIds: ['k1'], flightIds: [], people: ['Jan'], pending: true }])
+    expect(applyToTrip(d, op('deleteBooking', 'b1'), []).bookings).toEqual([])
   })
 })

@@ -50,7 +50,8 @@ Używana na komputerze i w przeglądarce telefonu, często w podróży przy sła
 
 - Lot: „na lotnisku najpóźniej” = wylot − 1,5 h. Przesiadka (inny lot przylatuje na lotnisko wylotu najwyżej 12 h wcześniej;
   po kodzie lotniska, bez kodów po mieście) – zamiast godziny czas przesiadki. Liczone dla każdego lecącego po jego lotach.
-- Numer rezerwacji lotu tylko dla organizatora (nie na WhatsAppa ani do wydruku dla grupy). Ubezpieczenie grupowe wyjazdu
+- Rezerwacje lotów: numer (PNR) + dowolne osoby + loty (bez lotów = wszystkie). Przy locie podpowiedź „bez rezerwacji”
+  (tylko gdy wyjazd ma jakieś rezerwacje). Numery tylko dla organizatora i osób z rezerwacji (nie na WhatsAppa ani do wydruku dla grupy). Ubezpieczenie grupowe wyjazdu
   (ubezpieczyciel, polisa, telefon alarmowy) i opcjonalna własna polisa uczestnika.
 
 ## Funkcje (wzór: prototyp HTML)
@@ -86,9 +87,17 @@ Używana na komputerze i w przeglądarce telefonu, często w podróży przy sła
    d) ✅ WhatsApp z planem dni (cały wyjazd / dzień / loty i noclegi), widok do druku / PDF (koszty tylko opcjonalnie),
       prompt dla Claude (bez imion i kwot) + import odpowiedzi JSON z podglądem, „dodaj / zastąp” i pinezkami z Geoapify
       (odrzucane dalej niż 150 km od hoteli i punktów wyjazdu) – bez płatnego API.
-6. Historia zmian (kto, co, kiedy) + wykrywanie konfliktów przy edycji offline.
-7. Testy end-to-end frontendu (Playwright).
-8. Logowanie i zespoły (każdy użytkownik zespołu ma pełne prawa) – dopiero przed wystawieniem na serwer.
+6. ✅ Wiele walut z kursami NBP (wpłaty w obcej walucie z kwotą w zł z karty); rezerwacje lotów, ubezpieczenie, „o której na lotnisku”.
+7. Baza osób (imię, nazwisko, data urodzenia, PESEL, telefon, dokumenty z datą ważności – PESEL i numery szyfrowane),
+   uczestnicy wybierani z bazy, przeniesienie obecnych uczestników.
+8. Pokoje w hotelach (pokoje z liczbą miejsc, przypisanie osób).
+9. Panel uczestnika przez osobisty link (bez hasła, wysyłany na WhatsAppa): najbliższy wyjazd na górze (wylot, „bądź na lotnisku”,
+   hotel), potem kolejne wyjazdy i historia; loty z jego numerem rezerwacji i przyciskiem „Zrób odprawę” (strona odprawy linii
+   lotniczej), noclegi i pokój, plan z mapą, ubezpieczenie, daty ważności jego dokumentów, imiona i nazwiska współuczestników.
+   Nigdy kwot, PESEL-u ani numerów dokumentów. „Napisz do organizatora”.
+10. Logowanie organizatora i wystawienie na serwer.
+11. Historia zmian (kto, co, kiedy) + wykrywanie konfliktów przy edycji offline.
+12. Testy end-to-end frontendu (Playwright).
 
 ## Później
 Dodawanie do kalendarza (.ics) terminów płatności i punktów planu, automatyczne układanie atrakcji w dni (wg odległości), pogoda, godziny otwarcia,

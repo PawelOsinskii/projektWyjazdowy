@@ -46,6 +46,7 @@ export function Participants({ trip, onTrip }: Props) {
                     ✈ {p.flightIds.map(id => trip.flights.find(f => f.id === id)?.number).filter(Boolean).join(', ')}
                   </span>
                 )}
+                {(p.bookingCodes ?? []).length > 0 && <span className="muted small block">🎫 {p.bookingCodes.join(', ')}</span>}
                 {p.insurancePolicy && <span className="muted small block">🛡️ polisa {p.insurancePolicy}</span>}
               </span>
               {p.pending

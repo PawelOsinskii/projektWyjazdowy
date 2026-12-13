@@ -255,3 +255,5 @@ a.button.wide { display: flex; width: 100%; justify-content: center; box-sizing:
 .airport-note.connection { font-weight: 500; }
 .mono { font-family: ui-monospace, Consolas, monospace; letter-spacing: 0.03em; }
 .card.insurance { display: block; width: 100%; text-align: left; margin-bottom: 1rem; font: inherit; color: inherit; cursor: pointer; }
+.warn { color: #b45309; }
+@media (prefers-color-scheme: dark) { .warn { color: #fbbf24; } }

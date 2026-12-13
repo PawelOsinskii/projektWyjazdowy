@@ -19,6 +19,14 @@ public class Db(DbContextOptions<Db> options, TimeProvider? clock = null) : DbCo
 
     protected override void OnModelCreating(ModelBuilder b)
     {
+        // Rezerwacja: osoby i loty – usunięcie uczestnika lub lotu usuwa tylko powiązanie.
+        b.Entity<Booking>(e =>
+        {
+            e.Property(x => x.Code).HasMaxLength(20);
+            e.Property(x => x.Note).HasMaxLength(200);
+            e.HasMany(x => x.Participants).WithMany().UsingEntity("BookingParticipant");
+            e.HasMany(x => x.Flights).WithMany().UsingEntity("BookingFlight");
+        });
         b.Entity<Trip>(e =>
         {
             e.Property(x => x.Name).HasMaxLength(200);
@@ -41,6 +49,7 @@ public class Db(DbContextOptions<Db> options, TimeProvider? clock = null) : DbCo
                 i.Ignore(x => x.IsEmpty);
             });
             e.Navigation(x => x.Insurance).IsRequired();
+            e.HasMany(x => x.Bookings).WithOne().HasForeignKey("TripId").IsRequired().OnDelete(DeleteBehavior.Cascade);
             e.HasMany(x => x.Participants).WithOne().HasForeignKey("TripId").IsRequired().OnDelete(DeleteBehavior.Cascade);
             e.HasMany(x => x.Flights).WithOne().HasForeignKey("TripId").IsRequired().OnDelete(DeleteBehavior.Cascade);
             e.HasMany(x => x.Hotels).WithOne().HasForeignKey("TripId").IsRequired().OnDelete(DeleteBehavior.Cascade);
@@ -58,7 +67,6 @@ public class Db(DbContextOptions<Db> options, TimeProvider? clock = null) : DbCo
         b.Entity<Flight>(e =>
         {
             e.Property(x => x.Number).HasMaxLength(20);
-            e.Property(x => x.BookingRef).HasMaxLength(20).HasDefaultValue("");
             e.Property(x => x.Airline).HasMaxLength(100);
             e.Property(x => x.FromCode).HasMaxLength(4);
             e.Property(x => x.ToCode).HasMaxLength(4);

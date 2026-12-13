@@ -3,7 +3,7 @@ import { fetchHttp, LazyStore } from './offline/http'
 import { problem } from './offline/problem'
 import type { Request } from './offline/ops'
 import { uuid } from './offline/uuid'
-import type { Category, CostInput, FlightFields, HotelFields, Place, PlanItemFields, TripDetails, TripInput, NearbySetup, NearbyResult, ImportDone, ImportPreview, Insurance } from './types'
+import type { Category, CostInput, FlightFields, HotelFields, Place, PlanItemFields, TripDetails, TripInput, NearbySetup, NearbyResult, ImportDone, ImportPreview, Insurance, BookingInput } from './types'
 
 /** Błąd do pokazania użytkownikowi: komunikat ogólny + błędy przy konkretnych polach. */
 export class ApiError extends Error {
@@ -88,6 +88,10 @@ export const api = {
   deletePayment: (tripId: string, id: string, paymentId: string) =>
     tripChange(tripId, { kind: 'deletePayment', targetId: paymentId, parentId: id, label: 'Usunięcie wpłaty' }),
 
+  saveBooking: (tripId: string, id: string | undefined, b: BookingInput) =>
+    tripChange(tripId, { kind: 'saveBooking', targetId: id ?? uuid(), isNew: !id, body: b, label: label('Rezerwacja', b.code) }),
+  deleteBooking: (tripId: string, id: string) =>
+    tripChange(tripId, { kind: 'deleteBooking', targetId: id, label: 'Usunięcie rezerwacji' }),
   setInsurance: (tripId: string, b: Insurance) =>
     tripChange(tripId, { kind: 'setInsurance', targetId: tripId, body: b, label: 'Ubezpieczenie' }),
   saveFlight: (tripId: string, id: string | undefined, b: FlightFields) =>

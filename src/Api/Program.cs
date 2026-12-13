@@ -43,6 +43,7 @@ app.MapParticipantEndpoints();
 app.MapPlanEndpoints();
 app.MapItineraryEndpoints();
 app.MapRateEndpoints();
+app.MapBookingEndpoints();
 app.MapNearbyEndpoints();
 app.MapMapEndpoints();
 

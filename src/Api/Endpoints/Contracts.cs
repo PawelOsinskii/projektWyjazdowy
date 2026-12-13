@@ -23,8 +23,16 @@ public record CostInput(Guid CategoryId, string? Name, decimal Amount, bool InEu
 public record ParticipantInput(string? FullName, decimal? AmountDue, Guid[]? FlightIds = null, Guid? Id = null, string? InsurancePolicy = null);
 
 public record FlightInput(string? Number, string? Airline, string? FromCode, string? FromCity, string? ToCode, string? ToCity,
-    DateOnly? DepartureDate, TimeOnly? DepartureTime, DateOnly? ArrivalDate, TimeOnly? ArrivalTime, Guid? Id = null,
-    string? BookingRef = null);
+    DateOnly? DepartureDate, TimeOnly? DepartureTime, DateOnly? ArrivalDate, TimeOnly? ArrivalTime, Guid? Id = null);
+
+/// <summary>Rezerwacja: numer, osoby i loty (bez lotów – wszystkie loty wyjazdu).</summary>
+public record BookingInput(string? Code, string? Note, Guid[]? ParticipantIds, Guid[]? FlightIds, Guid? Id = null);
+
+public record BookingDto(Guid Id, string Code, string Note, IEnumerable<Guid> ParticipantIds, IEnumerable<Guid> FlightIds,
+    IEnumerable<string> People);
+
+/// <summary>Rezerwacja przy locie: numer i liczba osób.</summary>
+public record FlightBookingDto(string Code, int People);
 
 /// <summary>Ubezpieczenie grupowe wyjazdu – wszystkie pola opcjonalne.</summary>
 public record InsuranceInput(string? Company, string? Policy, string? Phone);
@@ -65,7 +73,7 @@ public record TripDetails(Guid Id, string Name, bool Organized, int PlannedPayer
     DateOnly? StartDate, DateOnly? EndDate, DateOnly? SuggestedStart, DateOnly? SuggestedEnd,
     IEnumerable<DateOnly> Days, IEnumerable<PlanItemDto> PlanItems, ToPayDto ToPay, IEnumerable<DayRouteDto> DayRoutes,
     PeriodDto Period, IEnumerable<RateDto> Rates, IEnumerable<string> MissingRates, IEnumerable<CurrencyDto> Currencies,
-    InsuranceDto Insurance)
+    InsuranceDto Insurance, IEnumerable<BookingDto> Bookings)
 {
     public static TripDetails From(Trip t, IReadOnlyCollection<CostCategory> categories, DateOnly today) => new(
         t.Id, t.Name, t.Organized, t.PlannedPayers, t.Organizers, t.PricePerPerson, t.TargetProfit,
@@ -86,12 +94,15 @@ public record TripDetails(Guid Id, string Name, bool Organized, int PlannedPayer
             var b = TripCalculator.Balance(p, t);
             return new ParticipantDto(p.Id, p.FullName, p.AmountDue, b.Due, b.Paid, b.Remaining,
                 p.Payments.OrderBy(x => x.PaidOn).Select(x => new PaymentDto(x.Id, x.Amount, x.PaidOn)),
-                TripPlan.SortedFlights(t).Where(f => p.Flights.Any(x => x.Id == f.Id)).Select(f => f.Id), p.InsurancePolicy);
+                TripPlan.SortedFlights(t).Where(f => p.Flights.Any(x => x.Id == f.Id)).Select(f => f.Id), p.InsurancePolicy,
+                Domain.Bookings.ForParticipant(t, p).Select(b => b.Code));
         }),
         TripPlan.SortedFlights(t).Select(f => new FlightDto(f.Id, f.Number, f.Airline, f.FromCode, f.FromCity, f.ToCode, f.ToCity,
             f.DepartureDate, f.DepartureTime, f.ArrivalDate, f.ArrivalTime,
             TripPlan.FlightTime(f), TripPlan.Route(f), TripPlan.FlightLink(f),
-            TripPlan.Passengers(t, f).Select(p => p.FullName), f.BookingRef,
+            TripPlan.Passengers(t, f).Select(p => p.FullName),
+            Domain.Bookings.ForFlight(t, f).Select(b => new FlightBookingDto(b.Code, b.Participants.Count)),
+            Domain.Bookings.MissingOn(t, f).Select(p => p.FullName),
             Domain.Airport.ForPassengers(t, f).Select(a => new AirportNoteDto(a.Info.Text, a.Info.IsConnection, a.Info.BeAtDate, a.Info.BeAt, a.Names)))),
         TripPlan.SortedHotels(t).Select(h => new HotelDto(h.Id, h.Name, h.Address, h.City, h.CheckIn, h.CheckOut,
             h.Latitude, h.Longitude, h.MapsUrl, TripPlan.FullAddress(h), TripPlan.MapsLink(h))),
@@ -106,7 +117,11 @@ public record TripDetails(Guid Id, string Name, bool Organized, int PlannedPayer
             (c, r) => new RateDto(c.Code, c.Name, c.Symbol, r.Rate, r.NbpDate, Domain.Currencies.Used(t).Contains(c.Code))),
         Domain.Currencies.Missing(t),
         Domain.Currencies.All.Select(c => new CurrencyDto(c.Code, c.Name, c.Symbol, c.Popular)),
-        new InsuranceDto(t.Insurance.Company, t.Insurance.Policy, t.Insurance.Phone));
+        new InsuranceDto(t.Insurance.Company, t.Insurance.Policy, t.Insurance.Phone),
+        Domain.Bookings.Sorted(t).Select(b => new BookingDto(b.Id, b.Code, b.Note,
+            b.Participants.OrderBy(p => p.FullName).Select(p => p.Id),
+            TripPlan.SortedFlights(t).Where(f => b.Flights.Any(x => x.Id == f.Id)).Select(f => f.Id),
+            b.Participants.Select(p => p.FullName).OrderBy(n => n))));
 
     static string Camel<T>(T e) where T : Enum { var s = e.ToString(); return char.ToLowerInvariant(s[0]) + s[1..]; }
     internal static string CamelName<T>(T e) where T : Enum => Camel(e);
@@ -138,13 +153,14 @@ public record PaymentDateInput(DateOnly? PaidOn, decimal? AmountPln = null);
 public record PayRestInput(DateOnly? PaidOn, Guid? Id = null, decimal? AmountPln = null);
 
 public record ParticipantDto(Guid Id, string FullName, decimal? AmountDue, decimal Due, decimal Paid,
-    decimal Remaining, IEnumerable<PaymentDto> Payments, IEnumerable<Guid> FlightIds, string InsurancePolicy);
+    decimal Remaining, IEnumerable<PaymentDto> Payments, IEnumerable<Guid> FlightIds, string InsurancePolicy,
+    IEnumerable<string> BookingCodes);
 
 /// <summary>Lot z gotowymi tekstami (czas, trasa), linkiem do Flightradar24 i lecącymi uczestnikami.</summary>
 public record FlightDto(Guid Id, string Number, string Airline, string FromCode, string FromCity, string ToCode, string ToCity,
     DateOnly DepartureDate, TimeOnly? DepartureTime, DateOnly? ArrivalDate, TimeOnly? ArrivalTime,
     string TimeText, string RouteText, string Link, IEnumerable<string> Passengers,
-    string BookingRef, IEnumerable<AirportNoteDto> Airport);
+    IEnumerable<FlightBookingDto> Bookings, IEnumerable<string> WithoutBooking, IEnumerable<AirportNoteDto> Airport);
 
 /// <summary>„Na lotnisku najpóźniej o…” albo „Przesiadka: …” – dla wskazanych osób (puste – dla wszystkich).</summary>
 public record AirportNoteDto(string Text, bool IsConnection, DateOnly? BeAtDate, TimeOnly? BeAt, IEnumerable<string> Names);

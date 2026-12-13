@@ -32,6 +32,8 @@ public class Trip
     public List<PlanItem> PlanItems { get; set; } = [];
     /// <summary>Ubezpieczenie grupowe wyjazdu (wszystko opcjonalne).</summary>
     public Insurance Insurance { get; set; } = new();
+    /// <summary>Rezerwacje lotów (numer PNR z osobami i lotami).</summary>
+    public List<Booking> Bookings { get; set; } = [];
 }
 
 /// <summary>Polisa wyjazdu: ubezpieczyciel, numer polisy, telefon alarmowy (centrum pomocy).</summary>

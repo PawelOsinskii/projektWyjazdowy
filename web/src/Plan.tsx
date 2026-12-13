@@ -3,7 +3,7 @@ import { api, ApiError } from './api'
 import { copyText, dateValue, formatDate, timeText, timeValue } from './format'
 import { ClaudePlan } from './ClaudePlan'
 import { ALL, Days, IDEAS } from './Days'
-import type { Category, Flight, FlightFields, Hotel, HotelFields, Place, TripDetails } from './types'
+import type { Booking, Category, Flight, FlightFields, Hotel, HotelFields, Place, TripDetails } from './types'
 import { Field, FormError, Segmented, useSubmit } from './ui'
 
 type Props = { trip: TripDetails; onTrip: (t: TripDetails) => void }
@@ -69,6 +69,8 @@ export function Travel({ trip, onTrip }: Props) {
         ? <FlightForm trip={trip} onTrip={onTrip} onClose={() => setEditingFlight(null)} />
         : <button className="wide" onClick={() => setEditingFlight('new')}>+ Dodaj lot</button>}
 
+      <BookingsSection trip={trip} onTrip={onTrip} />
+
       <h3>Noclegi</h3>
       <ul className="list">
         {trip.hotels.map(h => (
@@ -83,6 +85,107 @@ export function Travel({ trip, onTrip }: Props) {
         ? <HotelForm trip={trip} onTrip={onTrip} onClose={() => setEditingHotel(null)} />
         : <button className="wide" onClick={() => setEditingHotel('new')}>+ Dodaj hotel</button>}
     </section>
+  )
+}
+
+/** Rezerwacje lotów: numer + osoby + loty. Numery widzi tylko organizator (nie idą na WhatsAppa). */
+function BookingsSection({ trip, onTrip }: Props) {
+  const [editing, setEditing] = useState<string | null>(null)
+  const bookings = trip.bookings ?? []
+  const flightName = (id: string) => trip.flights.find(f => f.id === id)?.number ?? '?'
+  if (trip.flights.length === 0 && bookings.length === 0) return null
+  return (
+    <>
+      <h3>Rezerwacje</h3>
+      {bookings.length === 0 && editing !== 'new' && (
+        <p className="muted small">Numer rezerwacji (np. XNDQFY) z osobami, których dotyczy – przyda się do odprawy.</p>
+      )}
+      <ul className="list">
+        {bookings.map(b => (
+          <li key={b.id}>
+            {editing === b.id
+              ? <BookingForm trip={trip} booking={b} onTrip={onTrip} onClose={() => setEditing(null)} />
+              : (
+                <div className="card"><button className="item plain" onClick={() => setEditing(b.id)} aria-label={`Edytuj rezerwację ${b.code}`}>
+                  <strong className="mono">{b.code}</strong>
+                  {b.pending && <span className="pending-tag"> czeka na wysłanie</span>}
+                  <span className="block small">{b.people.length > 0 ? b.people.join(', ') : <span className="muted">bez przypisanych osób</span>}</span>
+                  <span className="block small muted">
+                    ✈ {b.flightIds.length === 0 ? 'wszystkie loty' : b.flightIds.map(flightName).join(', ')}{b.note && ` · ${b.note}`}
+                  </span>
+                </button></div>
+              )}
+          </li>
+        ))}
+      </ul>
+      {editing === 'new'
+        ? <BookingForm trip={trip} onTrip={onTrip} onClose={() => setEditing(null)} />
+        : <button className="wide" onClick={() => setEditing('new')}>+ Dodaj rezerwację</button>}
+    </>
+  )
+}
+
+function BookingForm({ trip, booking, onTrip, onClose }: Props & { booking?: Booking; onClose: () => void }) {
+  const [code, setCode] = useState(booking?.code ?? '')
+  const [note, setNote] = useState(booking?.note ?? '')
+  const [people, setPeople] = useState<string[]>(booking?.participantIds ?? [])
+  const [flights, setFlights] = useState<string[]>(booking?.flightIds ?? [])
+  const s = useSubmit()
+  const del = useSubmit()
+  const toggle = (list: string[], set: (v: string[]) => void, id: string) => set(list.includes(id) ? list.filter(x => x !== id) : [...list, id])
+
+  return (
+    <form className="card form" onSubmit={e => {
+      e.preventDefault()
+      s.run(async () => {
+        onTrip(await api.saveBooking(trip.id, booking?.id, { code, note, participantIds: people, flightIds: flights }))
+        onClose()
+      })
+    }}>
+      <h2>{booking ? 'Edycja rezerwacji' : 'Nowa rezerwacja'}</h2>
+      <Field label="Numer rezerwacji" error={s.field('code')}>
+        <input className="mono" value={code} onChange={e => setCode(e.target.value)} placeholder="XNDQFY" maxLength={24}
+          autoCapitalize="characters" autoComplete="off" required autoFocus />
+      </Field>
+      {trip.participants.length > 0 && (
+        <fieldset className="field">
+          <legend className="label">Osoby w rezerwacji</legend>
+          {trip.participants.map(p => (
+            <label key={p.id} className="check">
+              <input type="checkbox" checked={people.includes(p.id)} onChange={() => toggle(people, setPeople, p.id)} />
+              {p.fullName}
+            </label>
+          ))}
+          {s.field('participantIds') && <span className="field-error">{s.field('participantIds')}</span>}
+        </fieldset>
+      )}
+      {trip.flights.length > 0 && (
+        <fieldset className="field">
+          <legend className="label">Loty <span className="muted small">(nic nie zaznaczone = wszystkie)</span></legend>
+          {trip.flights.map(f => (
+            <label key={f.id} className="check">
+              <input type="checkbox" checked={flights.includes(f.id)} onChange={() => toggle(flights, setFlights, f.id)} />
+              {f.number} · {f.routeText} <span className="muted small">{f.timeText}</span>
+            </label>
+          ))}
+        </fieldset>
+      )}
+      <Field label="Notatka (opcjonalnie)" error={s.field('note')}>
+        <input value={note} onChange={e => setNote(e.target.value)} placeholder="np. bagaż 20 kg" maxLength={200} />
+      </Field>
+      <FormError error={s.error ?? del.error} />
+      <div className="actions">
+        {booking && (
+          <button type="button" className="danger" disabled={del.busy}
+            onClick={() => confirm(`Usunąć rezerwację ${booking.code}?`) && del.run(async () => { onTrip(await api.deleteBooking(trip.id, booking.id)); onClose() })}>
+            Usuń
+          </button>
+        )}
+        <span className="grow" />
+        <button type="button" onClick={onClose}>Anuluj</button>
+        <button className="primary" disabled={s.busy}>{s.busy ? 'Zapisywanie…' : 'Zapisz'}</button>
+      </div>
+    </form>
   )
 }
 
@@ -231,7 +334,10 @@ function FlightItem({ flight: f, organized, onEdit }: { flight: Flight; organize
             {a.isConnection ? '🔁' : '⏰'} {a.text}{a.names.length > 0 && <span className="muted"> ({a.names.join(', ')})</span>}
           </span>
         ))}
-        {f.bookingRef && <span className="block small muted">Rezerwacja: <strong className="mono">{f.bookingRef}</strong></span>}
+        {(f.bookings ?? []).length > 0 && (
+          <span className="block small muted">🎫 {f.bookings.map(b => `${b.code}${b.people ? ` (${b.people} os.)` : ''}`).join(', ')}</span>
+        )}
+        {(f.withoutBooking ?? []).length > 0 && <span className="block small warn">Bez rezerwacji: {f.withoutBooking.join(', ')}</span>}
         {organized && (
           <span className="small block">
             {f.passengers.length > 0 ? <>Lecą: {f.passengers.join(', ')}</> : <span className="muted">Nikt nie jest przypięty</span>}
@@ -256,7 +362,7 @@ function FlightForm({ trip, flight, onTrip, onClose }: Props & { flight?: Flight
   const lookup = useSubmit()
   const set = (patch: Partial<FlightFields>) => setF(x => ({ ...x, ...patch }))
 
-  const choose = (o: FlightFields) => { setF({ ...o, bookingRef: f.bookingRef }); setOptions([]); setFound(true) }
+  const choose = (o: FlightFields) => { setF(o); setOptions([]); setFound(true) }
 
   return (
     <form className="card form" onSubmit={e => {
@@ -295,15 +401,9 @@ function FlightForm({ trip, flight, onTrip, onClose }: Props & { flight?: Flight
         </div>
       )}
 
-      <div className="grid2">
-        <Field label="Linia lotnicza" error={s.field('airline')}>
-          <input value={f.airline} onChange={e => set({ airline: e.target.value })} />
-        </Field>
-        <Field label="Nr rezerwacji (opcjonalnie)" error={s.field('bookingRef')} hint="tylko dla Ciebie">
-          <input value={f.bookingRef ?? ''} onChange={e => set({ bookingRef: e.target.value })} placeholder="XNDQFY"
-            maxLength={20} autoCapitalize="characters" />
-        </Field>
-      </div>
+      <Field label="Linia lotnicza" error={s.field('airline')}>
+        <input value={f.airline} onChange={e => set({ airline: e.target.value })} />
+      </Field>
       <div className="grid-route">
         <Field label="Skąd – miasto" error={s.field('fromCity')}>
           <input value={f.fromCity} onChange={e => set({ fromCity: e.target.value })} />
