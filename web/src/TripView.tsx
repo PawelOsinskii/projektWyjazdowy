@@ -75,6 +75,8 @@ function SummaryCard({ trip, onTrip }: { trip: TripDetails; onTrip: (t: TripDeta
         <div className="stats">
           <Stat label="Koszty razem" value={money(s.totalCost)} />
           <Stat label="Na osobę" value={money(s.costPerPayer)} strong />
+          <Stat label="Opłacone" value={money(s.costsPaid)} />
+          <Stat label="Zostało do zapłaty" value={money(s.costsToPay)} />
         </div>
         <p className="muted small">{people(s.people)}</p>
         {stale}
@@ -94,6 +96,8 @@ function SummaryCard({ trip, onTrip }: { trip: TripDetails; onTrip: (t: TripDeta
         <Stat label="Do zapłaty" value={money(s.outstanding)} />
         <Stat label="Zysk na dziś" value={<Signed value={s.profitToday} />} />
         <Stat label="Zysk po pełnych wpłatach" value={<Signed value={s.profitAtFullPayment} />} />
+        <Stat label="Koszty opłacone" value={money(s.costsPaid)} />
+        <Stat label="Koszty do opłacenia" value={money(s.costsToPay)} />
       </div>
       <p className="muted small">
         {s.payers} płacących{trip.organizers > 0 && ` + ${trip.organizers} org.`} = {people(s.people)}

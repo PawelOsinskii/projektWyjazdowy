@@ -153,3 +153,10 @@ a.button { display: inline-flex; align-items: center; min-height: var(--tap); pa
 .plan-switch { margin-bottom: 0.25rem; }
 .day button.add-empty { min-height: 36px; background: transparent; border-style: dashed; color: var(--muted); font-size: 0.9rem; }
 .day h3 + .list:empty { display: none; }
+
+/* Stan opłacenia kosztu */
+.paid-tag { font-size: 0.8rem; font-weight: 600; }
+.paid-tag.full { color: var(--positive); }
+.paid-tag.part { color: #9a6700; }
+.paid-tag.none { color: var(--muted); font-weight: 400; }
+@media (prefers-color-scheme: dark) { .paid-tag.part { color: #e3b341; } }

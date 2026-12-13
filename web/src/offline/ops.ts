@@ -4,7 +4,7 @@ import type { Category, Cost, Flight, Hotel, Participant, Payment, PlanItem, Tri
 
 export type Kind =
   | 'createTrip' | 'updateTrip' | 'deleteTrip'
-  | 'saveCost' | 'deleteCost'
+  | 'saveCost' | 'deleteCost' | 'addCostPayment' | 'payCostRest' | 'deleteCostPayment'
   | 'saveParticipant' | 'deleteParticipant' | 'addPayment' | 'deletePayment'
   | 'saveFlight' | 'deleteFlight' | 'saveHotel' | 'deleteHotel'
   | 'addCategory' | 'deleteCategory'
@@ -44,6 +44,9 @@ export function request(op: Op): Request {
     case 'deleteTrip': return { method: 'DELETE', url: t }
     case 'saveCost': return save('costs')
     case 'deleteCost': return { method: 'DELETE', url: `${t}/costs/${op.targetId}` }
+    case 'addCostPayment': return { method: 'POST', url: `${t}/costs/${op.parentId}/payments`, body: withId }
+    case 'payCostRest': return { method: 'POST', url: `${t}/costs/${op.parentId}/payments/rest`, body: withId }
+    case 'deleteCostPayment': return { method: 'DELETE', url: `${t}/costs/${op.parentId}/payments/${op.targetId}` }
     case 'saveParticipant': return save('participants')
     case 'deleteParticipant': return { method: 'DELETE', url: `${t}/participants/${op.targetId}` }
     case 'addPayment': return { method: 'POST', url: `${t}/participants/${op.parentId}/payments`, body: withId }
@@ -62,7 +65,7 @@ export function request(op: Op): Request {
 
 const emptySummary = {
   payers: 0, people: 0, totalCost: 0, costPerPayer: 0, expectedIncome: 0, paid: 0,
-  outstanding: 0, profitToday: 0, profitAtFullPayment: 0, suggestedPrice: 0,
+  outstanding: 0, profitToday: 0, profitAtFullPayment: 0, suggestedPrice: 0, costsPaid: 0, costsToPay: 0,
 }
 
 /** Wyjazd utworzony bez sieci – zanim serwer go zapisze i przeliczy. */
@@ -89,12 +92,23 @@ export function applyToTrip(d: TripDetails, op: Op, categories: Category[]): Tri
     case 'saveCost': {
       const categoryName = categories.find(c => c.id === b.categoryId)?.name ?? ''
       const make = (old?: Cost): Cost => ({
-        ...(old ?? { unitPln: 0, multiplier: 0, totalPln: 0 }), id: op.targetId, categoryId: b.categoryId, categoryName,
+        ...(old ?? { unitPln: 0, multiplier: 0, totalPln: 0, total: 0, paid: 0, remaining: 0, paidPln: 0, remainingPln: 0, payments: [] }), id: op.targetId, categoryId: b.categoryId, categoryName,
         name: b.name?.trim() || categoryName, amount: b.amount, inEur: b.inEur, perPerson: b.perPerson, pending: true,
       })
       return { ...d, costs: upsert(d.costs, op.targetId, make) }
     }
     case 'deleteCost': return { ...d, costs: d.costs.filter(c => c.id !== op.targetId) }
+    case 'addCostPayment':
+    case 'payCostRest':
+      return { ...d, costs: d.costs.map(c => {
+        if (c.id !== op.parentId) return c
+        // „Opłacone w całości”: kwota reszty taka, jak ją ostatnio podał serwer.
+        const payment: Payment = { id: op.targetId, amount: op.kind === 'payCostRest' ? c.remaining : b.amount, paidOn: b.paidOn, pending: true }
+        return { ...c, pending: true, payments: [...c.payments.filter(x => x.id !== op.targetId), payment] }
+      }) }
+    case 'deleteCostPayment':
+      return { ...d, costs: d.costs.map(c => c.id === op.parentId
+        ? { ...c, pending: true, payments: c.payments.filter(x => x.id !== op.targetId) } : c) }
     case 'saveParticipant': {
       const make = (old?: Participant): Participant => ({
         ...(old ?? { due: 0, paid: 0, remaining: 0, payments: [], flightIds: [] }), id: op.targetId,

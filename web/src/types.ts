@@ -11,6 +11,9 @@ export type Summary = {
   profitToday: number
   profitAtFullPayment: number
   suggestedPrice: number
+  /** Koszty opłacone / zostało do opłacenia (zł). */
+  costsPaid: number
+  costsToPay: number
 }
 
 /** pending – zmiana czeka w kolejce na wysłanie (dane z serwera jeszcze jej nie uwzględniają). */
@@ -27,6 +30,13 @@ export type Cost = {
   unitPln: number
   multiplier: number
   totalPln: number
+  /** Opłacenie – w walucie kosztu (total = kwota × osoby przy „za osobę”). */
+  total: number
+  paid: number
+  remaining: number
+  paidPln: number
+  remainingPln: number
+  payments: Payment[]
   pending?: boolean
 }
 

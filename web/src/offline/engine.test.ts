@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { TripDetails } from '../types'
 import { RequestError, SyncEngine, type HttpResult } from './engine'
-import { applyToTrip, type Op, type Request } from './ops'
+import { applyToTrip, request, type Op, type Request } from './ops'
 import { MemoryStore } from './store'
 
 const summary = { payers: 8, people: 10, totalCost: 100, costPerPayer: 12.5, expectedIncome: 0, paid: 0,
-  outstanding: 0, profitToday: 0, profitAtFullPayment: 0, suggestedPrice: 0 }
+  outstanding: 0, profitToday: 0, profitAtFullPayment: 0, suggestedPrice: 0, costsPaid: 0, costsToPay: 0 }
 
 const trip = (patch: Partial<TripDetails> = {}): TripDetails => ({
   id: 't1', name: 'Narty', organized: true, plannedPayers: 8, organizers: 2, eurRate: 4.3, pricePerPerson: 700,
@@ -48,7 +48,8 @@ describe('SyncEngine', () => {
 
   it('online: wysyła od razu i zapisuje odpowiedź serwera', async () => {
     const fromServer = trip({ costs: [{ id: 'k1', categoryId: 'c-loty', categoryName: 'Loty', name: 'Lot', amount: 100,
-      inEur: true, perPerson: false, unitPln: 430, multiplier: 1, totalPln: 430 }] })
+      inEur: true, perPerson: false, unitPln: 430, multiplier: 1, totalPln: 430,
+      total: 100, paid: 0, remaining: 100, paidPln: 0, remainingPln: 430, payments: [] }] })
     net.respond = () => ({ kind: 'ok', status: 200, data: fromServer })
 
     await engine.mutate(cost('Lot', undefined))
@@ -212,5 +213,30 @@ describe('podgląd planu offline', () => {
     const order = r.planItems.filter(i => i.date === '2027-02-12').sort((a, b) => a.order - b.order).map(i => i.id)
     expect(order).toEqual(['B', 'A'])
     expect(applyToTrip(r, op('movePlanItem', 'B', { delta: -1 }), [])).toEqual(r)
+  })
+})
+
+describe('podgląd wpłat na koszt offline', () => {
+  const cost = { id: 'k1', categoryId: 'c', categoryName: 'Nocleg', name: 'Hotel', amount: 1362, inEur: true, perPerson: false,
+    unitPln: 5788.5, multiplier: 1, totalPln: 5788.5, total: 1362, paid: 408.6, remaining: 953.4, paidPln: 1736.55, remainingPln: 4051.95,
+    payments: [{ id: 'p1', amount: 408.6, paidOn: '2026-12-01' }] }
+  const op = (kind: Op['kind'], targetId: string, body?: unknown): Op =>
+    ({ kind, tripId: 't1', targetId, parentId: 'k1', body, label: '', createdAt: '', status: 'pending' })
+
+  it('„opłacone w całości” dodaje wpłatę na resztę podaną przez serwer', () => {
+    const r = applyToTrip(trip({ costs: [cost] }), op('payCostRest', 'p2', { paidOn: '2027-01-20' }), [])
+    expect(r.costs[0].payments.at(-1)).toEqual({ id: 'p2', amount: 953.4, paidOn: '2027-01-20', pending: true })
+    expect(r.costs[0].pending).toBe(true)
+  })
+
+  it('usunięcie wpłaty znika z podglądu', () => {
+    const r = applyToTrip(trip({ costs: [cost] }), op('deleteCostPayment', 'p1'), [])
+    expect(r.costs[0].payments).toEqual([])
+  })
+
+  it('wysyła wpłatę pod adres kosztu', () => {
+    expect(request(op('addCostPayment', 'p3', { amount: 10, paidOn: '2027-01-01' }))).toEqual(
+      { method: 'POST', url: '/api/trips/t1/costs/k1/payments', body: { amount: 10, paidOn: '2027-01-01', id: 'p3' } })
+    expect(request(op('payCostRest', 'p4', { paidOn: '2027-01-01' })).url).toBe('/api/trips/t1/costs/k1/payments/rest')
   })
 })

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { api } from './api'
-import { amountText, money, rate } from './format'
+import { amountText, formatDate, money, rate, today } from './format'
 import type { Category, Cost, TripDetails } from './types'
 import { Field, FormError, readAmount, Segmented, amountProps, useSubmit } from './ui'
 
@@ -23,7 +23,12 @@ export function Costs(props: Props) {
     else groups.push({ name: c.categoryName, costs: [c] })
   }
 
-  const form = (cost?: Cost) => <CostForm {...props} cost={cost} onClose={() => setEditing(null)} />
+  const form = (cost?: Cost) => (
+    <>
+      <CostForm {...props} cost={cost} onClose={() => setEditing(null)} />
+      {cost && <CostPayments trip={trip} cost={cost} onTrip={props.onTrip} />}
+    </>
+  )
 
   return (
     <section>
@@ -46,6 +51,7 @@ export function Costs(props: Props) {
                     <span className="grow">
                       {c.name}
                       <span className="muted small block">{c.pending ? <span className="pending-tag">czeka na wysłanie</span> : costDetail(c)}</span>
+                      {!c.pending && <PaidStatus cost={c} />}
                     </span>
                     <strong className="nowrap">{c.pending ? money(c.amount, c.inEur) : money(c.totalPln)}</strong>
                   </button>
@@ -57,10 +63,93 @@ export function Costs(props: Props) {
       ))}
 
       {trip.costs.length > 0 && (
-        <p className="total row"><span>Razem</span><strong>{money(trip.summary.totalCost)}</strong></p>
+        <>
+          <p className="total row"><span>Razem</span><strong>{money(trip.summary.totalCost)}</strong></p>
+          <p className="row small"><span className="muted">Opłacone</span><span>{money(trip.summary.costsPaid)}</span></p>
+          <p className="row small"><span className="muted">Zostało do zapłaty</span><strong>{money(trip.summary.costsToPay)}</strong></p>
+        </>
       )}
       <p className="muted small">Kurs euro: 1 € = {rate(trip.eurRate)} zł (zmienisz w Ustawieniach)</p>
     </section>
+  )
+}
+
+/** Stan opłacenia na liście kosztów. */
+function PaidStatus({ cost: c }: { cost: Cost }) {
+  if (c.remaining === 0) return <span className="paid-tag full block">opłacone ✓</span>
+  if (c.paid === 0) return <span className="paid-tag none block">nieopłacone</span>
+  return (
+    <span className="paid-tag part block">
+      zostało {money(c.remaining, c.inEur)}{c.inEur && ` (${money(c.remainingPln)})`}
+    </span>
+  )
+}
+
+/** Wpłaty na koszt: kilka wpłat (np. zaliczka i dopłata) albo „opłacone w całości” w podanym dniu. */
+function CostPayments({ trip, cost: c, onTrip }: { trip: TripDetails; cost: Cost; onTrip: (t: TripDetails) => void }) {
+  const [amount, setAmount] = useState('')
+  const [date, setDate] = useState(today())
+  const pay = useSubmit()
+  const del = useSubmit()
+  const cur = (v: number) => money(v, c.inEur)
+
+  return (
+    <div className="card form">
+      <h2>Płatności</h2>
+      {c.pending
+        ? <p className="pending-note">Stan opłacenia przeliczy się po wysłaniu zmian.</p>
+        : (
+          <p className="small">
+            Opłacono {cur(c.paid)} z {cur(c.total)}
+            {c.remaining > 0
+              ? <> · zostało <strong>{cur(c.remaining)}</strong>{c.inEur && ` (${money(c.remainingPln)})`}</>
+              : <span className="positive"> · opłacone w całości ✓</span>}
+          </p>
+        )}
+      {c.payments.length > 0 && (
+        <ul className="payments">
+          {c.payments.map(x => (
+            <li key={x.id} className="row">
+              <span>{formatDate(x.paidOn)}{x.pending && <span className="pending-tag"> czeka</span>}</span>
+              <strong className="grow right">{cur(x.amount)}</strong>
+              <button type="button" className="icon danger" aria-label={`Usuń wpłatę ${cur(x.amount)} z ${formatDate(x.paidOn)}`} disabled={del.busy}
+                onClick={() => confirm(`Usunąć wpłatę ${cur(x.amount)} z ${formatDate(x.paidOn)}?`) &&
+                  del.run(async () => onTrip(await api.deleteCostPayment(trip.id, c.id, x.id)))}>×</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <FormError error={del.error} />
+
+      {(c.remaining > 0 || c.pending) && (
+        <>
+          <div className="grid2">
+            <Field label={`Kwota wpłaty (${c.inEur ? '€' : 'zł'})`} error={pay.field('amount')}>
+              <input {...amountProps} value={amount} onChange={e => setAmount(e.target.value)} />
+            </Field>
+            <Field label="Data" error={pay.field('paidOn')}>
+              <input type="date" value={date} onChange={e => setDate(e.target.value)} required />
+            </Field>
+          </div>
+          <FormError error={pay.error} />
+          <div className="actions">
+            <button type="button" disabled={pay.busy}
+              onClick={() => pay.run(async () => {
+                onTrip(await api.addCostPayment(trip.id, c.id, { amount: readAmount('amount', amount, true)!, paidOn: date }))
+                setAmount('')
+              })}>
+              Dodaj wpłatę
+            </button>
+            <span className="grow" />
+            <button type="button" className="primary" disabled={pay.busy || !date}
+              onClick={() => pay.run(async () => { onTrip(await api.payCostRest(trip.id, c.id, date)); setAmount('') })}>
+              Opłacone w całości
+            </button>
+          </div>
+          <p className="hint">„Opłacone w całości” dodaje wpłatę na całą resztę ({cur(c.remaining)}) z wybraną datą.</p>
+        </>
+      )}
+    </div>
   )
 }
 

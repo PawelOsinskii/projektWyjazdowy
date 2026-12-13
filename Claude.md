@@ -35,6 +35,9 @@ Używana na komputerze i w przeglądarce telefonu, często w podróży przy sła
 - Do zapłaty = max(0, kwota do zapłaty − suma wpłat).
 - Zysk na dziś = suma wpłat − koszty. Zysk po pełnych wpłatach = suma kwot do zapłaty − koszty.
 - Sugerowana cena = (koszty + zakładany zysk) / płacący, zaokrąglona w górę do 10 zł.
+- Koszt może mieć kilka wpłat (kwota w walucie kosztu, data). Zostało do zapłaty = max(0, kwota kosztu × osoby (przy „za osobę”) − suma wpłat).
+  „Opłacone w całości” = wpłata na całą resztę z podaną datą. W zł: opłacone = wpłaty po kursie wyjazdu; podsumowanie pokazuje
+  koszty opłacone i do opłacenia (oba rodzaje wyjazdu).
 
 ## Funkcje (wzór: prototyp HTML)
 1. Lista wyjazdów, dodawanie z wyborem rodzaju, usuwanie z potwierdzeniem.
