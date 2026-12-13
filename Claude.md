@@ -56,14 +56,19 @@ Używana na komputerze i w przeglądarce telefonu, często w podróży przy sła
 - Konflikty: na razie wygrywa ostatnia zmiana (wykrywanie konfliktów razem z historią zmian).
 
 ## Kolejność prac
-1. Migracje EF zamiast `EnsureCreated` (lokalna baza ma tylko dane testowe – można ją wyczyścić).
-2. Szczegóły wyjazdu: cena, koszty, uczestnicy i wpłaty (punkty 1–3 wyżej) + testy.
-3. Loty, hotele, kopiowanie na WhatsAppa.
-4. PWA i praca offline z synchronizacją.
-5. Historia zmian (kto, co, kiedy).
-6. Testy end-to-end frontendu (Playwright).
-7. Logowanie i zespoły (każdy użytkownik zespołu ma pełne prawa) – dopiero przed wystawieniem na serwer.
+1. ✅ Migracje EF zamiast `EnsureCreated`.
+2. ✅ Szczegóły wyjazdu: cena, koszty, uczestnicy i wpłaty.
+3. ✅ Loty, hotele, kopiowanie na WhatsAppa.
+4. ✅ PWA i praca offline z synchronizacją.
+5. Zakładka „Plan” – aplikacja całego wyjazdu (dla obu rodzajów wyjazdu):
+   a) daty wyjazdu, dni, punkty planu (godzina, opis, rodzaj, pinezka), „Do zaplanowania”, „dodaj jako koszt”;
+   b) atrakcje w pobliżu (Geoapify Places);
+   c) mapa z pinezkami (Leaflet + kafelki Geoapify), trasa dnia w Mapach Google;
+   d) WhatsApp z planem dni, widok do druku / PDF, prompt dla Claude + import planu (bez płatnego API).
+6. Historia zmian (kto, co, kiedy) + wykrywanie konfliktów przy edycji offline.
+7. Testy end-to-end frontendu (Playwright).
+8. Logowanie i zespoły (każdy użytkownik zespołu ma pełne prawa) – dopiero przed wystawieniem na serwer.
 
 ## Później
-Kurs euro z API NBP, pinezki z Map Google, atrakcje w pobliżu hotelu, planer wyjazdu z AI,
-eksport wyjazdu (np. JSON/Markdown) do generowania opisów i wiadomości dla uczestników.
+Kurs euro z API NBP, automatyczne układanie atrakcji w dni (wg odległości), pogoda, godziny otwarcia,
+PDF generowany na serwerze, eksport do Google My Maps (KML).

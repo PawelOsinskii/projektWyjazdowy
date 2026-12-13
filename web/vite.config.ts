@@ -36,7 +36,8 @@ export default defineConfig({
       },
     }),
   ],
-  server: { proxy: { '/api': api } },
-  preview: { proxy: { '/api': api } },
+  // .ts.net – adres Tailscale (start.cmd -Tailscale); Vite domyślnie blokuje nieznane nazwy hostów.
+  server: { proxy: { '/api': api }, allowedHosts: ['.ts.net'] },
+  preview: { proxy: { '/api': api }, allowedHosts: ['.ts.net'] },
   test: { environment: 'node' },
 })

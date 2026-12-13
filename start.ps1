@@ -1,8 +1,11 @@
 ﻿# Uruchamia baze (Docker), API (dotnet watch) i frontend (Vite) w osobnych oknach.
 #   .\start.cmd            - na komputerze: http://localhost:5173
 #   .\start.cmd -Telefon   - dodatkowo dostep z telefonu w tej samej sieci Wi-Fi
+#   .\start.cmd -Tailscale - dostep z telefonu przez Tailscale (https, takze poza domem; tylko Twoje urzadzenia)
+#   .\start.cmd -Tailscale -Pwa - jw., ale wersja zbudowana: instalacja na ekranie glownym i dzialanie bez internetu
+#                                 (zmiany w kodzie wymagaja ponownego uruchomienia)
 # Zatrzymanie: zamknij okna "Wyjazdy - API" i "Wyjazdy - frontend" (baza dziala dalej w Dockerze).
-param([switch]$Telefon)
+param([switch]$Telefon, [switch]$Tailscale, [switch]$Pwa)
 
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
@@ -51,19 +54,23 @@ if (Test-Port 5000) {
         "`$host.UI.RawUI.WindowTitle = 'Wyjazdy - API'; `$env:DOTNET_WATCH_RESTART_ON_RUDE_EDIT = '1'; dotnet watch --project src/Api run --urls http://localhost:5000"
 }
 
-Write-Step 'Frontend (http://localhost:5173)'
-if (Test-Port 5173) {
-    Write-Host 'Port 5173 jest juz zajety - zakladam, ze frontend juz dziala.' -ForegroundColor Yellow
+# -Pwa: wersja zbudowana (service worker) na porcie 4173; zwykle: serwer deweloperski na 5173.
+$webPort = if ($Pwa) { 4173 } else { 5173 }
+Write-Step "Frontend (http://localhost:$webPort)"
+if (Test-Port $webPort) {
+    Write-Host "Port $webPort jest juz zajety - zakladam, ze frontend juz dziala." -ForegroundColor Yellow
 } else {
     $hostArg = if ($Telefon) { ' -- --host' } else { '' }
+    $command = if ($Pwa) { "npm run build; if (`$LASTEXITCODE -eq 0) { npx vite preview --port 4173 --strictPort$($hostArg -replace ' -- ', ' ') }" }
+               else { "npm run dev$hostArg" }
     Start-Process powershell -WorkingDirectory (Join-Path $root 'web') -ArgumentList '-NoExit', '-Command',
-        "`$host.UI.RawUI.WindowTitle = 'Wyjazdy - frontend'; npm run dev$hostArg"
+        "`$host.UI.RawUI.WindowTitle = 'Wyjazdy - frontend'; $command"
 }
 
-if (Wait-Port 5173 60) {
-    Start-Process 'http://localhost:5173'
+if (Wait-Port $webPort 120) {
+    Start-Process "http://localhost:$webPort"
 } else {
-    Write-Host 'Frontend nie wystartowal w 60 s - sprawdz okno "Wyjazdy - frontend".' -ForegroundColor Yellow
+    Write-Host 'Frontend nie wystartowal w 2 min - sprawdz okno "Wyjazdy - frontend".' -ForegroundColor Yellow
 }
 if (-not (Wait-Port 5000 120)) {
     Write-Host 'API nie wystartowalo w 2 min - sprawdz okno "Wyjazdy - API".' -ForegroundColor Yellow
@@ -74,8 +81,25 @@ if ($Telefon) {
         Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' -and $_.PrefixOrigin -ne 'WellKnown' } |
         Select-Object -ExpandProperty IPAddress
     Write-Step 'Telefon (ta sama siec Wi-Fi)'
-    foreach ($ip in $ips) { Write-Host "  http://${ip}:5173" }
+    foreach ($ip in $ips) { Write-Host "  http://${ip}:$webPort" }
     Write-Host 'Jesli Windows zapyta o zapore: zezwol tylko w sieci prywatnej.'
+}
+
+if ($Tailscale) {
+    Write-Step 'Tailscale (https, tylko Twoje urzadzenia)'
+    if (-not (Get-Command tailscale -ErrorAction SilentlyContinue)) {
+        Write-Host 'Nie znaleziono Tailscale. Zainstaluj go (tailscale.com/download) i zaloguj sie.' -ForegroundColor Red
+    } else {
+        # serve (nie funnel!) - adres dziala tylko w Twojej prywatnej sieci Tailscale, nie w internecie.
+        tailscale serve --bg $webPort | Out-Null
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host 'tailscale serve nie zadzialal. Wlacz MagicDNS i HTTPS Certificates w login.tailscale.com (DNS).' -ForegroundColor Red
+        } else {
+            $name = ((tailscale status --json | ConvertFrom-Json).Self.DNSName).TrimEnd('.')
+            Write-Host "  https://$name" -ForegroundColor Green
+            Write-Host '  Otworz ten adres na telefonie (z wlaczonym Tailscale). Wylaczenie: tailscale serve reset'
+        }
+    }
 }
 
 Write-Host "`nGotowe. Zmiany w kodzie wczytuja sie same. Zamknij oba okna, zeby zatrzymac." -ForegroundColor Green
