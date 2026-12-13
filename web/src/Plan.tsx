@@ -210,22 +210,20 @@ function HotelItem({ hotel: h, onEdit }: { hotel: Hotel; onEdit: () => void }) {
     ? [h.checkIn && formatDate(h.checkIn), h.checkOut && formatDate(h.checkOut)].filter(Boolean).join(' – ')
     : ''
   return (
-    <div className="card hotel">
-      {h.photoUrl && <img className="thumb" src={h.photoUrl} alt="" loading="lazy" />}
-      <div className="grow">
-        <button className="item plain" onClick={onEdit} aria-label={`Edytuj hotel ${h.name}`}>
-          <strong className="block">{h.name}</strong>
-          {dates && <span className="muted small block">{dates}</span>}
-          {h.fullAddress && <span className="small block">{h.fullAddress}</span>}
-        </button>
-        <a className="small" href={h.mapsLink} target="_blank" rel="noreferrer">Mapa ↗</a>
-        {h.photoUrl && <span className="hint"> · zdjęcie: Google</span>}
-      </div>
+    <div className="card">
+      <button className="item plain" onClick={onEdit} aria-label={`Edytuj hotel ${h.name}`}>
+        <strong className="block">{h.name}</strong>
+        {dates && <span className="muted small block">{dates}</span>}
+        {h.fullAddress && <span className="small block">{h.fullAddress}</span>}
+      </button>
+      <a className="small" href={h.mapsLink} target="_blank" rel="noreferrer">
+        {h.latitude !== null || h.mapsUrl ? 'Pinezka w Mapach ↗' : 'Szukaj w Mapach ↗'}
+      </a>
     </div>
   )
 }
 
-const emptyHotel: HotelFields = { name: '', address: '', city: '', checkIn: null, checkOut: null, googlePlaceId: null, mapsUrl: null }
+const emptyHotel: HotelFields = { name: '', address: '', city: '', checkIn: null, checkOut: null, latitude: null, longitude: null, mapsUrl: null }
 
 function HotelForm({ trip, hotel, onTrip, onClose }: Props & { hotel?: Hotel; onClose: () => void }) {
   const [h, setH] = useState<HotelFields>(hotel ?? emptyHotel)
@@ -235,10 +233,12 @@ function HotelForm({ trip, hotel, onTrip, onClose }: Props & { hotel?: Hotel; on
   const search = useSubmit()
   const set = (patch: Partial<HotelFields>) => setH(x => ({ ...x, ...patch }))
 
+  // Nazwę z wyszukiwarki bierzemy tylko, gdy jej nie wpisano (nazwa z Bookinga bywa dokładniejsza niż w OpenStreetMap).
   const choose = (p: Place) => {
-    set({ name: p.name, address: p.address, city: p.city, googlePlaceId: p.placeId, mapsUrl: p.mapsUrl })
+    setH(x => ({ ...x, name: x.name.trim() || p.name, address: p.address, city: p.city, latitude: p.latitude, longitude: p.longitude }))
     setResults(null)
   }
+  const pinned = h.latitude !== null && h.longitude !== null
 
   return (
     <form className="card form" onSubmit={e => {
@@ -248,7 +248,7 @@ function HotelForm({ trip, hotel, onTrip, onClose }: Props & { hotel?: Hotel; on
       <h2>{hotel ? 'Edycja hotelu' : 'Nowy hotel'}</h2>
 
       <div className="inline-add">
-        <Field label="Szukaj w Google" error={search.field('query')} hint="wklej nazwę i adres, np. z Bookinga">
+        <Field label="Szukaj adresu" error={search.field('query')} hint="wklej nazwę i adres, np. z Bookinga – ustawi dokładną pinezkę">
           <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Hotel Alpenhof, Zell am See"
             onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); (e.currentTarget.form?.querySelector('[data-search]') as HTMLButtonElement)?.click() } }} />
         </Field>
@@ -259,23 +259,31 @@ function HotelForm({ trip, hotel, onTrip, onClose }: Props & { hotel?: Hotel; on
         {!search.field('query') && <FormError error={search.error} />}
         {results?.length === 0 && <p className="muted small">Nic nie znaleziono – zmień zapytanie albo wpisz dane ręcznie.</p>}
         {results && results.length > 0 && (
-          <ul className="list">
-            {results.map(p => (
-              <li key={p.placeId}>
-                <button type="button" className="card item place" onClick={() => choose(p)}>
-                  {p.photoUrl ? <img className="thumb" src={p.photoUrl} alt="" loading="lazy" /> : <span className="thumb empty" />}
-                  <span className="grow"><strong className="block">{p.name}</strong><span className="small muted">{p.address}</span></span>
-                </button>
-              </li>
-            ))}
-          </ul>
+          <>
+            <ul className="list">
+              {results.map((p, i) => (
+                <li key={i} className="card place">
+                  <button type="button" className="item plain" onClick={() => choose(p)}>
+                    {p.name && <strong className="block">{p.name}</strong>}
+                    <span className="small">{p.address}</span>
+                  </button>
+                  <div className="actions">
+                    <a className="small" href={p.mapsLink} target="_blank" rel="noreferrer">Sprawdź na mapie ↗</a>
+                    <span className="grow" />
+                    <button type="button" className="small-button" onClick={() => choose(p)}>Wybierz</button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <p className="hint">Wyniki: © OpenStreetMap, Geoapify</p>
+          </>
         )}
       </div>
 
-      {h.googlePlaceId && (
+      {pinned && (
         <p className="small">
-          <span className="positive">Powiązano z Google ✓</span>{' '}
-          <button type="button" className="link-button" onClick={() => set({ googlePlaceId: null, mapsUrl: null })}>usuń powiązanie</button>
+          <span className="positive">Pinezka ustawiona ✓</span>{' '}
+          <button type="button" className="link-button" onClick={() => set({ latitude: null, longitude: null })}>usuń</button>
         </p>
       )}
 
@@ -296,7 +304,7 @@ function HotelForm({ trip, hotel, onTrip, onClose }: Props & { hotel?: Hotel; on
           <input type="date" value={h.checkOut ?? ''} onChange={e => set({ checkOut: dateValue(e.target.value) })} />
         </Field>
       </div>
-      {!h.googlePlaceId && (
+      {!pinned && (
         <Field label="Link do Map Google (opcjonalnie)" error={s.field('mapsUrl')} hint="puste = wyszukiwanie po nazwie i adresie">
           <input type="url" inputMode="url" value={h.mapsUrl ?? ''} onChange={e => set({ mapsUrl: e.target.value || null })} placeholder="https://maps.app.goo.gl/…" />
         </Field>

@@ -217,9 +217,11 @@ namespace Api.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
-                    b.Property<string>("GooglePlaceId")
-                        .HasMaxLength(300)
-                        .HasColumnType("character varying(300)");
+                    b.Property<double?>("Latitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("Longitude")
+                        .HasColumnType("double precision");
 
                     b.Property<string>("MapsUrl")
                         .HasMaxLength(1000)

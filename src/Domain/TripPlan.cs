@@ -28,13 +28,15 @@ public static class TripPlan
     public static string FlightLink(Flight f) =>
         "https://www.flightradar24.com/data/flights/" + Uri.EscapeDataString(f.Number.Replace(" ", "").ToLowerInvariant());
 
-    /// <summary>Link do Map Google: zapisany, a jeśli go nie ma – wyszukiwanie po nazwie i adresie.</summary>
+    /// <summary>Link do Map Google: wklejony, potem pinezka ze współrzędnych, a na końcu wyszukiwanie po nazwie i adresie.</summary>
     public static string MapsLink(Hotel h)
     {
+        const string search = "https://www.google.com/maps/search/?api=1&query=";
         if (!string.IsNullOrWhiteSpace(h.MapsUrl)) return h.MapsUrl;
+        if (h is { Latitude: { } lat, Longitude: { } lon })
+            return search + lat.ToString("0.######", CultureInfo.InvariantCulture) + "%2C" + lon.ToString("0.######", CultureInfo.InvariantCulture);
         var query = string.Join(", ", new[] { h.Name.Trim(), FullAddress(h) }.Where(x => x.Length > 0));
-        var link = "https://www.google.com/maps/search/?api=1&query=" + Uri.EscapeDataString(query);
-        return string.IsNullOrWhiteSpace(h.GooglePlaceId) ? link : link + "&query_place_id=" + Uri.EscapeDataString(h.GooglePlaceId);
+        return search + Uri.EscapeDataString(query);
     }
 
     public static string ShortDate(DateOnly d) => $"{d:dd.MM} ({Days[(int)d.DayOfWeek]})";

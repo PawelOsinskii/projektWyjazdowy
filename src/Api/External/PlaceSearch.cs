@@ -1,120 +1,66 @@
 using System.Net;
-using System.Net.Http.Json;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using Microsoft.Extensions.Options;
 
 namespace Api.External;
 
-public record PlaceInfo(string PlaceId, string Name, string Address, string City, string? MapsUrl, bool HasPhoto);
-
-public record PlacePhoto(byte[] Bytes, string ContentType);
+public record PlaceInfo(string Name, string Address, string City, double Latitude, double Longitude);
 
 public interface IPlaceSearch
 {
+    /// <summary>Miejsca pasujące do tekstu (nazwa i/lub adres hotelu, np. skopiowane z Bookinga).</summary>
     Task<IReadOnlyList<PlaceInfo>> Search(string query, CancellationToken ct = default);
-    /// <summary>Miniaturka miejsca pobierana na bieżąco (regulamin Google nie pozwala jej zapisywać). null – brak zdjęcia.</summary>
-    Task<PlacePhoto?> Photo(string placeId, CancellationToken ct = default);
 }
 
-public class GooglePlacesOptions
+public class GeoapifyOptions
 {
-    /// <summary>Klucz Google Maps Platform z włączonym Places API (New) (user-secrets: GooglePlaces:ApiKey).</summary>
+    /// <summary>Klucz Geoapify, darmowy bez karty (user-secrets: Geoapify:ApiKey).</summary>
     public string? ApiKey { get; set; }
 }
 
-public static partial class PlaceIds
+/// <summary>Geoapify Geocoding API (dane OpenStreetMap): adres i współrzędne. Darmowe do 3000 zapytań dziennie.</summary>
+public class GeoapifyPlaceSearch(HttpClient http, IOptions<GeoapifyOptions> options) : IPlaceSearch
 {
-    [GeneratedRegex("^[A-Za-z0-9_-]{10,300}$")]
-    public static partial Regex Pattern();
-}
-
-/// <summary>Google Places API (New): Text Search + Place Photos.</summary>
-public class GooglePlaceSearch(HttpClient http, IOptions<GooglePlacesOptions> options) : IPlaceSearch
-{
-    const string Base = "https://places.googleapis.com/v1/";
-    const string SearchFields = "places.id,places.displayName,places.formattedAddress,places.googleMapsUri,places.photos,places.addressComponents";
-
-    string Key => string.IsNullOrWhiteSpace(options.Value.ApiKey)
-        ? throw new ExternalServiceException("Wyszukiwanie hoteli nie jest skonfigurowane (brak klucza Google Places). Wpisz hotel ręcznie.", notConfigured: true)
-        : options.Value.ApiKey;
-
     public async Task<IReadOnlyList<PlaceInfo>> Search(string query, CancellationToken ct = default)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, Base + "places:searchText")
-        {
-            Content = JsonContent.Create(new { textQuery = query, languageCode = "pl", maxResultCount = 5 }),
-        };
-        request.Headers.Add("X-Goog-Api-Key", Key);
-        request.Headers.Add("X-Goog-FieldMask", SearchFields);
-        using var json = await Send(request, ct);
-        return json is null ? [] : Parse(json.RootElement);
-    }
+        var key = options.Value.ApiKey;
+        if (string.IsNullOrWhiteSpace(key))
+            throw new ExternalServiceException("Wyszukiwanie hoteli nie jest skonfigurowane (brak klucza Geoapify). Wpisz hotel ręcznie.", notConfigured: true);
 
-    public async Task<PlacePhoto?> Photo(string placeId, CancellationToken ct = default)
-    {
-        using var details = new HttpRequestMessage(HttpMethod.Get, Base + "places/" + placeId);
-        details.Headers.Add("X-Goog-Api-Key", Key);
-        details.Headers.Add("X-Goog-FieldMask", "photos");
-        using var json = await Send(details, ct);
-        var photos = json?.RootElement.Get("photos");
-        if (photos is not { ValueKind: JsonValueKind.Array } list || list.GetArrayLength() == 0) return null;
-        var name = list[0].Str("name");
-        if (name is null) return null;
-
-        using var media = new HttpRequestMessage(HttpMethod.Get, Base + name + "/media?maxWidthPx=480&maxHeightPx=320");
-        media.Headers.Add("X-Goog-Api-Key", Key);
-        try
-        {
-            using var response = await http.SendAsync(media, ct);
-            if (!response.IsSuccessStatusCode) return null;
-            return new PlacePhoto(await response.Content.ReadAsByteArrayAsync(ct),
-                response.Content.Headers.ContentType?.MediaType ?? "image/jpeg");
-        }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { return null; }
-    }
-
-    async Task<JsonDocument?> Send(HttpRequestMessage request, CancellationToken ct)
-    {
+        // Klucz musi być w adresie (tak działa Geoapify); logi HttpClient są wyciszone w appsettings.json.
+        var url = "https://api.geoapify.com/v1/geocode/search?format=json&lang=pl&limit=5&text=" +
+                  Uri.EscapeDataString(query) + "&apiKey=" + Uri.EscapeDataString(key);
         HttpResponseMessage response;
-        try { response = await http.SendAsync(request, ct); }
+        try { response = await http.GetAsync(url, ct); }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
-        { throw new ExternalServiceException("Google nie odpowiada. Spróbuj później albo wpisz hotel ręcznie."); }
+        { throw new ExternalServiceException("Wyszukiwarka adresów nie odpowiada. Spróbuj później albo wpisz hotel ręcznie."); }
+
         using (response)
         {
-            if (response.StatusCode == HttpStatusCode.NotFound) return null;
             if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
-                throw new ExternalServiceException("Klucz Google Places jest nieprawidłowy albo Places API (New) nie jest włączone.");
+                throw new ExternalServiceException("Klucz Geoapify jest nieprawidłowy.");
             if (response.StatusCode == HttpStatusCode.TooManyRequests)
-                throw new ExternalServiceException("Przekroczony limit zapytań Google. Spróbuj później.");
+                throw new ExternalServiceException("Wyczerpany dzienny limit Geoapify. Spróbuj jutro albo wpisz hotel ręcznie.");
             if (!response.IsSuccessStatusCode)
-                throw new ExternalServiceException("Google zwrócił błąd. Spróbuj później albo wpisz hotel ręcznie.");
-            return await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
+                throw new ExternalServiceException("Wyszukiwarka adresów zwróciła błąd. Spróbuj później albo wpisz hotel ręcznie.");
+            using var json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
+            return Parse(json.RootElement);
         }
     }
 
     public static IReadOnlyList<PlaceInfo> Parse(JsonElement root)
     {
-        if (root.Get("places") is not { ValueKind: JsonValueKind.Array } places) return [];
-        return places.EnumerateArray()
-            .Where(p => p.Str("id") is { } id && PlaceIds.Pattern().IsMatch(id))
-            .Select(p => new PlaceInfo(
-                PlaceId: p.Str("id")!,
-                Name: p.Get("displayName").Str("text") ?? "",
-                Address: p.Str("formattedAddress") ?? "",
-                City: City(p.Get("addressComponents")),
-                MapsUrl: p.Str("googleMapsUri"),
-                HasPhoto: p.Get("photos") is { ValueKind: JsonValueKind.Array } ph && ph.GetArrayLength() > 0))
-            .ToList();
-    }
-
-    static string City(JsonElement components)
-    {
-        if (components.ValueKind != JsonValueKind.Array) return "";
-        foreach (var type in new[] { "locality", "postal_town", "administrative_area_level_3" })
-            foreach (var c in components.EnumerateArray())
-                if (c.Get("types") is { ValueKind: JsonValueKind.Array } types && types.EnumerateArray().Any(t => t.GetString() == type))
-                    return c.Str("longText") ?? "";
-        return "";
+        if (root.Get("results") is not { ValueKind: JsonValueKind.Array } results) return [];
+        var list = new List<PlaceInfo>();
+        foreach (var r in results.EnumerateArray())
+        {
+            if (r.Get("lat") is not { ValueKind: JsonValueKind.Number } lat || r.Get("lon") is not { ValueKind: JsonValueKind.Number } lon) continue;
+            var line1 = r.Str("address_line1") ?? "";
+            var name = r.Str("name") ?? "";
+            // Gdy wynik ma nazwę (np. hotel), address_line1 to zwykle ta nazwa – adres jest wtedy w address_line2.
+            var address = name.Length > 0 && line1 == name ? r.Str("address_line2") ?? "" : r.Str("formatted") ?? line1;
+            list.Add(new PlaceInfo(name, address, r.Str("city") ?? r.Str("town") ?? r.Str("village") ?? "", lat.GetDouble(), lon.GetDouble()));
+        }
+        return list;
     }
 }

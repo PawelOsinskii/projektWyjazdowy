@@ -121,16 +121,15 @@ public class PlanApiTests(ApiFactory api)
     public async Task Add_edit_delete_hotel()
     {
         var t = await c.CreateTrip();
-        var input = new HotelInput("Hotel Alpenhof", "Dorfstraße 1", "Zell am See", Day, Day.AddDays(7), FakePlaceSearch.PlaceId, null);
+        var input = new HotelInput("Hotel Alpenhof", "Dorfstraße 1", "Zell am See", Day, Day.AddDays(7), 47.3239512, 12.7962501, null);
         var h = (await c.PostAsJsonAsync($"/api/trips/{t.Id}/hotels", input).Ok<TripDetails>()).Hotels.Single();
         Assert.Equal("Dorfstraße 1, Zell am See", h.FullAddress);
-        Assert.Contains("query_place_id=" + FakePlaceSearch.PlaceId, h.MapsLink);
-        Assert.Equal($"/api/places/{FakePlaceSearch.PlaceId}/photo", h.PhotoUrl);
+        Assert.Equal((47.3239512, 12.7962501), (h.Latitude!.Value, h.Longitude!.Value));
+        Assert.EndsWith("query=47.323951%2C12.79625", h.MapsLink);
 
         var d = await c.PutAsJsonAsync($"/api/trips/{t.Id}/hotels/{h.Id}",
-            input with { MapsUrl = "https://maps.app.goo.gl/abc", GooglePlaceId = null }).Ok<TripDetails>();
+            input with { MapsUrl = "https://maps.app.goo.gl/abc" }).Ok<TripDetails>();
         Assert.Equal("https://maps.app.goo.gl/abc", d.Hotels.Single().MapsLink);
-        Assert.Null(d.Hotels.Single().PhotoUrl);
 
         d = await c.DeleteAsync($"/api/trips/{t.Id}/hotels/{h.Id}").Ok<TripDetails>();
         Assert.Empty(d.Hotels);
@@ -141,11 +140,12 @@ public class PlanApiTests(ApiFactory api)
     {
         var t = await c.CreateTrip();
         var url = $"/api/trips/{t.Id}/hotels";
-        var ok = new HotelInput("Hotel", "", "", null, null, null, null);
+        var ok = new HotelInput("Hotel", "", "", null, null, null, null, null);
         await c.PostAsJsonAsync(url, ok with { Name = "" }).Invalid("name");
         await c.PostAsJsonAsync(url, ok with { CheckIn = Day, CheckOut = Day.AddDays(-1) }).Invalid("checkOut");
         await c.PostAsJsonAsync(url, ok with { MapsUrl = "javascript:alert(1)" }).Invalid("mapsUrl");
-        await c.PostAsJsonAsync(url, ok with { GooglePlaceId = "../../etc" }).Invalid("googlePlaceId");
+        await c.PostAsJsonAsync(url, ok with { Latitude = 50 }).Invalid("latitude");
+        await c.PostAsJsonAsync(url, ok with { Latitude = 91, Longitude = 0 }).Invalid("latitude");
     }
 
     // --- Wiadomość ---
@@ -192,22 +192,19 @@ public class PlanApiTests(ApiFactory api)
     // --- Wyszukiwanie hotelu ---
 
     [Fact]
-    public async Task Place_search_and_photo()
+    public async Task Place_search_returns_address_coordinates_and_pin_link()
     {
         var found = await c.PostAsJsonAsync("/api/places/search", new PlaceSearchInput("Hotel Alpenhof Zell am See")).Ok<List<PlaceDto>>();
         var p = found.Single();
-        Assert.Equal(("Hotel Alpenhof", "Zell am See"), (p.Name, p.City));
-        var photo = await c.GetAsync(p.PhotoUrl);
-        Assert.Equal("image/jpeg", photo.Content.Headers.ContentType?.MediaType);
-        Assert.Equal(FakePlaceSearch.Jpeg, await photo.Content.ReadAsByteArrayAsync());
-        Assert.Contains("private", photo.Headers.CacheControl?.ToString());
+        Assert.Equal(("Hotel Alpenhof", "Zell am See", 47.3239512), (p.Name, p.City, p.Latitude));
+        Assert.EndsWith("query=47.323951%2C12.79625", p.MapsLink);
     }
 
     [Fact]
-    public async Task Place_search_empty_and_invalid()
+    public async Task Place_search_empty_invalid_and_errors()
     {
         Assert.Empty(await c.PostAsJsonAsync("/api/places/search", new PlaceSearchInput("brak")).Ok<List<PlaceDto>>());
         await c.PostAsJsonAsync("/api/places/search", new PlaceSearchInput(" ")).Invalid("query");
-        await c.GetAsync("/api/places/ChIJ_nieznane_000/photo").Fails(HttpStatusCode.NotFound);
+        Assert.Contains("limit", await c.PostAsJsonAsync("/api/places/search", new PlaceSearchInput("limit")).Fails(HttpStatusCode.BadGateway));
     }
 }

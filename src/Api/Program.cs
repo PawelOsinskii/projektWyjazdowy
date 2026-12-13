@@ -7,11 +7,11 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddDbContext<Db>(o => o.UseNpgsql(builder.Configuration.GetConnectionString("Db")));
 builder.Services.AddProblemDetails();
 
-// Usługi zewnętrzne; klucze w user-secrets (dotnet user-secrets set "AeroDataBox:ApiKey" "...", "GooglePlaces:ApiKey").
+// Usługi zewnętrzne; klucze w user-secrets (dotnet user-secrets set "AeroDataBox:ApiKey" "...", "Geoapify:ApiKey").
 builder.Services.Configure<AeroDataBoxOptions>(builder.Configuration.GetSection("AeroDataBox"));
-builder.Services.Configure<GooglePlacesOptions>(builder.Configuration.GetSection("GooglePlaces"));
+builder.Services.Configure<GeoapifyOptions>(builder.Configuration.GetSection("Geoapify"));
 builder.Services.AddHttpClient<IFlightLookup, AeroDataBoxFlightLookup>(c => c.Timeout = TimeSpan.FromSeconds(15));
-builder.Services.AddHttpClient<IPlaceSearch, GooglePlaceSearch>(c => c.Timeout = TimeSpan.FromSeconds(15));
+builder.Services.AddHttpClient<IPlaceSearch, GeoapifyPlaceSearch>(c => c.Timeout = TimeSpan.FromSeconds(15));
 var app = builder.Build();
 
 using (var scope = app.Services.CreateScope())

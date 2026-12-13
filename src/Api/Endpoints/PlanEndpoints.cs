@@ -118,21 +118,8 @@ public static partial class PlanEndpoints
             try
             {
                 var found = await places.Search(n.Query!.Trim(), ct);
-                return Results.Ok(found.Select(p => new PlaceDto(p.PlaceId, p.Name, p.Address, p.City, p.MapsUrl,
-                    p.HasPhoto ? $"/api/places/{p.PlaceId}/photo" : null)));
-            }
-            catch (ExternalServiceException e) { return e.ToProblem(); }
-        });
-
-        app.MapGet("/api/places/{placeId}/photo", async (string placeId, IPlaceSearch places, HttpContext http, CancellationToken ct) =>
-        {
-            if (!PlaceIds.Pattern().IsMatch(placeId)) return Validation.NotFound("zdjęcie");
-            try
-            {
-                if (await places.Photo(placeId, ct) is not { } photo) return Validation.NotFound("zdjęcie");
-                // Zdjęcie tylko w pamięci przeglądarki (nie zapisujemy go na serwerze – regulamin Google).
-                http.Response.Headers.CacheControl = "private, max-age=86400";
-                return Results.File(photo.Bytes, photo.ContentType);
+                return Results.Ok(found.Select(p => new PlaceDto(p.Name, p.Address, p.City, p.Latitude, p.Longitude,
+                    TripPlan.MapsLink(new Hotel { Latitude = p.Latitude, Longitude = p.Longitude }))));
             }
             catch (ExternalServiceException e) { return e.ToProblem(); }
         });
@@ -179,8 +166,8 @@ public static partial class PlanEndpoints
         var url = Clean(n.MapsUrl);
         if (url.Length > 0 && (url.Length > 1000 || !Uri.TryCreate(url, UriKind.Absolute, out var u) || u.Scheme is not ("http" or "https")))
             v.Error("mapsUrl", "Wklej pełny link zaczynający się od https://");
-        if (Clean(n.GooglePlaceId) is { Length: > 0 } id && !PlaceIds.Pattern().IsMatch(id))
-            v.Error("googlePlaceId", "Niepoprawny identyfikator miejsca Google.");
+        if (n.Latitude.HasValue != n.Longitude.HasValue || n.Latitude is < -90 or > 90 || n.Longitude is < -180 or > 180)
+            v.Error("latitude", "Niepoprawne współrzędne.");
         return v;
     }
 
@@ -191,7 +178,8 @@ public static partial class PlanEndpoints
         h.City = Clean(n.City);
         h.CheckIn = n.CheckIn;
         h.CheckOut = n.CheckOut;
-        h.GooglePlaceId = Clean(n.GooglePlaceId) is { Length: > 0 } id ? id : null;
+        h.Latitude = n.Latitude;
+        h.Longitude = n.Longitude;
         h.MapsUrl = Clean(n.MapsUrl) is { Length: > 0 } url ? url : null;
     }
 }

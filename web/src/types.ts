@@ -69,13 +69,14 @@ export type HotelFields = {
   city: string
   checkIn: string | null
   checkOut: string | null
-  googlePlaceId: string | null
+  latitude: number | null
+  longitude: number | null
   mapsUrl: string | null
 }
 
-export type Hotel = HotelFields & { id: string; fullAddress: string; mapsLink: string; photoUrl: string | null }
+export type Hotel = HotelFields & { id: string; fullAddress: string; mapsLink: string }
 
-export type Place = { placeId: string; name: string; address: string; city: string; mapsUrl: string | null; photoUrl: string | null }
+export type Place = { name: string; address: string; city: string; latitude: number; longitude: number; mapsLink: string }
 
 export type TripDetails = {
   id: string

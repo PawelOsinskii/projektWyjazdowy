@@ -27,8 +27,9 @@ public class Hotel
     public string City { get; set; } = "";
     public DateOnly? CheckIn { get; set; }
     public DateOnly? CheckOut { get; set; }
-    /// <summary>Identyfikator miejsca w Google (jedyna dana z Google, którą wolno przechowywać na stałe).</summary>
-    public string? GooglePlaceId { get; set; }
-    /// <summary>Link do profilu w Mapach Google (z wyszukiwania albo wklejony).</summary>
+    /// <summary>Współrzędne z wyszukiwania (Geoapify) – dokładna pinezka w Mapach.</summary>
+    public double? Latitude { get; set; }
+    public double? Longitude { get; set; }
+    /// <summary>Wklejony link do Map Google (ma pierwszeństwo przed współrzędnymi).</summary>
     public string? MapsUrl { get; set; }
 }

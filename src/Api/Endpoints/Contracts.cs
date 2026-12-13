@@ -19,7 +19,7 @@ public record FlightInput(string? Number, string? Airline, string? FromCode, str
 public record FlightLookupInput(string? Number, DateOnly? Date);
 
 public record HotelInput(string? Name, string? Address, string? City, DateOnly? CheckIn, DateOnly? CheckOut,
-    string? GooglePlaceId, string? MapsUrl);
+    double? Latitude, double? Longitude, string? MapsUrl);
 
 public record PlaceSearchInput(string? Query);
 
@@ -55,8 +55,7 @@ public record TripDetails(Guid Id, string Name, bool Organized, int PlannedPayer
             TripPlan.FlightTime(f), TripPlan.Route(f), TripPlan.FlightLink(f),
             TripPlan.Passengers(t, f).Select(p => p.FullName))),
         TripPlan.SortedHotels(t).Select(h => new HotelDto(h.Id, h.Name, h.Address, h.City, h.CheckIn, h.CheckOut,
-            h.GooglePlaceId, h.MapsUrl, TripPlan.FullAddress(h), TripPlan.MapsLink(h),
-            h.GooglePlaceId is null ? null : $"/api/places/{h.GooglePlaceId}/photo")));
+            h.Latitude, h.Longitude, h.MapsUrl, TripPlan.FullAddress(h), TripPlan.MapsLink(h))));
 }
 
 public record CostDto(Guid Id, Guid CategoryId, string CategoryName, string Name, decimal Amount, bool InEur,
@@ -71,9 +70,10 @@ public record FlightDto(Guid Id, string Number, string Airline, string FromCode,
     string TimeText, string RouteText, string Link, IEnumerable<string> Passengers);
 
 public record HotelDto(Guid Id, string Name, string Address, string City, DateOnly? CheckIn, DateOnly? CheckOut,
-    string? GooglePlaceId, string? MapsUrl, string FullAddress, string MapsLink, string? PhotoUrl);
+    double? Latitude, double? Longitude, string? MapsUrl, string FullAddress, string MapsLink);
 
-public record PlaceDto(string PlaceId, string Name, string Address, string City, string? MapsUrl, string? PhotoUrl);
+/// <summary>Wynik wyszukiwania z linkiem do pinezki (do sprawdzenia przed wyborem).</summary>
+public record PlaceDto(string Name, string Address, string City, double Latitude, double Longitude, string MapsLink);
 
 public record MessageDto(string Text);
 

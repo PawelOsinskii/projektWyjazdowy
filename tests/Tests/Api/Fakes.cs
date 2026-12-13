@@ -18,17 +18,13 @@ public class FakeFlightLookup : IFlightLookup
         };
 }
 
-/// <summary>Podróbka Google Places: „Alpenhof” – jedno miejsce ze zdjęciem; „brak” – nic.</summary>
+/// <summary>Podróbka Geoapify: „Alpenhof” – jedno miejsce; „limit” – wyczerpany limit; inne – nic.</summary>
 public class FakePlaceSearch : IPlaceSearch
 {
-    public const string PlaceId = "ChIJ_alpenhof_123";
-    public static readonly byte[] Jpeg = [0xFF, 0xD8, 0xFF, 0xD9];
-
     public Task<IReadOnlyList<PlaceInfo>> Search(string query, CancellationToken ct = default) =>
-        Task.FromResult<IReadOnlyList<PlaceInfo>>(query.Contains("Alpenhof")
-            ? [new(PlaceId, "Hotel Alpenhof", "Dorfstraße 1, 5700 Zell am See, Austria", "Zell am See", "https://maps.google.com/?cid=1", true)]
-            : []);
-
-    public Task<PlacePhoto?> Photo(string placeId, CancellationToken ct = default) =>
-        Task.FromResult(placeId == PlaceId ? new PlacePhoto(Jpeg, "image/jpeg") : null);
+        query.Contains("limit")
+            ? throw new ExternalServiceException("Wyczerpany dzienny limit Geoapify.")
+            : Task.FromResult<IReadOnlyList<PlaceInfo>>(query.Contains("Alpenhof")
+                ? [new("Hotel Alpenhof", "Dorfstraße 1, 5700 Zell am See, Austria", "Zell am See", 47.3239512, 12.7962501)]
+                : []);
 }

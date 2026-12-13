@@ -46,8 +46,9 @@ Używana na komputerze i w przeglądarce telefonu, często w podróży przy sła
 4. Szczegóły wyjazdu: loty (numer, trasa, data i godzina) i kilka hoteli (nazwa, miasto, adres, link do Map Google).
 5. Kopiowanie na WhatsAppa: loty (przy każdym imiona i nazwiska lecących uczestników), hotele oraz cena od osoby.
    Nigdy kosztów, zysku, wpłat ani kwot uczestników.
-6. Loty pobierane po numerze i dacie (AeroDataBox), hotele wyszukiwane w Google Places (miniaturka i link do Map).
-   Klucze tylko w user-secrets. Zawsze możliwe wpisanie ręczne. Zdjęć z Google nie zapisujemy (regulamin) – tylko place ID.
+6. Loty pobierane po numerze i dacie (AeroDataBox, darmowy plan), hotele wyszukiwane w Geoapify (adres i współrzędne
+   = dokładna pinezka w Mapach Google; bez miniaturek). Tylko darmowe usługi bez podpinania karty.
+   Klucze tylko w user-secrets. Zawsze możliwe wpisanie ręczne.
 
 ## Kolejność prac
 1. Migracje EF zamiast `EnsureCreated` (lokalna baza ma tylko dane testowe – można ją wyczyścić).

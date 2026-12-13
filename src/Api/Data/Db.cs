@@ -39,7 +39,6 @@ public class Db(DbContextOptions<Db> options) : DbContext(options)
             e.Property(x => x.Name).HasMaxLength(200);
             e.Property(x => x.Address).HasMaxLength(300);
             e.Property(x => x.City).HasMaxLength(100);
-            e.Property(x => x.GooglePlaceId).HasMaxLength(300);
             e.Property(x => x.MapsUrl).HasMaxLength(1000);
         });
         b.Entity<Cost>(e =>

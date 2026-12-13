@@ -109,10 +109,24 @@ public class TripPlanTests
     }
 
     [Fact]
-    public void Maps_link_searches_by_name_address_and_place_id()
+    public void Maps_link_searches_by_name_and_address()
     {
-        var link = TripPlan.MapsLink(new Hotel { Name = "Hotel Żółw", Address = "ul. Długa 5", City = "Gdańsk", GooglePlaceId = "ChIJabc" });
-        Assert.Equal("https://www.google.com/maps/search/?api=1&query=Hotel%20%C5%BB%C3%B3%C5%82w%2C%20ul.%20D%C5%82uga%205%2C%20Gda%C5%84sk&query_place_id=ChIJabc", link);
+        var link = TripPlan.MapsLink(new Hotel { Name = "Hotel Żółw", Address = "ul. Długa 5", City = "Gdańsk" });
+        Assert.Equal("https://www.google.com/maps/search/?api=1&query=Hotel%20%C5%BB%C3%B3%C5%82w%2C%20ul.%20D%C5%82uga%205%2C%20Gda%C5%84sk", link);
+    }
+
+    [Fact]
+    public void Maps_link_uses_coordinates_for_exact_pin()
+    {
+        var link = TripPlan.MapsLink(new Hotel { Name = "Alpenhof", Latitude = 47.3239512, Longitude = 12.7962501 });
+        Assert.Equal("https://www.google.com/maps/search/?api=1&query=47.323951%2C12.79625", link);
+    }
+
+    [Fact]
+    public void Pasted_maps_link_wins_over_coordinates()
+    {
+        var link = TripPlan.MapsLink(new Hotel { Latitude = 1, Longitude = 2, MapsUrl = "https://maps.app.goo.gl/x" });
+        Assert.Equal("https://maps.app.goo.gl/x", link);
     }
 
     [Fact]

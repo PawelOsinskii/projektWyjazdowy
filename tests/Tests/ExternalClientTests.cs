@@ -77,35 +77,46 @@ public class ExternalClientTests
         Assert.Null(f.ArrivalTime);
     }
 
-    const string PlacesSample = """
-    { "places": [{
-        "id": "ChIJ_alpenhof_123", "displayName": { "text": "Hotel Alpenhof", "languageCode": "de" },
-        "formattedAddress": "Dorfstraße 1, 5700 Zell am See, Austria",
-        "googleMapsUri": "https://maps.google.com/?cid=1",
-        "addressComponents": [ { "longText": "5700", "types": ["postal_code"] }, { "longText": "Zell am See", "types": ["locality", "political"] } ],
-        "photos": [ { "name": "places/ChIJ_alpenhof_123/photos/abc" } ]
-      }, { "id": "zly/id", "displayName": { "text": "Odrzucony" } }] }
+    const string GeoapifySample = """
+    { "results": [
+        { "name": "Hotel Alpenhof", "address_line1": "Hotel Alpenhof", "address_line2": "Dorfstraße 1, 5700 Zell am See, Austria",
+          "formatted": "Hotel Alpenhof, Dorfstraße 1, 5700 Zell am See, Austria", "city": "Zell am See", "lat": 47.3239512, "lon": 12.7962501 },
+        { "address_line1": "ul. Długa 5", "formatted": "ul. Długa 5, 80-831 Gdańsk, Polska", "city": "Gdańsk", "lat": 54.348, "lon": 18.653 },
+        { "name": "Bez współrzędnych" }
+    ] }
     """;
 
-    [Fact]
-    public async Task Google_text_search_request_and_parsing()
-    {
-        var stub = new Stub(HttpStatusCode.OK, PlacesSample);
-        var places = new GooglePlaceSearch(new HttpClient(stub), Options.Create(new GooglePlacesOptions { ApiKey = "g" }));
-        var p = (await places.Search("Alpenhof")).Single();
+    static GeoapifyPlaceSearch Places(Stub stub, string? key = "geo") =>
+        new(new HttpClient(stub), Options.Create(new GeoapifyOptions { ApiKey = key }));
 
-        var r = stub.Requests.Single();
-        Assert.Equal("https://places.googleapis.com/v1/places:searchText", r.RequestUri!.ToString());
-        Assert.Equal("g", r.Headers.GetValues("X-Goog-Api-Key").Single());
-        Assert.Contains("places.photos", r.Headers.GetValues("X-Goog-FieldMask").Single());
-        Assert.Equal(new PlaceInfo("ChIJ_alpenhof_123", "Hotel Alpenhof", "Dorfstraße 1, 5700 Zell am See, Austria", "Zell am See",
-            "https://maps.google.com/?cid=1", true), p);
+    [Fact]
+    public async Task Geoapify_request_and_parsing()
+    {
+        var stub = new Stub(HttpStatusCode.OK, GeoapifySample);
+        var found = await Places(stub).Search("Hotel Alpenhof, Zell am See");
+
+        var url = stub.Requests.Single().RequestUri!.AbsoluteUri;
+        Assert.StartsWith("https://api.geoapify.com/v1/geocode/search?", url);
+        Assert.Contains("text=Hotel%20Alpenhof%2C%20Zell%20am%20See", url);
+        Assert.Contains("apiKey=geo", url);
+        Assert.Equal(
+        [
+            new PlaceInfo("Hotel Alpenhof", "Dorfstraße 1, 5700 Zell am See, Austria", "Zell am See", 47.3239512, 12.7962501),
+            new PlaceInfo("", "ul. Długa 5, 80-831 Gdańsk, Polska", "Gdańsk", 54.348, 18.653),
+        ], found);
     }
 
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized, "nieprawidłowy")]
+    [InlineData(HttpStatusCode.TooManyRequests, "limit")]
+    public async Task Geoapify_errors_have_polish_messages(HttpStatusCode status, string fragment) =>
+        Assert.Contains(fragment, (await Assert.ThrowsAsync<ExternalServiceException>(() => Places(new Stub(status)).Search("x"))).Message);
+
     [Fact]
-    public async Task Google_without_key_is_not_configured()
+    public async Task Geoapify_without_key_is_not_configured()
     {
-        var places = new GooglePlaceSearch(new HttpClient(new Stub(HttpStatusCode.OK)), Options.Create(new GooglePlacesOptions()));
-        Assert.True((await Assert.ThrowsAsync<ExternalServiceException>(() => places.Search("x"))).NotConfigured);
+        var stub = new Stub(HttpStatusCode.OK);
+        Assert.True((await Assert.ThrowsAsync<ExternalServiceException>(() => Places(stub, key: " ").Search("x"))).NotConfigured);
+        Assert.Empty(stub.Requests);
     }
 }
