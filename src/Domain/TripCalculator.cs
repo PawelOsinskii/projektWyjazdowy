@@ -30,11 +30,17 @@ public static class TripCalculator
 {
     static readonly StringComparer Polish = StringComparer.Create(new CultureInfo("pl-PL"), ignoreCase: true);
 
-    /// <summary>Płacący = max(planowana liczba płacących, liczba uczestników na liście).</summary>
-    public static int Payers(Trip t) => Math.Max(t.PlannedPayers, t.Organized ? t.Participants.Count : 0);
+    /// <summary>Płacący = max(planowana liczba płacących, liczba płacących uczestników na liście).</summary>
+    public static int Payers(Trip t) => Math.Max(t.PlannedPayers, t.Organized ? ListedPayers(t) : 0);
+
+    /// <summary>Uczestnicy na liście, którzy płacą (bez organizatorów i ich rodziny).</summary>
+    public static int ListedPayers(Trip t) => t.Participants.Count(p => !p.Organizer);
+
+    /// <summary>Organizatorzy = max(liczba z ustawień, organizatorzy na liście uczestników).</summary>
+    public static int Organizers(Trip t) => t.Organized ? Math.Max(t.Organizers, t.Participants.Count(p => p.Organizer)) : 0;
 
     /// <summary>Wszystkie osoby: płacący + organizatorzy (ci jadą, ale nie płacą).</summary>
-    public static int People(Trip t) => Payers(t) + (t.Organized ? t.Organizers : 0);
+    public static int People(Trip t) => Payers(t) + Organizers(t);
 
     /// <summary>Kwota kosztu w złotych za jedną sztukę (waluta po kursie wyjazdu, zaokrąglone do grosza; bez kursu – 0).</summary>
     public static decimal UnitPln(Cost c, Trip t) => ToPln(c.Amount, c.Currency, t);
@@ -91,7 +97,7 @@ public static class TripCalculator
     /// <summary>Uczestnik: kwota indywidualna albo cena od osoby; do zapłaty nigdy poniżej zera.</summary>
     public static ParticipantBalance Balance(Participant p, Trip t)
     {
-        var due = p.AmountDue ?? t.PricePerPerson;
+        var due = p.Organizer ? 0 : p.AmountDue ?? t.PricePerPerson;
         var paid = p.Payments.Sum(x => x.Amount);
         return new(due, paid, Math.Max(0, due - paid));
     }
@@ -108,7 +114,7 @@ public static class TripCalculator
             return new(payers, People(t), total, perPayer, 0, 0, 0, 0, 0, 0, costsPaid, costsToPay);
 
         // Miejsca jeszcze bez nazwiska liczone są po cenie od osoby.
-        var unlisted = (payers - t.Participants.Count) * t.PricePerPerson;
+        var unlisted = (payers - ListedPayers(t)) * t.PricePerPerson;
         var balances = t.Participants.Select(p => Balance(p, t)).ToList();
         var expected = unlisted + balances.Sum(b => b.Due);
         var paid = balances.Sum(b => b.Paid);

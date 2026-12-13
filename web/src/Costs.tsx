@@ -311,6 +311,7 @@ function CostForm(props: Props & { cost?: Cost; onClose: () => void }) {
   const [amount, setAmount] = useState(amountText(cost?.amount))
   const [currency, setCurrency] = useState(cost?.currency ?? 'PLN')
   const [perPerson, setPerPerson] = useState(cost?.perPerson ?? false)
+  const fromHotel = !!cost?.hotelId
   const [dueDate, setDueDate] = useState(cost?.dueDate ?? '')
   const [autoPay, setAutoPay] = useState(cost?.autoPay ?? false)
   const s = useSubmit()
@@ -359,6 +360,8 @@ function CostForm(props: Props & { cost?: Cost; onClose: () => void }) {
         </div>
       )}
 
+      {fromHotel && <p className="hint">🏨 Koszt z ceny hotelu – nazwę, kwotę i walutę zmienisz w zakładce „Loty i noclegi”.</p>}
+      {!fromHotel && <>
       <Field label="Nazwa (opcjonalnie)" error={s.field('name')} hint="puste = nazwa rodzaju">
         <input value={name} onChange={e => setName(e.target.value)} placeholder="np. Lot dla Andrzeja" />
       </Field>
@@ -373,6 +376,7 @@ function CostForm(props: Props & { cost?: Cost; onClose: () => void }) {
 
       <Segmented label="Liczony" value={perPerson} onChange={setPerPerson}
         options={[[false, 'Za grupę'], [true, `Za osobę (×${trip.summary.people})`]]} />
+      </>}
 
       <Field label={autoPay ? 'Dzień pobrania z karty' : 'Termin płatności (opcjonalnie)'} error={s.field('dueDate')}
         hint={autoPay ? 'karta pobierze resztę – po tym dniu potwierdzisz „Opłatę pobrano”' : undefined}>
@@ -385,7 +389,7 @@ function CostForm(props: Props & { cost?: Cost; onClose: () => void }) {
 
       <FormError error={s.error} />
       <div className="actions">
-        {cost && (
+        {cost && !fromHotel && (
           <button type="button" className="danger" disabled={s.busy}
             onClick={() => confirm(`Usunąć koszt „${cost.name}”?`) &&
               s.run(async () => { props.onTrip(await api.deleteCost(trip.id, cost.id)); props.onClose() })}>

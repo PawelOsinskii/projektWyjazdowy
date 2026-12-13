@@ -70,6 +70,8 @@ public class Cost
     public DateOnly? DueDate { get; set; }
     /// <summary>Płatność automatyczna (np. karta przypisana do rezerwacji) – pobierze resztę w dniu <see cref="DueDate"/>.</summary>
     public bool AutoPay { get; set; }
+    /// <summary>Koszt utworzony z ceny hotelu – kwotę i walutę zmienia się w hotelu.</summary>
+    public Guid? HotelId { get; set; }
 }
 
 /// <summary>Wpłata na koszt (hotel, przewoźnik…): kwota w walucie kosztu i ile faktycznie zapłacono w złotych.</summary>
@@ -96,6 +98,8 @@ public class Participant
     public string FullName { get; set; } = "";
     /// <summary>Indywidualna kwota; null – obowiązuje cena od osoby wyjazdu.</summary>
     public decimal? AmountDue { get; set; }
+    /// <summary>Organizator albo jego rodzina: jedzie, ale nigdy nie płaci (do zapłaty 0, nie liczy się do płacących).</summary>
+    public bool Organizer { get; set; }
     public List<Payment> Payments { get; set; } = [];
     /// <summary>Loty wyjazdu, którymi leci uczestnik (może mieć kilka, np. dolot z innego miasta).</summary>
     public List<Flight> Flights { get; set; } = [];

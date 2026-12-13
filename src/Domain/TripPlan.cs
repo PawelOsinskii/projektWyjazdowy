@@ -136,6 +136,13 @@ public static class TripPlan
                 var address = FullAddress(h);
                 if (address.Length > 0) sb.AppendLine(address);
                 sb.AppendLine(MapsLink(h));
+                // Pokoje z osobami (bez cen).
+                foreach (var r in Hotels.SortedRooms(h))
+                {
+                    var people = r.Participants.Select(x => x.FullName).Order(StringComparer.Create(new System.Globalization.CultureInfo("pl-PL"), true));
+                    var desc = r.Description.Length > 0 ? $", {r.Description}" : "";
+                    sb.AppendLine($"   🛏 {r.Name} ({r.Beds}-os.{desc}): {(r.Participants.Count > 0 ? string.Join(", ", people) : "—")}");
+                }
             }
         }
 

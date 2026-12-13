@@ -52,6 +52,7 @@ export function Participants({ trip, onTrip }: Props) {
               </span>
               {p.pending
                 ? <span className="right small"><span className="pending-tag">czeka na wysłanie</span></span>
+                : p.organizer ? <span className="right small"><span className="badge family">organizator</span><span className="block muted">nie płaci</span></span>
                 : (
                   <span className="right small">
                     <span className="block">wpłacono {money(p.paid)}</span>
@@ -85,6 +86,7 @@ function ParticipantDetails({ trip, participant: p, onTrip, onDeleted }: Props &
 
   return (
     <div className="details">
+      {!p.organizer && <>
       <h3>Wpłaty</h3>
       {p.payments.length === 0 ? <p className="muted small">Brak wpłat.</p> : (
         <PaymentList payments={p.payments} format={v => money(v)}
@@ -113,6 +115,7 @@ function ParticipantDetails({ trip, participant: p, onTrip, onDeleted }: Props &
         <FormError error={pay.error} />
         <button className="primary wide" disabled={pay.busy}>{pay.busy ? 'Zapisywanie…' : 'Dodaj wpłatę'}</button>
       </form>
+      </>}
 
       {editing
         ? <ParticipantForm trip={trip} participant={p} onTrip={onTrip} onClose={() => setEditing(false)} />
@@ -145,6 +148,7 @@ function ParticipantForm(props: Props & { participant?: Participant; onClose: ()
   const [amountDue, setAmountDue] = useState(amountText(participant?.amountDue))
   const [flightIds, setFlightIds] = useState<string[]>(participant?.flightIds ?? [])
   const [policy, setPolicy] = useState(participant?.insurancePolicy ?? '')
+  const [organizer, setOrganizer] = useState(participant?.organizer ?? false)
   const s = useSubmit()
   const toggle = (id: string) => setFlightIds(ids => ids.includes(id) ? ids.filter(x => x !== id) : [...ids, id])
 
@@ -153,7 +157,7 @@ function ParticipantForm(props: Props & { participant?: Participant; onClose: ()
       e.preventDefault()
       s.run(async () => {
         props.onTrip(await api.saveParticipant(trip.id, participant?.id,
-          { fullName, personId, amountDue: readAmount('amountDue', amountDue, false), flightIds, insurancePolicy: policy }))
+          { fullName, personId, organizer, amountDue: organizer ? null : readAmount('amountDue', amountDue, false), flightIds, insurancePolicy: policy }))
         props.onClose()
       })
     }}>
@@ -176,10 +180,16 @@ function ParticipantForm(props: Props & { participant?: Participant; onClose: ()
           ))}
         </ul>
       )}
-      <Field label="Kwota do zapłaty (zł)" error={s.field('amountDue')}
-        hint={`puste = cena wyjazdu (${money(trip.pricePerPerson)})`}>
-        <input {...amountProps} placeholder={amountText(trip.pricePerPerson)} value={amountDue} onChange={e => setAmountDue(e.target.value)} />
-      </Field>
+      <label className="check">
+        <input type="checkbox" checked={organizer} onChange={e => setOrganizer(e.target.checked)} />
+        <span>Organizator / rodzina <span className="muted small block">jedzie, ale nigdy nie płaci</span></span>
+      </label>
+      {!organizer && (
+        <Field label="Kwota do zapłaty (zł)" error={s.field('amountDue')}
+          hint={`puste = cena wyjazdu (${money(trip.pricePerPerson)})`}>
+          <input {...amountProps} placeholder={amountText(trip.pricePerPerson)} value={amountDue} onChange={e => setAmountDue(e.target.value)} />
+        </Field>
+      )}
       <Field label="Własna polisa (opcjonalnie)" error={s.field('insurancePolicy')}
         hint={trip.insurance?.policy ? `puste = polisa grupowa ${trip.insurance.policy}` : 'gdy ubezpiecza się sam'}>
         <input value={policy} onChange={e => setPolicy(e.target.value)} maxLength={50} autoComplete="off" />

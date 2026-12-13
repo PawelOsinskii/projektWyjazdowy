@@ -34,6 +34,8 @@ public static class CostEndpoints
             if (!v.IsValid) return v.Problem();
             if (await RateEndpoints.EnsureRate(t, n.EffectiveCurrency, nbp, cache, ct) is { } noRate) return noRate;
             Apply(c, n, category!);
+            // Koszt hotelu: kwota, waluta i nazwa zawsze z hotelu (zmienia się je w hotelu).
+            if (c.HotelId is { } hotelId && t.Hotels.FirstOrDefault(h => h.Id == hotelId) is { } hotel) Hotels.SyncCost(t, hotel);
             await db.SaveChangesAsync();
             return Results.Ok(await db.Details(t));
         });
@@ -58,6 +60,8 @@ public static class CostEndpoints
         {
             if (await db.LoadTrip(tripId) is not { } t) return Validation.NotFound("wyjazd");
             if (t.Costs.FirstOrDefault(c => c.Id == costId) is not { } c) return Validation.NotFound("koszt");
+            if (c.HotelId is not null && t.Hotels.Any(h => h.Id == c.HotelId))
+                return new Validation().Error("id", "To koszt hotelu – usuń cenę albo hotel w zakładce Loty i noclegi.").Problem();
             t.Costs.Remove(c);
             await db.SaveChangesAsync();
             return Results.Ok(await db.Details(t));

@@ -42,6 +42,8 @@ export type Cost = {
   /** Termin zapłaty reszty (przy płatności automatycznej – dzień pobrania z karty). */
   dueDate: string | null
   autoPay: boolean
+  /** Koszt z ceny hotelu – kwotę zmienia się w hotelu. */
+  hotelId?: string | null
   /** Stan względem terminu (wylicza serwer). */
   payState: PayState
   pending?: boolean
@@ -74,6 +76,8 @@ export type Participant = {
   personId: string | null
   /** Uwagi do odprawy (brak dokumentu, dokument nieważny przed powrotem). */
   checkIn: string[]
+  /** Organizator / rodzina organizatora – jedzie, nigdy nie płaci. */
+  organizer: boolean
   pending?: boolean
 }
 
@@ -121,9 +125,24 @@ export type HotelFields = {
   latitude: number | null
   longitude: number | null
   mapsUrl: string | null
+  /** Cena ręczna (gdy brak pokoi); przy pokojach cena = suma pokoi. */
+  price: number | null
+  currency: string
+  rooms: RoomFields[]
 }
 
-export type Hotel = HotelFields & { id: string; fullAddress: string; mapsLink: string; pending?: boolean }
+export type RoomFields = { id: string; name: string; beds: number; description: string; price: number | null; participantIds: string[] }
+export type Room = RoomFields & { people: string[] }
+
+export type Hotel = Omit<HotelFields, 'rooms'> & {
+  id: string; fullAddress: string; mapsLink: string; pending?: boolean
+  rooms: Room[]
+  /** Cena całkowita (ręczna albo suma pokoi) – wylicza serwer. */
+  total: number | null
+  roomIssues: string[]
+  withoutRoom: string[]
+  costId: string | null
+}
 
 export type PlanItemKind = 'sightseeing' | 'food' | 'activity' | 'transport' | 'other'
 

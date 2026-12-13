@@ -1,6 +1,6 @@
 // Zmiany zapisywane w kolejce (outbox) i ich „podgląd” na danych z serwera, zanim zostaną wysłane.
 // Podgląd niczego nie przelicza (kwoty, zysk, bilanse liczy tylko serwer) – nowe pozycje są oznaczone jako `pending`.
-import type { Booking, Category, Cost, Flight, Hotel, Participant, Payment, PlanItem, Rate, TripDetails, TripListItem } from '../types'
+import type { Booking, Category, Cost, Flight, Hotel, Participant, Payment, PlanItem, Rate, TripDetails, TripListItem, RoomFields } from '../types'
 
 export type Kind =
   | 'createTrip' | 'updateTrip' | 'deleteTrip'
@@ -143,8 +143,8 @@ export function applyToTrip(d: TripDetails, op: Op, categories: Category[]): Tri
         ? { ...c, payments: c.payments.map(x => x.id === op.targetId ? { ...x, paidOn: b.paidOn, amountPln: b.amountPln ?? x.amountPln, pending: true } : x) } : c) }
     case 'saveParticipant': {
       const make = (old?: Participant): Participant => ({
-        ...(old ?? { due: 0, paid: 0, remaining: 0, payments: [], flightIds: [], insurancePolicy: '', bookingCodes: [], personId: null, checkIn: [] }), id: op.targetId,
-        fullName: (b.fullName ?? '').trim(), personId: b.personId ?? old?.personId ?? null, amountDue: b.amountDue, flightIds: b.flightIds ?? old?.flightIds ?? [],
+        ...(old ?? { due: 0, paid: 0, remaining: 0, payments: [], flightIds: [], insurancePolicy: '', bookingCodes: [], personId: null, checkIn: [], organizer: false }), id: op.targetId,
+        fullName: (b.fullName ?? '').trim(), personId: b.personId ?? old?.personId ?? null, organizer: b.organizer ?? old?.organizer ?? false, amountDue: b.organizer ? null : b.amountDue, flightIds: b.flightIds ?? old?.flightIds ?? [],
         insurancePolicy: b.insurancePolicy ?? old?.insurancePolicy ?? '', pending: true,
       })
       return { ...d, participants: upsert(d.participants, op.targetId, make) }
@@ -177,9 +177,12 @@ export function applyToTrip(d: TripDetails, op: Op, categories: Category[]): Tri
       return { ...d, flights: d.flights.filter(f => f.id !== op.targetId),
         participants: d.participants.map(p => ({ ...p, flightIds: p.flightIds.filter(id => id !== op.targetId) })) }
     case 'saveHotel': {
+      const name = (id: string) => d.participants.find(p => p.id === id)?.fullName ?? ''
       const make = (old?: Hotel): Hotel => ({
+        roomIssues: [], withoutRoom: [], costId: null, total: null,
         ...(old ?? {}), ...b, id: op.targetId, pending: true, mapsLink: '',
         fullAddress: [b.address, b.city].filter((x: string) => x?.trim()).join(', '),
+        rooms: ((b.rooms ?? []) as RoomFields[]).map(r => ({ ...r, people: r.participantIds.map(name) })),
       })
       return { ...d, hotels: upsert(d.hotels, op.targetId, make) }
     }

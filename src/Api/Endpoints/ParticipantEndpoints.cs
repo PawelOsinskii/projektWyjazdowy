@@ -21,7 +21,8 @@ public static class ParticipantEndpoints
             if (person is not null && t.Participants.Any(x => x.PersonId == person.Id))
                 v.Error("fullName", $"{person.FullName} już jest na tym wyjeździe.");
             if (!v.IsValid) return v.Problem();
-            var p = new Participant { Id = n.Id ?? Guid.NewGuid(), AmountDue = n.AmountDue, InsurancePolicy = n.InsurancePolicy?.Trim() ?? "" };
+            var p = new Participant { Id = n.Id ?? Guid.NewGuid(), AmountDue = n.Organizer == true ? null : n.AmountDue,
+                InsurancePolicy = n.InsurancePolicy?.Trim() ?? "", Organizer = n.Organizer ?? false };
             Link(p, person!, db);
             SetFlights(p, n, t);
             t.Participants.Add(p);
@@ -39,7 +40,8 @@ public static class ParticipantEndpoints
                 v.Error("fullName", $"{person.FullName} już jest na tym wyjeździe.");
             if (!v.IsValid) return v.Problem();
             Link(p, person!, db);
-            p.AmountDue = n.AmountDue;
+            if (n.Organizer is { } organizer) p.Organizer = organizer;
+            p.AmountDue = p.Organizer ? null : n.AmountDue;
             p.InsurancePolicy = n.InsurancePolicy?.Trim() ?? "";
             SetFlights(p, n, t);
             await db.SaveChangesAsync();

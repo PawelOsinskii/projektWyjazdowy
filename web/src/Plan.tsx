@@ -1,10 +1,12 @@
 import { lazy, Suspense, useState } from 'react'
 import { api, ApiError } from './api'
-import { copyText, dateValue, formatDate, timeText, timeValue } from './format'
+import { amountText, copyText, dateValue, formatDate, money, timeText, timeValue } from './format'
 import { ClaudePlan } from './ClaudePlan'
 import { ALL, Days, IDEAS } from './Days'
-import type { Booking, Category, Flight, FlightFields, Hotel, HotelFields, Place, TripDetails } from './types'
-import { Field, FormError, Segmented, useSubmit } from './ui'
+import type { Booking, Category, Flight, FlightFields, Hotel, HotelFields, Place, RoomFields, TripDetails } from './types'
+import { amountProps, Field, FormError, readAmount, Segmented, useSubmit } from './ui'
+import { CurrencySelect } from './Currency'
+import { uuid } from './offline/uuid'
 
 type Props = { trip: TripDetails; onTrip: (t: TripDetails) => void }
 
@@ -460,6 +462,16 @@ function HotelItem({ hotel: h, onEdit }: { hotel: Hotel; onEdit: () => void }) {
         {h.pending && <span className="pending-tag block">czeka na wysłanie</span>}
         {dates && <span className="muted small block">{dates}</span>}
         {h.fullAddress && <span className="small block">{h.fullAddress}</span>}
+        {h.total !== null && h.total !== undefined && (
+          <span className="small block">💰 {money(h.total, h.currency)}{h.rooms.length > 0 && ' (suma pokoi)'} · w kosztach</span>
+        )}
+        {h.rooms.map(r => (
+          <span key={r.id} className="small block">
+            🛏 <strong>{r.name}</strong> ({r.beds}-os.{r.description && `, ${r.description}`}): {r.people.length > 0 ? r.people.join(', ') : <span className="muted">wolny</span>}
+          </span>
+        ))}
+        {(h.roomIssues ?? []).map(x => <span key={x} className="small block warn">⚠️ {x}</span>)}
+        {(h.withoutRoom ?? []).length > 0 && <span className="muted small block">Bez pokoju: {h.withoutRoom.join(', ')}</span>}
       </button>
       {h.mapsLink && (
         <a className="small" href={h.mapsLink} target="_blank" rel="noreferrer">
@@ -470,10 +482,32 @@ function HotelItem({ hotel: h, onEdit }: { hotel: Hotel; onEdit: () => void }) {
   )
 }
 
-const emptyHotel: HotelFields = { name: '', address: '', city: '', checkIn: null, checkOut: null, latitude: null, longitude: null, mapsUrl: null }
+const emptyHotel: HotelFields = {
+  name: '', address: '', city: '', checkIn: null, checkOut: null, latitude: null, longitude: null, mapsUrl: null,
+  price: null, currency: 'PLN', rooms: [],
+}
+
+type RoomRow = Omit<RoomFields, 'price'> & { price: string }
+const toRow = (r: RoomFields): RoomRow => ({ ...r, price: amountText(r.price) })
 
 function HotelForm({ trip, hotel, onTrip, onClose }: Props & { hotel?: Hotel; onClose: () => void }) {
-  const [h, setH] = useState<HotelFields>(hotel ?? emptyHotel)
+  const [h, setH] = useState<HotelFields>(hotel ? { ...hotel, rooms: [] } : emptyHotel)
+  const [price, setPrice] = useState(amountText(hotel?.price))
+  const [rooms, setRooms] = useState<RoomRow[]>((hotel?.rooms ?? []).map(toRow))
+  const [withRooms, setWithRooms] = useState(rooms.length > 0)
+  const setRoom = (i: number, patch: Partial<RoomRow>) => setRooms(rs => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)))
+  const addRoom = () => setRooms(rs => [...rs, { id: uuid(), name: `Pokój ${rs.length + 1}`, beds: 2, description: '', price: '', participantIds: [] }])
+  const toggleRooms = (on: boolean) => {
+    if (!on && rooms.length > 0 && !confirm('Usunąć wszystkie pokoje? Cenę wpiszesz wtedy ręcznie.')) return
+    setWithRooms(on)
+    if (on && rooms.length === 0) addRoom()
+    if (!on) setRooms([])
+  }
+  const input = (): HotelFields => ({
+    ...h,
+    price: withRooms ? null : readAmount('price', price, false),
+    rooms: withRooms ? rooms.map(r => ({ ...r, price: readAmount('rooms', r.price, false) })) : [],
+  })
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<Place[] | null>(null)
   const s = useSubmit()
@@ -490,7 +524,7 @@ function HotelForm({ trip, hotel, onTrip, onClose }: Props & { hotel?: Hotel; on
   return (
     <form className="card form" onSubmit={e => {
       e.preventDefault()
-      s.run(async () => { onTrip(await api.saveHotel(trip.id, hotel?.id, h)); onClose() })
+      s.run(async () => { onTrip(await api.saveHotel(trip.id, hotel?.id, input())); onClose() })
     }}>
       <h2>{hotel ? 'Edycja hotelu' : 'Nowy hotel'}</h2>
 
@@ -551,6 +585,48 @@ function HotelForm({ trip, hotel, onTrip, onClose }: Props & { hotel?: Hotel; on
           <input type="date" value={h.checkOut ?? ''} onChange={e => set({ checkOut: dateValue(e.target.value) })} />
         </Field>
       </div>
+      <fieldset className="field">
+        <legend className="label">Cena hotelu</legend>
+        <CurrencySelect trip={trip} value={h.currency} onChange={currency => set({ currency })} error={s.field('currency')} />
+        <label className="check">
+          <input type="checkbox" checked={withRooms} onChange={e => toggleRooms(e.target.checked)} />
+          <span>Wpisz pokoje <span className="muted small block">cena hotelu = suma cen pokoi</span></span>
+        </label>
+        {!withRooms && (
+          <Field label={`Cena całkowita (${h.currency})`} error={s.field('price')} hint="trafi do kosztów jako „Nocleg”; puste = bez kosztu">
+            <input {...amountProps} value={price} onChange={e => setPrice(e.target.value)} />
+          </Field>
+        )}
+        {withRooms && rooms.map((r, i) => (
+          <div key={r.id} className="room-edit">
+            <div className="room-head">
+              <input value={r.name} onChange={e => setRoom(i, { name: e.target.value })} aria-label="Nazwa pokoju" maxLength={100} />
+              <select value={r.beds} onChange={e => setRoom(i, { beds: Number(e.target.value) })} aria-label="Ile osób">
+                {Array.from({ length: 12 }, (_, k) => k + 1).map(n => <option key={n} value={n}>{n}-os.</option>)}
+              </select>
+              <button type="button" className="icon danger" aria-label={`Usuń ${r.name}`} onClick={() => setRooms(rs => rs.filter((_, j) => j !== i))}>×</button>
+            </div>
+            <div className="grid2">
+              <input value={r.description} onChange={e => setRoom(i, { description: e.target.value })} placeholder="Opis, np. łóżko małżeńskie" aria-label="Opis pokoju" maxLength={200} />
+              <input {...amountProps} value={r.price} onChange={e => setRoom(i, { price: e.target.value })} placeholder={`Cena (${h.currency})`} aria-label="Cena pokoju" />
+            </div>
+            {trip.participants.length > 0 && (
+              <div className="room-people">
+                {trip.participants.map(p => (
+                  <label key={p.id} className="chip-check">
+                    <input type="checkbox" checked={r.participantIds.includes(p.id)}
+                      onChange={() => setRoom(i, { participantIds: r.participantIds.includes(p.id) ? r.participantIds.filter(x => x !== p.id) : [...r.participantIds, p.id] })} />
+                    {p.fullName}
+                  </label>
+                ))}
+              </div>
+            )}
+          </div>
+        ))}
+        {withRooms && <button type="button" className="link-button small" onClick={addRoom}>+ Dodaj pokój</button>}
+        {s.field('rooms') && <span className="field-error">{s.field('rooms')}</span>}
+      </fieldset>
+
       {!pinned && (
         <Field label="Link do Map Google (opcjonalnie)" error={s.field('mapsUrl')} hint="puste = wyszukiwanie po nazwie i adresie">
           <input type="url" inputMode="url" value={h.mapsUrl ?? ''} onChange={e => set({ mapsUrl: e.target.value || null })} placeholder="https://maps.app.goo.gl/…" />

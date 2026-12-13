@@ -32,4 +32,21 @@ public class Hotel
     public double? Longitude { get; set; }
     /// <summary>Wklejony link do Map Google (ma pierwszeństwo przed współrzędnymi).</summary>
     public string? MapsUrl { get; set; }
+    /// <summary>Cena całkowita wpisana ręcznie (gdy hotel nie ma pokoi).</summary>
+    public decimal? Price { get; set; }
+    /// <summary>Waluta ceny hotelu i cen pokoi.</summary>
+    public string Currency { get; set; } = Currencies.Pln;
+    public List<Room> Rooms { get; set; } = [];
+}
+
+/// <summary>Pokój w hotelu: liczba miejsc, opis (np. łóżko małżeńskie), cena, przypisane osoby (nie wszystkie miejsca muszą być zajęte).</summary>
+public class Room
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public string Name { get; set; } = "";
+    public int Beds { get; set; } = 2;
+    public string Description { get; set; } = "";
+    public decimal? Price { get; set; }
+    public int SortOrder { get; set; }
+    public List<Participant> Participants { get; set; } = [];
 }

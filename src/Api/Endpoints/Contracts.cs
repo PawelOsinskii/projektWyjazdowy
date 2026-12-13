@@ -22,7 +22,7 @@ public record CostInput(Guid CategoryId, string? Name, decimal Amount, bool InEu
 /// <summary>AmountDue = null – obowiązuje cena od osoby wyjazdu. FlightIds = null – loty bez zmian.</summary>
 /// <summary>Uczestnik: osoba z bazy (PersonId) albo nowe imię i nazwisko (serwer znajdzie osobę o tym samym nazwisku albo ją doda).</summary>
 public record ParticipantInput(string? FullName, decimal? AmountDue, Guid[]? FlightIds = null, Guid? Id = null, string? InsurancePolicy = null,
-    Guid? PersonId = null);
+    Guid? PersonId = null, bool? Organizer = null);
 
 /// <summary>Osoba. Pesel / Number dokumentu: null – bez zmian (nie odsłonięte), "" – usuń.</summary>
 public record PersonInput(string? FirstName, string? LastName, DateOnly? BirthDate, string? Pesel, string? Phone, string? Note,
@@ -56,8 +56,12 @@ public record InsuranceInput(string? Company, string? Policy, string? Phone);
 
 public record FlightLookupInput(string? Number, DateOnly? Date);
 
+/// <summary>Hotel. Rooms = null – pokoje bez zmian; [] – bez pokoi (cena wpisana ręcznie w Price).</summary>
 public record HotelInput(string? Name, string? Address, string? City, DateOnly? CheckIn, DateOnly? CheckOut,
-    double? Latitude, double? Longitude, string? MapsUrl, Guid? Id = null);
+    double? Latitude, double? Longitude, string? MapsUrl, Guid? Id = null,
+    decimal? Price = null, string? Currency = null, RoomInput[]? Rooms = null);
+
+public record RoomInput(Guid? Id, string? Name, int Beds, string? Description, decimal? Price, Guid[]? ParticipantIds);
 
 public record PlaceSearchInput(string? Query);
 
@@ -104,7 +108,7 @@ public record TripDetails(Guid Id, string Name, bool Organized, int PlannedPayer
                 b.Total, b.Paid, b.Remaining, b.PaidPln, b.RemainingPln,
                 l.Cost.Payments.OrderBy(x => x.PaidOn).Select(x => new PaymentDto(x.Id, x.Amount, x.PaidOn,
                     l.Cost.Currency == Domain.Currencies.Pln ? null : x.AmountPln)),
-                l.Cost.DueDate, l.Cost.AutoPay, Camel(CostSchedule.State(l.Cost, t, today)));
+                l.Cost.DueDate, l.Cost.AutoPay, Camel(CostSchedule.State(l.Cost, t, today)), l.Cost.HotelId);
         }),
         t.Participants.OrderBy(p => p.FullName, StringComparer.Create(new("pl-PL"), true)).Select(p =>
         {
@@ -113,7 +117,7 @@ public record TripDetails(Guid Id, string Name, bool Organized, int PlannedPayer
                 p.Payments.OrderBy(x => x.PaidOn).Select(x => new PaymentDto(x.Id, x.Amount, x.PaidOn)),
                 TripPlan.SortedFlights(t).Where(f => p.Flights.Any(x => x.Id == f.Id)).Select(f => f.Id), p.InsurancePolicy,
                 Domain.Bookings.ForParticipant(t, p).Select(b => b.Code), p.PersonId,
-                p.Person is { } person ? People.CheckInIssues(person, TripPeriod.Of(t, today).End, today) : []);
+                p.Person is { } person ? People.CheckInIssues(person, TripPeriod.Of(t, today).End, today) : [], p.Organizer);
         }),
         TripPlan.SortedFlights(t).Select(f => new FlightDto(f.Id, f.Number, f.Airline, f.FromCode, f.FromCity, f.ToCode, f.ToCity,
             f.DepartureDate, f.DepartureTime, f.ArrivalDate, f.ArrivalTime,
@@ -123,7 +127,12 @@ public record TripDetails(Guid Id, string Name, bool Organized, int PlannedPayer
             Domain.Bookings.MissingOn(t, f).Select(p => p.FullName),
             Domain.Airport.ForPassengers(t, f).Select(a => new AirportNoteDto(a.Info.Text, a.Info.IsConnection, a.Info.BeAtDate, a.Info.BeAt, a.Names)))),
         TripPlan.SortedHotels(t).Select(h => new HotelDto(h.Id, h.Name, h.Address, h.City, h.CheckIn, h.CheckOut,
-            h.Latitude, h.Longitude, h.MapsUrl, TripPlan.FullAddress(h), TripPlan.MapsLink(h))),
+            h.Latitude, h.Longitude, h.MapsUrl, TripPlan.FullAddress(h), TripPlan.MapsLink(h),
+            h.Price, h.Currency, Domain.Hotels.Total(h),
+            Domain.Hotels.SortedRooms(h).Select(r => new RoomDto(r.Id, r.Name, r.Beds, r.Description, r.Price,
+                r.Participants.OrderBy(p => p.FullName).Select(p => p.Id), r.Participants.OrderBy(p => p.FullName).Select(p => p.FullName))),
+            Domain.Hotels.RoomIssues(h), Domain.Hotels.WithoutRoom(t, h).Select(p => p.FullName),
+            t.Costs.FirstOrDefault(c => c.HotelId == h.Id)?.Id)),
         t.StartDate, t.EndDate, Itinerary.SuggestedDates(t).Start, Itinerary.SuggestedDates(t).End,
         Itinerary.Days(t),
         t.PlanItems.OrderBy(i => i.Date ?? DateOnly.MaxValue).ThenBy(i => i.Order).Select(PlanItemDto.From),
@@ -161,7 +170,7 @@ public record DayRouteDto(DateOnly Date, string Link, int Stops, int Skipped);
 public record CostDto(Guid Id, Guid CategoryId, string CategoryName, string Name, decimal Amount, string Currency,
     bool PerPerson, decimal UnitPln, int Multiplier, decimal TotalPln,
     decimal Total, decimal Paid, decimal Remaining, decimal PaidPln, decimal RemainingPln, IEnumerable<PaymentDto> Payments,
-    DateOnly? DueDate, bool AutoPay, string PayState);
+    DateOnly? DueDate, bool AutoPay, string PayState, Guid? HotelId = null);
 
 /// <summary>Zmiana daty wpłaty (np. „opłacone” zaznaczone z listy dostało dzisiejszą datę).</summary>
 /// <summary>Zmiana wpłaty: data i (przy koszcie w obcej walucie) kwota zapłacona w zł.</summary>
@@ -172,7 +181,7 @@ public record PayRestInput(DateOnly? PaidOn, Guid? Id = null, decimal? AmountPln
 
 public record ParticipantDto(Guid Id, string FullName, decimal? AmountDue, decimal Due, decimal Paid,
     decimal Remaining, IEnumerable<PaymentDto> Payments, IEnumerable<Guid> FlightIds, string InsurancePolicy,
-    IEnumerable<string> BookingCodes, Guid? PersonId, IEnumerable<string> CheckIn);
+    IEnumerable<string> BookingCodes, Guid? PersonId, IEnumerable<string> CheckIn, bool Organizer);
 
 /// <summary>Lot z gotowymi tekstami (czas, trasa), linkiem do Flightradar24 i lecącymi uczestnikami.</summary>
 public record FlightDto(Guid Id, string Number, string Airline, string FromCode, string FromCity, string ToCode, string ToCity,
@@ -186,7 +195,12 @@ public record AirportNoteDto(string Text, bool IsConnection, DateOnly? BeAtDate,
 public record InsuranceDto(string Company, string Policy, string Phone);
 
 public record HotelDto(Guid Id, string Name, string Address, string City, DateOnly? CheckIn, DateOnly? CheckOut,
-    double? Latitude, double? Longitude, string? MapsUrl, string FullAddress, string MapsLink);
+    double? Latitude, double? Longitude, string? MapsUrl, string FullAddress, string MapsLink,
+    decimal? Price, string Currency, decimal? Total, IEnumerable<RoomDto> Rooms, IEnumerable<string> RoomIssues,
+    IEnumerable<string> WithoutRoom, Guid? CostId);
+
+public record RoomDto(Guid Id, string Name, int Beds, string Description, decimal? Price, IEnumerable<Guid> ParticipantIds,
+    IEnumerable<string> People);
 
 /// <summary>Wynik wyszukiwania z linkiem do pinezki (do sprawdzenia przed wyborem).</summary>
 public record PlaceDto(string Name, string Address, string City, double Latitude, double Longitude, string MapsLink);

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Caching.Memory;
 using System.Text.RegularExpressions;
 using Api.Data;
 using Api.External;
@@ -69,26 +70,28 @@ public static partial class PlanEndpoints
 
         // --- Hotele ---
 
-        trip.MapPost("/hotels", async (Guid tripId, HotelInput n, Db db) =>
+        trip.MapPost("/hotels", async (Guid tripId, HotelInput n, Db db, INbpRates nbp, IMemoryCache cache, CancellationToken ct) =>
         {
             if (await db.LoadTrip(tripId) is not { } t) return Validation.NotFound("wyjazd");
             if (await db.Retried<Hotel>(t, n.Id, t => t.Hotels.Any(h => h.Id == n.Id)) is { } retried) return retried;
-            var v = Validate(n);
-            if (!v.IsValid) return v.Problem();
             var h = new Hotel { Id = n.Id ?? Guid.NewGuid() };
-            Apply(h, n);
+            var v = Validate(n, t, h);
+            if (!v.IsValid) return v.Problem();
+            Apply(h, n, t);
             t.Hotels.Add(h);
+            if (await SaveHotelCost(t, h, nbp, cache, ct) is { } error) return error;
             await db.SaveChangesAsync();
             return Results.Ok(await db.Details(t));
         });
 
-        trip.MapPut("/hotels/{hotelId:guid}", async (Guid tripId, Guid hotelId, HotelInput n, Db db) =>
+        trip.MapPut("/hotels/{hotelId:guid}", async (Guid tripId, Guid hotelId, HotelInput n, Db db, INbpRates nbp, IMemoryCache cache, CancellationToken ct) =>
         {
             if (await db.LoadTrip(tripId) is not { } t) return Validation.NotFound("wyjazd");
             if (t.Hotels.FirstOrDefault(x => x.Id == hotelId) is not { } h) return Validation.NotFound("hotel");
-            var v = Validate(n);
+            var v = Validate(n, t, h);
             if (!v.IsValid) return v.Problem();
-            Apply(h, n);
+            Apply(h, n, t);
+            if (await SaveHotelCost(t, h, nbp, cache, ct) is { } error) return error;
             await db.SaveChangesAsync();
             return Results.Ok(await db.Details(t));
         });
@@ -97,6 +100,7 @@ public static partial class PlanEndpoints
         {
             if (await db.LoadTrip(tripId) is not { } t) return Validation.NotFound("wyjazd");
             if (t.Hotels.FirstOrDefault(x => x.Id == hotelId) is not { } h) return Validation.NotFound("hotel");
+            if (Hotels.RemoveCost(t, h) is { } error) return new Validation().Error("price", error).Problem();
             t.Hotels.Remove(h);
             await db.SaveChangesAsync();
             return Results.Ok(await db.Details(t));
@@ -169,9 +173,31 @@ public static partial class PlanEndpoints
         f.ArrivalTime = n.ArrivalTime;
     }
 
-    static Validation Validate(HotelInput n)
+    /// <summary>Koszt hotelu w budżecie zgodny z ceną (kurs waluty pobierany jak przy koszcie).</summary>
+    static async Task<IResult?> SaveHotelCost(Trip t, Hotel h, INbpRates nbp, IMemoryCache cache, CancellationToken ct)
+    {
+        if (Hotels.Total(h) is not null && await RateEndpoints.EnsureRate(t, h.Currency, nbp, cache, ct) is { } noRate) return noRate;
+        return Hotels.SyncCost(t, h) is { } error ? new Validation().Error("price", error).Problem() : null;
+    }
+
+    static Validation Validate(HotelInput n, Trip t, Hotel h)
     {
         var v = new Validation().Required("name", n.Name, 200, "Nazwa hotelu");
+        var currency = (n.Currency ?? h.Currency).Trim().ToUpperInvariant();
+        if (!Currencies.IsKnown(currency)) v.Error("currency", "Wybierz walutę z listy.");
+        if (n.Price is { } price && (price <= 0 || decimal.Round(price, 2) != price))
+            v.Error("price", "Cena musi być większa od zera (najwyżej 2 miejsca po przecinku).");
+        var rooms = n.Rooms ?? [];
+        if (rooms.Length > 50) v.Error("rooms", "Najwyżej 50 pokoi.");
+        foreach (var r in rooms)
+        {
+            if (string.IsNullOrWhiteSpace(r.Name)) v.Error("rooms", "Podaj nazwę każdego pokoju (np. Pokój 1).");
+            else if (r.Name.Trim().Length > 100) v.Error("rooms", "Nazwa pokoju może mieć najwyżej 100 znaków.");
+            if (r.Beds is < 1 or > 20) v.Error("rooms", "Pokój może mieć od 1 do 20 miejsc.");
+            if (r.Description?.Trim().Length > 200) v.Error("rooms", "Opis pokoju może mieć najwyżej 200 znaków.");
+            if (r.Price is { } p && (p < 0 || decimal.Round(p, 2) != p)) v.Error("rooms", "Cena pokoju nie może być ujemna (najwyżej 2 miejsca po przecinku).");
+            if ((r.ParticipantIds ?? []).Any(id => t.Participants.All(x => x.Id != id))) v.Error("rooms", "Nie znaleziono uczestnika wyjazdu.");
+        }
         if (Clean(n.Address).Length > 300) v.Error("address", "Adres może mieć najwyżej 300 znaków.");
         if (Clean(n.City).Length > 100) v.Error("city", "Najwyżej 100 znaków.");
         if (n.CheckOut < n.CheckIn) v.Error("checkOut", "Wymeldowanie nie może być przed zameldowaniem.");
@@ -183,8 +209,26 @@ public static partial class PlanEndpoints
         return v;
     }
 
-    static void Apply(Hotel h, HotelInput n)
+    static void Apply(Hotel h, HotelInput n, Trip t)
     {
+        h.Currency = (n.Currency ?? h.Currency).Trim().ToUpperInvariant();
+        if (n.Rooms is not null)
+        {
+            var old = h.Rooms.ToDictionary(r => r.Id);
+            h.Rooms = n.Rooms.Select((r, i) =>
+            {
+                var room = r.Id is { } id && old.TryGetValue(id, out var existing) ? existing : new Room { Id = r.Id ?? Guid.NewGuid() };
+                room.Name = Clean(r.Name);
+                room.Beds = r.Beds;
+                room.Description = Clean(r.Description);
+                room.Price = r.Price;
+                room.SortOrder = i;
+                room.Participants = t.Participants.Where(p => (r.ParticipantIds ?? []).Contains(p.Id)).ToList();
+                return room;
+            }).ToList();
+        }
+        // Przy pokojach cena to suma cen pokoi – ręcznej nie zapisujemy.
+        h.Price = h.Rooms.Count > 0 ? null : n.Price;
         h.Name = Clean(n.Name);
         h.Address = Clean(n.Address);
         h.City = Clean(n.City);

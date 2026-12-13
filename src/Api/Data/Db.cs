@@ -99,6 +99,16 @@ public class Db(DbContextOptions<Db> options, TimeProvider? clock = null) : DbCo
             e.Property(x => x.Address).HasMaxLength(300);
             e.Property(x => x.City).HasMaxLength(100);
             e.Property(x => x.MapsUrl).HasMaxLength(1000);
+            e.Property(x => x.Currency).HasMaxLength(3).HasDefaultValue(Currencies.Pln);
+            e.HasMany(x => x.Rooms).WithOne().HasForeignKey("HotelId").IsRequired().OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<Room>(e =>
+        {
+            e.ToTable("HotelRooms");
+            e.Property(x => x.Name).HasMaxLength(100);
+            e.Property(x => x.Description).HasMaxLength(200);
+            // Usunięcie uczestnika albo pokoju usuwa tylko przypisanie.
+            e.HasMany(x => x.Participants).WithMany().UsingEntity("RoomParticipant");
         });
         b.Entity<Cost>(e =>
         {
@@ -108,6 +118,8 @@ public class Db(DbContextOptions<Db> options, TimeProvider? clock = null) : DbCo
             // Rodzaju używanego w kosztach nie da się usunąć (API zwraca czytelny błąd, baza pilnuje na wszelki wypadek).
             e.HasOne(x => x.Category).WithMany().HasForeignKey(x => x.CategoryId).OnDelete(DeleteBehavior.Restrict);
             e.HasMany(x => x.Payments).WithOne().HasForeignKey("CostId").IsRequired().OnDelete(DeleteBehavior.Cascade);
+            // Koszt z ceny hotelu (synchronizuje Domain; baza tylko odpina przy usunięciu hotelu).
+            e.HasOne<Hotel>().WithMany().HasForeignKey(x => x.HotelId).IsRequired(false).OnDelete(DeleteBehavior.SetNull);
         });
         b.Entity<CostCategory>(e =>
         {

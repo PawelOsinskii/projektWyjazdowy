@@ -274,3 +274,13 @@ a.button.wide { display: flex; width: 100%; justify-content: center; box-sizing:
 .suggestions li + li button { border-top: 1px solid var(--border); }
 .check-in { color: #b45309; }
 @media (prefers-color-scheme: dark) { .check-in { color: #fbbf24; } }
+
+/* Pokoje w hotelu */
+.room-edit { border: 1px solid var(--border); border-radius: 10px; padding: 0.6rem; margin: 0.5rem 0; display: grid; gap: 0.4rem; }
+.room-head { display: grid; grid-template-columns: 1fr 6rem auto; gap: 0.4rem; align-items: center; }
+.room-people { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.chip-check { display: inline-flex; align-items: center; gap: 0.3rem; border: 1px solid var(--border); border-radius: 999px;
+  padding: 0.25rem 0.6rem; font-size: 0.9rem; cursor: pointer; }
+.chip-check:has(input:checked) { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+.chip-check input { margin: 0; width: 1.1rem; height: 1.1rem; min-height: 0; flex: none; }
+.chip-check:has(input:checked) input { accent-color: var(--accent-text); }

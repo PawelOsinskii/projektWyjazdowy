@@ -102,6 +102,9 @@ namespace Api.Data.Migrations
                     b.Property<DateOnly?>("DueDate")
                         .HasColumnType("date");
 
+                    b.Property<Guid?>("HotelId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -116,6 +119,8 @@ namespace Api.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CategoryId");
+
+                    b.HasIndex("HotelId");
 
                     b.HasIndex("TripId");
 
@@ -308,6 +313,13 @@ namespace Api.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasDefaultValue("PLN");
+
                     b.Property<double?>("Latitude")
                         .HasColumnType("double precision");
 
@@ -322,6 +334,10 @@ namespace Api.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
+
+                    b.Property<decimal?>("Price")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
 
                     b.Property<Guid>("TripId")
                         .HasColumnType("uuid");
@@ -353,6 +369,9 @@ namespace Api.Data.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
                         .HasDefaultValue("");
+
+                    b.Property<bool>("Organizer")
+                        .HasColumnType("boolean");
 
                     b.Property<Guid?>("PersonId")
                         .HasColumnType("uuid");
@@ -491,6 +510,41 @@ namespace Api.Data.Migrations
                     b.ToTable("PlanItem");
                 });
 
+            modelBuilder.Entity("Domain.Room", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Beds")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid>("HotelId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<decimal?>("Price")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("HotelId");
+
+                    b.ToTable("HotelRooms", (string)null);
+                });
+
             modelBuilder.Entity("Domain.Trip", b =>
                 {
                     b.Property<Guid>("Id")
@@ -544,6 +598,21 @@ namespace Api.Data.Migrations
                     b.ToTable("ParticipantFlight");
                 });
 
+            modelBuilder.Entity("RoomParticipant", b =>
+                {
+                    b.Property<Guid>("ParticipantsId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RoomId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("ParticipantsId", "RoomId");
+
+                    b.HasIndex("RoomId");
+
+                    b.ToTable("RoomParticipant");
+                });
+
             modelBuilder.Entity("BookingFlight", b =>
                 {
                     b.HasOne("Domain.Booking", null)
@@ -590,6 +659,11 @@ namespace Api.Data.Migrations
                         .HasForeignKey("CategoryId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("Domain.Hotel", null)
+                        .WithMany()
+                        .HasForeignKey("HotelId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("Domain.Trip", null)
                         .WithMany("Costs")
@@ -697,6 +771,15 @@ namespace Api.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Domain.Room", b =>
+                {
+                    b.HasOne("Domain.Hotel", null)
+                        .WithMany("Rooms")
+                        .HasForeignKey("HotelId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Domain.Trip", b =>
                 {
                     b.OwnsMany("Domain.CurrencyRate", "Rates", b1 =>
@@ -781,9 +864,29 @@ namespace Api.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("RoomParticipant", b =>
+                {
+                    b.HasOne("Domain.Participant", null)
+                        .WithMany()
+                        .HasForeignKey("ParticipantsId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Domain.Room", null)
+                        .WithMany()
+                        .HasForeignKey("RoomId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Domain.Cost", b =>
                 {
                     b.Navigation("Payments");
+                });
+
+            modelBuilder.Entity("Domain.Hotel", b =>
+                {
+                    b.Navigation("Rooms");
                 });
 
             modelBuilder.Entity("Domain.Participant", b =>

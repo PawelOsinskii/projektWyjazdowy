@@ -12,6 +12,7 @@ public class CostCategory
     public const int CustomSortOrder = 500;
 
     public static readonly Guid OtherId = new("00000000-0000-0000-0000-000000000008");
+    public static readonly Guid NightsId = new("00000000-0000-0000-0000-000000000002");
 
     public static IReadOnlyList<CostCategory> Defaults { get; } =
     [

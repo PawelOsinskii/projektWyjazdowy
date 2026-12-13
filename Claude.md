@@ -33,6 +33,12 @@ Używana na komputerze i w przeglądarce telefonu, często w podróży przy sła
   Kurs pobiera się sam z NBP przy pierwszym koszcie w walucie; można go odświeżyć z NBP albo wpisać ręcznie. Waluta bez kursu = 0 zł + ostrzeżenie.
   Codziennie od 12:00 serwer odświeża kursy z NBP w wyjazdach, które się nie skończyły (kursów wpisanych ręcznie nie rusza).
 - Uczestnik ma indywidualną kwotę do zapłaty; jeśli jej nie ma, obowiązuje cena od osoby wyjazdu.
+- Uczestnik może być organizatorem / rodziną organizatora: jedzie, nigdy nie płaci (do zapłaty 0), nie liczy się do płacących.
+  Organizatorzy = max(liczba z ustawień, organizatorzy na liście).
+- Hotel: cena całkowita wpisana ręcznie albo – gdy ma pokoje – suma cen pokoi (wtedy bez ceny ręcznej). Cena tworzy koszt
+  „Nocleg” za grupę (kwotę, walutę i nazwę zmienia się tylko w hotelu; koszt z wpłatami blokuje usunięcie ceny / hotelu i zmianę waluty).
+  Pokój: nazwa, liczba miejsc, opis (łóżko), cena, dowolne osoby (nie każdy musi mieć pokój); ostrzeżenia: za dużo osób, osoba w dwóch pokojach.
+  Pokoje z imionami (bez cen) na WhatsAppie i w wydruku.
 - Wpłaty to osobne rekordy (kwota, data), nie jedna suma.
 - „Opłacone” z listy (koszt, uczestnik) = wpłata na całą resztę z dzisiejszą datą; datę wpłaty można potem zmienić.
 - Do zapłaty = max(0, kwota do zapłaty − suma wpłat).
@@ -90,7 +96,7 @@ Używana na komputerze i w przeglądarce telefonu, często w podróży przy sła
 6. ✅ Wiele walut z kursami NBP (wpłaty w obcej walucie z kwotą w zł z karty); rezerwacje lotów, ubezpieczenie, „o której na lotnisku”.
 7. ✅ Baza osób (imię, nazwisko, data urodzenia, PESEL, telefon, dokumenty z datą ważności – PESEL i numery szyfrowane),
    uczestnicy wybierani z bazy, przeniesienie obecnych uczestników.
-8. Pokoje w hotelach (pokoje z liczbą miejsc, przypisanie osób).
+8. ✅ Pokoje w hotelach (pokoje z liczbą miejsc, przypisanie osób, cena hotelu z pokoi), organizatorzy na liście uczestników.
 9. Panel uczestnika przez osobisty link (bez hasła, wysyłany na WhatsAppa): najbliższy wyjazd na górze (wylot, „bądź na lotnisku”,
    hotel), potem kolejne wyjazdy i historia; loty z jego numerem rezerwacji i przyciskiem „Zrób odprawę” (strona odprawy linii
    lotniczej), noclegi i pokój, plan z mapą, ubezpieczenie, daty ważności jego dokumentów, imiona i nazwiska współuczestników.

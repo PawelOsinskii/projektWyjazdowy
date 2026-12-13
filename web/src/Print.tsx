@@ -76,6 +76,9 @@ export function PrintView({ id }: { id: string }) {
               <strong>{h.name}</strong>
               {(h.checkIn || h.checkOut) && <span className="muted"> · {h.checkIn ? formatDate(h.checkIn) : '…'} – {h.checkOut ? formatDate(h.checkOut) : '…'}</span>}
               <span className="block">{h.fullAddress} · <a href={h.mapsLink}>mapa</a></span>
+              {(h.rooms ?? []).map(r => (
+                <span key={r.id} className="block">🛏 {r.name} ({r.beds}-os.{r.description && `, ${r.description}`}): {r.people.join(', ') || '—'}</span>
+              ))}
             </p>
           ))}
         </section>

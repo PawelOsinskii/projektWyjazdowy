@@ -78,7 +78,7 @@ export const api = {
     tripChange(tripId, { kind: 'deleteCostPayment', targetId: paymentId, parentId: costId, label: 'Usunięcie wpłaty na koszt' }),
 
   saveParticipant: (tripId: string, id: string | undefined,
-    b: { fullName: string; amountDue: number | null; flightIds?: string[]; insurancePolicy?: string; personId?: string | null }) =>
+    b: { fullName: string; amountDue: number | null; flightIds?: string[]; insurancePolicy?: string; personId?: string | null; organizer?: boolean }) =>
     tripChange(tripId, { kind: 'saveParticipant', targetId: id ?? uuid(), isNew: !id, body: b, label: label('Uczestnik', b.fullName) }),
   deleteParticipant: (tripId: string, id: string) =>
     tripChange(tripId, { kind: 'deleteParticipant', targetId: id, label: 'Usunięcie uczestnika' }),
