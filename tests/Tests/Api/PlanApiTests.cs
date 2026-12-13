@@ -167,6 +167,25 @@ public class PlanApiTests(ApiFactory api)
         Assert.DoesNotContain("1234", m);
     }
 
+    [Fact]
+    public async Task Message_with_day_plan_and_scope_validation()
+    {
+        var t = await c.CreateTrip(organized: false, payers: 2, organizers: 0, name: "Madryt");
+        var day = new DateOnly(2027, 2, 20);
+        await c.PostAsJsonAsync($"/api/trips/{t.Id}/plan", new PlanItemInput(day, new TimeOnly(9, 30), "Puerta del Sol", null, "sightseeing",
+            null, null, null, 40.41686, -3.70388, null)).Ok<TripDetails>();
+        var url = $"/api/trips/{t.Id}/message";
+
+        Assert.Contains("09:30 Puerta del Sol", (await c.GetAsync(url + "?scope=all").Ok<MessageDto>()).Text);
+        var oneDay = (await c.GetAsync(url + "?scope=day&day=2027-02-20&links=true").Ok<MessageDto>()).Text;
+        Assert.StartsWith("*Madryt – sb 20.02*", oneDay);
+        Assert.Contains("📍 https://www.google.com/maps/search/?api=1&query=40.41686%2C-3.70388", oneDay);
+        Assert.DoesNotContain("Puerta", (await c.GetAsync(url).Ok<MessageDto>()).Text);   // domyślnie loty i noclegi
+
+        await c.GetAsync(url + "?scope=day").Invalid("day");
+        await c.GetAsync(url + "?scope=tydzien").Invalid("scope");
+    }
+
     // --- Pobieranie lotu ---
 
     [Fact]

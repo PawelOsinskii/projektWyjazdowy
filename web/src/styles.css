@@ -194,3 +194,4 @@ a.button { display: inline-flex; align-items: center; min-height: var(--tap); pa
 @media (prefers-color-scheme: dark) { .map .leaflet-tile { filter: brightness(0.8) contrast(1.1); } }
 a.button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 600; justify-content: center; }
 a.button.wide { display: flex; width: 100%; justify-content: center; box-sizing: border-box; }
+.share-open { margin-bottom: 0.75rem; }

@@ -18,8 +18,18 @@ public static partial class PlanEndpoints
     {
         var trip = app.MapGroup("/api/trips/{tripId:guid}");
 
-        trip.MapGet("/message", async (Guid tripId, Db db) =>
-            await db.LoadTrip(tripId) is { } t ? Results.Ok(new MessageDto(TripPlan.Message(t))) : Validation.NotFound("wyjazd"));
+        // scope: travel (domyślnie – loty i noclegi) | all | day (z parametrem day); links=true – link do mapy przy każdym punkcie.
+        trip.MapGet("/message", async (Guid tripId, string? scope, DateOnly? day, bool? links, Db db) =>
+        {
+            if (await db.LoadTrip(tripId) is not { } t) return Validation.NotFound("wyjazd");
+            MessageScope? parsed = (scope ?? "travel") switch
+            {
+                "travel" => MessageScope.Travel, "all" => MessageScope.All, "day" => MessageScope.Day, _ => null,
+            };
+            if (parsed is null) return new Validation().Error("scope", "Nieznany zakres wiadomości.").Problem();
+            if (parsed == MessageScope.Day && day is null) return new Validation().Error("day", "Wybierz dzień.").Problem();
+            return Results.Ok(new MessageDto(TripPlan.Message(t, new MessageOptions(parsed.Value, day, links == true))));
+        });
 
         // --- Loty ---
 

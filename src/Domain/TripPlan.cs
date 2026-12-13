@@ -3,6 +3,11 @@ using System.Text;
 
 namespace Domain;
 
+public enum MessageScope { All, Day, Travel }
+
+/// <summary>Co wysłać: cały wyjazd, jeden dzień (Day) albo loty i noclegi; MapLinks – link do mapy przy każdym punkcie.</summary>
+public record MessageOptions(MessageScope Scope, DateOnly? Day = null, bool MapLinks = false);
+
 /// <summary>Plan wyjazdu: kolejność lotów i hoteli, linki oraz tekst do wysłania na WhatsAppa.</summary>
 public static class TripPlan
 {
@@ -75,15 +80,29 @@ public static class TripPlan
     /// Wiadomość na WhatsAppa: loty z lecącymi, noclegi i cena od osoby.
     /// Nigdy nie zawiera kosztów, zysku, wpłat ani kwot uczestników.
     /// </summary>
-    public static string Message(Trip t)
+    /// <summary>„sb 20.02” – dzień tygodnia i data (do planu dni).</summary>
+    public static string DayName(DateOnly d) => $"{Days[(int)d.DayOfWeek]} {d:dd.MM}";
+
+    /// <summary>Loty i noclegi (dotychczasowa wiadomość) – zgodność wstecz.</summary>
+    public static string Message(Trip t) => Message(t, new MessageOptions(MessageScope.Travel));
+
+    /// <summary>
+    /// Tekst na WhatsAppa: cały wyjazd (loty, noclegi, plan dni, pomysły), jeden dzień (jego loty i punkty)
+    /// albo same loty i noclegi. Nigdy kosztów, zysku, wpłat ani kwot uczestników (tylko cena od osoby w wyjeździe organizowanym).
+    /// </summary>
+    public static string Message(Trip t, MessageOptions o)
     {
         var sb = new StringBuilder();
-        sb.Append('*').Append(t.Name).AppendLine("*");
+        var dayOnly = o.Scope == MessageScope.Day && o.Day is not null;
+        sb.Append('*').Append(t.Name);
+        if (dayOnly) sb.Append(" – ").Append(DayName(o.Day!.Value));
+        sb.AppendLine("*");
 
-        if (t.Flights.Count > 0)
+        var flights = SortedFlights(t).Where(f => !dayOnly || f.DepartureDate == o.Day).ToList();
+        if (flights.Count > 0)
         {
             sb.AppendLine().AppendLine("✈️ *Loty*");
-            foreach (var f in SortedFlights(t))
+            foreach (var f in flights)
             {
                 var parts = new[] { FlightTime(f), f.Number, Route(f) };
                 sb.AppendLine(string.Join(" · ", parts.Where(x => x.Length > 0)));
@@ -91,13 +110,14 @@ public static class TripPlan
                 if (names.Count > 0) sb.Append("   Lecą: ").AppendLine(string.Join(", ", names));
             }
             var without = WithoutFlight(t).Select(p => p.FullName).ToList();
-            if (without.Count > 0) sb.Append("Bez przypisanego lotu: ").AppendLine(string.Join(", ", without));
+            if (!dayOnly && without.Count > 0) sb.Append("Bez przypisanego lotu: ").AppendLine(string.Join(", ", without));
         }
 
-        if (t.Hotels.Count > 0)
+        var hotels = dayOnly ? [] : SortedHotels(t).ToList();
+        if (hotels.Count > 0)
         {
             sb.AppendLine().AppendLine("🏨 *Noclegi*");
-            foreach (var h in SortedHotels(t))
+            foreach (var h in hotels)
             {
                 var dates = (h.CheckIn, h.CheckOut) switch
                 {
@@ -113,9 +133,40 @@ public static class TripPlan
             }
         }
 
-        if (t.Organized && t.PricePerPerson > 0)
+        if (o.Scope != MessageScope.Travel)
+        {
+            var days = Itinerary.Days(t).Select((d, n) => (d, n)).Where(x => !dayOnly || x.d == o.Day).ToList();
+            var withItems = days.Where(x => Itinerary.ItemsOn(t, x.d).Count > 0).ToList();
+            if (withItems.Count > 0)
+            {
+                if (!dayOnly) sb.AppendLine().AppendLine("📅 *Plan dni*");
+                foreach (var (d, n) in withItems)
+                {
+                    sb.AppendLine();
+                    if (!dayOnly) sb.Append("*Dzień ").Append(n + 1).Append(" · ").Append(DayName(d)).AppendLine("*");
+                    foreach (var i in Itinerary.ItemsOn(t, d)) Item(sb, i, o.MapLinks);
+                    if (DayRoute.For(t, d).Link is { } route) sb.Append("🧭 Trasa: ").AppendLine(route);
+                }
+            }
+            else if (dayOnly) sb.AppendLine().AppendLine("Brak punktów w planie tego dnia.");
+
+            var ideas = Itinerary.ItemsOn(t, null);
+            if (!dayOnly && ideas.Count > 0)
+            {
+                sb.AppendLine().AppendLine("💡 *Do zaplanowania*");
+                foreach (var i in ideas) Item(sb, i, o.MapLinks);
+            }
+        }
+
+        if (!dayOnly && t.Organized && t.PricePerPerson > 0)
             sb.AppendLine().Append("💰 *Cena od osoby:* ").AppendLine(Money(t.PricePerPerson));
 
         return sb.ToString().TrimEnd();
+    }
+
+    static void Item(StringBuilder sb, PlanItem i, bool mapLinks)
+    {
+        sb.Append(i.Time is { } time ? time.ToString("HH:mm") + " " : "• ").AppendLine(i.Title);
+        if (mapLinks && Itinerary.MapsLink(i) is { } link) sb.Append("   📍 ").AppendLine(link);
     }
 }

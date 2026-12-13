@@ -116,9 +116,13 @@ export const api = {
   toPayText: (tripId: string) => online<{ text: string }>({ method: 'GET', url: `/api/trips/${tripId}/to-pay/text` }),
   toPayCsvUrl: (tripId: string) => `/api/trips/${tripId}/to-pay.csv`,
 
-  message: async (tripId: string) => {
+  /** scope: all – cały wyjazd, day – jeden dzień, travel – loty i noclegi; links – link do mapy przy każdym punkcie. */
+  message: async (tripId: string, o: { scope: 'all' | 'day' | 'travel'; day?: string | null; links?: boolean } = { scope: 'travel' }) => {
     try {
-      const m = await engine.message(tripId)
+      const q = new URLSearchParams({ scope: o.scope })
+      if (o.scope === 'day' && o.day) q.set('day', o.day)
+      if (o.links) q.set('links', 'true')
+      const m = await engine.message(tripId, q.toString())
       if (!m) throw new ApiError('Brak internetu, a planu tego wyjazdu jeszcze nie pobrano.')
       return m
     } catch (e) {

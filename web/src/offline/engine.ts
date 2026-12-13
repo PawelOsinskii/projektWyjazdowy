@@ -109,11 +109,12 @@ export class SyncEngine {
   refreshTrip = (id: string) => this.fetchInto(`trip:${id}`, `/api/trips/${id}`)
   refreshCategories = () => this.fetchInto('categories', '/api/cost-categories')
 
-  /** Tekst planu na WhatsAppa; bez sieci – ostatnio pobrany (cached: true). */
-  async message(tripId: string): Promise<{ text: string; cached: boolean } | null> {
-    const r = await this.fetchInto(`message:${tripId}`, `/api/trips/${tripId}/message`)
+  /** Tekst planu na WhatsAppa (query – zakres, np. „scope=all”); bez sieci – ostatnio pobrany (cached: true). */
+  async message(tripId: string, query = ''): Promise<{ text: string; cached: boolean } | null> {
+    const key = `message:${tripId}${query ? '?' + query : ''}`
+    const r = await this.fetchInto(key, `/api/trips/${tripId}/message${query ? '?' + query : ''}`)
     if (r !== true && r !== false) throw new RequestError(r)
-    const snap = await this.store.get<{ text: string }>(`message:${tripId}`)
+    const snap = await this.store.get<{ text: string }>(key)
     return snap ? { text: snap.data.text, cached: r === false } : null
   }
 

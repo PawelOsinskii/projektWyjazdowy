@@ -22,6 +22,7 @@ export function Plan({ trip, categories, onTrip }: Props & { categories: Categor
         <Segmented label="Pokaż" value={section} onChange={setSection}
           options={[['days', `Dni (${trip.planItems.length})`], ['map', 'Mapa'], ['travel', 'Loty i noclegi']]} />
       </div>
+      <ShareCard trip={trip} />
       {section === 'days' && <Days trip={trip} categories={categories} onTrip={onTrip} />}
       {section === 'map' && <Suspense fallback={<p className="muted small">Wczytywanie mapy…</p>}><MapView trip={trip} /></Suspense>}
       {section === 'travel' && <Travel trip={trip} onTrip={onTrip} />}
@@ -35,7 +36,6 @@ function Travel({ trip, onTrip }: Props) {
 
   return (
     <section>
-      <ShareCard trip={trip} />
 
       <h3>Loty</h3>
       {trip.organized && trip.flights.length > 0 && (
@@ -73,21 +73,57 @@ function Travel({ trip, onTrip }: Props) {
 
 // --- Kopiowanie na WhatsAppa ---
 
+type Scope = 'all' | 'day' | 'travel'
+
 function ShareCard({ trip }: { trip: TripDetails }) {
+  const [open, setOpen] = useState(false)
+  const [scope, setScope] = useState<Scope>('all')
+  const [day, setDay] = useState(trip.days[0] ?? '')
+  const [links, setLinks] = useState(false)
   const [text, setText] = useState<string | null>(null)
   const [cached, setCached] = useState(false)
   const [copied, setCopied] = useState(false)
   const s = useSubmit()
 
+  if (!open)
+    return <button className="wide share-open" onClick={() => setOpen(true)}>💬 Kopiuj plan na WhatsAppa</button>
+
   if (text === null)
     return (
-      <div className="card">
-        <button className="primary wide" disabled={s.busy}
-          onClick={() => s.run(async () => { const m = await api.message(trip.id); setText(m.text); setCached(m.cached); setCopied(false) })}>
-          {s.busy ? 'Przygotowuję…' : 'Kopiuj plan na WhatsAppa'}
-        </button>
-        <p className="hint">Loty z lecącymi, noclegi{trip.organized ? ' i cena od osoby' : ''}. Bez kosztów, zysku i wpłat.</p>
+      <div className="card form">
+        <h2>Plan na WhatsAppa</h2>
+        <Segmented label="Co wysłać" value={scope} onChange={setScope}
+          options={[['all', 'Cały wyjazd'], ['day', 'Jeden dzień'], ['travel', 'Loty i noclegi']]} />
+        {scope === 'day' && (
+          <Field label="Dzień">
+            <select value={day} onChange={e => setDay(e.target.value)}>
+              {trip.days.map((d, n) => <option key={d} value={d}>Dzień {n + 1} · {formatDate(d)}</option>)}
+            </select>
+          </Field>
+        )}
+        {scope !== 'travel' && (
+          <label className="check">
+            <input type="checkbox" checked={links} onChange={e => setLinks(e.target.checked)} />
+            Link do mapy przy każdym punkcie (dłuższa wiadomość)
+          </label>
+        )}
+        <p className="hint">
+          {scope === 'travel' ? `Loty z lecącymi, noclegi${trip.organized ? ' i cena od osoby' : ''}.`
+            : scope === 'day' ? 'Loty i punkty tego dnia z godzinami oraz trasą w Mapach Google.'
+            : 'Loty, noclegi, plan dzień po dniu z trasami i pomysły.'} Bez kosztów, zysku i wpłat.
+        </p>
         <FormError error={s.error} />
+        <div className="actions">
+          <button onClick={() => setOpen(false)}>Anuluj</button>
+          <span className="grow" />
+          <button className="primary" disabled={s.busy || (scope === 'day' && !day)}
+            onClick={() => s.run(async () => {
+              const m = await api.message(trip.id, { scope, day, links })
+              setText(m.text); setCached(m.cached); setCopied(false)
+            })}>
+            {s.busy ? 'Przygotowuję…' : 'Pokaż wiadomość'}
+          </button>
+        </div>
       </div>
     )
 
@@ -108,7 +144,8 @@ function ShareCard({ trip }: { trip: TripDetails }) {
         })}>{copied ? 'Skopiowano ✓' : 'Kopiuj'}</button>
         <a className="button" href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer">Otwórz WhatsApp</a>
         <span className="grow" />
-        <button onClick={() => setText(null)}>Zamknij</button>
+        <button onClick={() => setText(null)}>Wstecz</button>
+        <button onClick={() => { setText(null); setOpen(false) }}>Zamknij</button>
       </div>
       <FormError error={s.error} />
     </div>
