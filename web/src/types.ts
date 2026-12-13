@@ -17,7 +17,8 @@ export type Summary = {
 }
 
 /** pending – zmiana czeka w kolejce na wysłanie (dane z serwera jeszcze jej nie uwzględniają). */
-export type TripListItem = { id: string; name: string; organized: boolean; summary: Summary; pending?: boolean }
+export type Period = { start: string | null; end: string | null; status: 'upcoming' | 'ongoing' | 'past' | 'noDates' }
+export type TripListItem = { id: string; name: string; organized: boolean; summary: Summary; period: Period; pending?: boolean }
 
 export type Cost = {
   id: string
@@ -158,6 +159,7 @@ export type TripDetails = {
   days: string[]
   planItems: PlanItem[]
   toPay: ToPay
+  period: Period
   /** Trasa dnia w Mapach Google (tylko dni z miejscami). */
   dayRoutes: { date: string; link: string; stops: number; skipped: number }[]
   /** Liczba zmian w kolejce – podsumowanie jest wtedy nieaktualne. */

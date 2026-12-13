@@ -72,13 +72,15 @@ const emptySummary = {
 }
 
 /** Wyjazd utworzony bez sieci – zanim serwer go zapisze i przeliczy. */
+const noPeriod = { start: null, end: null, status: 'noDates' as const }
+
 export function tripFromCreate(op: Op): TripDetails {
   const b = op.body
   return {
     id: op.targetId, name: b.name, organized: b.organized, plannedPayers: b.plannedPayers, organizers: b.organizers ?? 0,
     eurRate: b.eurRate ?? 4.3, pricePerPerson: b.pricePerPerson ?? 0, targetProfit: b.targetProfit ?? 0,
     summary: emptySummary, costs: [], participants: [], flights: [], hotels: [],
-    startDate: b.startDate ?? null, endDate: b.endDate ?? null, suggestedStart: null, suggestedEnd: null, days: [], planItems: [], toPay: { items: [], autoPln: 0, manualPln: 0, totalPln: 0 }, dayRoutes: [],
+    startDate: b.startDate ?? null, endDate: b.endDate ?? null, suggestedStart: null, suggestedEnd: null, days: [], planItems: [], toPay: { items: [], autoPln: 0, manualPln: 0, totalPln: 0 }, dayRoutes: [], period: noPeriod,
   }
 }
 
@@ -185,7 +187,7 @@ export function applyToList(list: TripListItem[], op: Op): TripListItem[] {
   switch (op.kind) {
     case 'createTrip':
       return list.some(t => t.id === op.targetId) ? list
-        : [...list, { id: op.targetId, name: op.body.name, organized: op.body.organized, summary: emptySummary, pending: true }]
+        : [...list, { id: op.targetId, name: op.body.name, organized: op.body.organized, summary: emptySummary, period: noPeriod, pending: true }]
     case 'updateTrip': return list.map(t => (t.id === op.tripId ? { ...t, name: op.body.name, pending: true } : t))
     case 'deleteTrip': return list.filter(t => t.id !== op.tripId)
     default: return list.map(t => (t.id === op.tripId ? { ...t, pending: true } : t))

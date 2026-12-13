@@ -1,12 +1,15 @@
 import { useState } from 'react'
 import { api } from './api'
 import { useTrips } from './data'
-import { money } from './format'
+import { formatDate, money } from './format'
+import type { Period, TripListItem } from './types'
 import { Field, FormError, readAmount, readCount, Segmented, Signed, amountProps, useSubmit } from './ui'
 
 export function TripList() {
   const { data: trips, error: loadError, loading, reload } = useTrips()
   const [adding, setAdding] = useState(false)
+  const [showPast, setShowPast] = useState(false)
+  const past = trips?.filter(t => periodOf(t).status === 'past') ?? []
 
   return (
     <main>
@@ -25,28 +28,57 @@ export function TripList() {
       {trips === null && loading && <p className="muted">Wczytywanie…</p>}
       {trips?.length === 0 && !adding && <p className="empty">Nie masz jeszcze wyjazdów. Dodaj pierwszy przyciskiem „+ Nowy wyjazd”.</p>}
 
-      <ul className="list">
-        {trips?.map(t => (
-          <li key={t.id}>
-            <a className="card item" href={`#/trip/${t.id}`}>
-              <div className="row">
-                <strong>{t.name}</strong>
-                <span className={'badge' + (t.organized ? '' : ' family')}>{t.organized ? 'Organizowany' : 'Rodzinny'}</span>
-              </div>
-              {t.pending && <span className="pending-tag">czeka na wysłanie</span>}
-              <div className="muted small">
-                Koszty {money(t.summary.totalCost)} · {t.organized ? 'na płacącego' : 'na osobę'} {money(t.summary.costPerPayer)}
-              </div>
-              {t.organized && (
-                <div className="small">
-                  Wpłacono {money(t.summary.paid)} · zysk po wpłatach <Signed value={t.summary.profitAtFullPayment} />
-                </div>
-              )}
-            </a>
-          </li>
-        ))}
-      </ul>
+      <TripItems trips={trips?.filter(t => periodOf(t).status !== 'past') ?? []} />
+
+      {past.length > 0 && (
+        <section className="past-trips">
+          <button className="wide past-toggle" aria-expanded={showPast} onClick={() => setShowPast(!showPast)}>
+            {showPast ? '▾' : '▸'} Wyjazdy przeszłe ({past.length})
+          </button>
+          {showPast && <TripItems trips={past} />}
+        </section>
+      )}
     </main>
+  )
+}
+
+// Lista zapisana w telefonie przed dodaniem dat nie ma pola period – do czasu odświeżenia traktujemy ją jak „bez dat”.
+const periodOf = (t: TripListItem): Period => t.period ?? { start: null, end: null, status: 'noDates' }
+
+const statusText = { ongoing: 'trwa', upcoming: '', past: '', noDates: '' }
+
+function periodText(p: Period) {
+  if (!p.start || !p.end) return 'Bez dat'
+  return p.start === p.end ? formatDate(p.start) : `${formatDate(p.start)} – ${formatDate(p.end)}`
+}
+
+function TripItems({ trips }: { trips: TripListItem[] }) {
+  return (
+    <ul className="list">
+      {trips.map(t => (
+        <li key={t.id}>
+          <a className={'card item' + (periodOf(t).status === 'past' ? ' past' : '')} href={`#/trip/${t.id}`}>
+            <div className="row">
+              <strong>{t.name}</strong>
+              <span className={'badge' + (t.organized ? '' : ' family')}>{t.organized ? 'Organizowany' : 'Rodzinny'}</span>
+            </div>
+            <div className="small trip-dates">
+              📅 {periodText(periodOf(t))}
+              {statusText[periodOf(t).status] && <span className="now-tag"> {statusText[periodOf(t).status]}</span>}
+            </div>
+            {t.pending && <span className="pending-tag">czeka na wysłanie</span>}
+            <div className="muted small">
+              Koszty {money(t.summary.totalCost)} · {t.organized ? 'na płacącego' : 'na osobę'} {money(t.summary.costPerPayer)}
+            </div>
+            {t.organized && (
+              <div className="small">
+                Wpłacono {money(t.summary.paid)} · zysk po wpłatach <Signed value={t.summary.profitAtFullPayment} />
+              </div>
+            )}
+          </a>
+        </li>
+      ))}
+    </ul>
   )
 }
 

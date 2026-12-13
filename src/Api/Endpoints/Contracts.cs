@@ -42,14 +42,20 @@ public record CategoryInput(string? Name, Guid? Id = null);
 
 // --- Odpowiedzi (wszystkie liczby wyliczone w Domain) ---
 
-public record TripListItem(Guid Id, string Name, bool Organized, Summary Summary);
+public record TripListItem(Guid Id, string Name, bool Organized, Summary Summary, PeriodDto Period);
+/// <summary>Daty wyjazdu (ustawione albo z lotów i hoteli) i stan: upcoming, ongoing, past, noDates.</summary>
+public record PeriodDto(DateOnly? Start, DateOnly? End, string Status)
+{
+    public static PeriodDto From(TripPeriod p) => new(p.Start, p.End, TripDetails.CamelName(p.Status));
+}
 
 public record TripDetails(Guid Id, string Name, bool Organized, int PlannedPayers, int Organizers,
     decimal EurRate, decimal PricePerPerson, decimal TargetProfit, Summary Summary,
     IEnumerable<CostDto> Costs, IEnumerable<ParticipantDto> Participants,
     IEnumerable<FlightDto> Flights, IEnumerable<HotelDto> Hotels,
     DateOnly? StartDate, DateOnly? EndDate, DateOnly? SuggestedStart, DateOnly? SuggestedEnd,
-    IEnumerable<DateOnly> Days, IEnumerable<PlanItemDto> PlanItems, ToPayDto ToPay, IEnumerable<DayRouteDto> DayRoutes)
+    IEnumerable<DateOnly> Days, IEnumerable<PlanItemDto> PlanItems, ToPayDto ToPay, IEnumerable<DayRouteDto> DayRoutes,
+    PeriodDto Period)
 {
     public static TripDetails From(Trip t, IReadOnlyCollection<CostCategory> categories, DateOnly today) => new(
         t.Id, t.Name, t.Organized, t.PlannedPayers, t.Organizers, t.EurRate, t.PricePerPerson, t.TargetProfit,
@@ -82,7 +88,8 @@ public record TripDetails(Guid Id, string Name, bool Organized, int PlannedPayer
         t.PlanItems.OrderBy(i => i.Date ?? DateOnly.MaxValue).ThenBy(i => i.Order).Select(PlanItemDto.From),
         ToPayDto.From(CostSchedule.ToPay(t, today)),
         Itinerary.Days(t).Select(d => DayRoute.For(t, d)).Where(r => r.Link is not null)
-            .Select(r => new DayRouteDto(r.Date, r.Link!, r.Stops.Count, r.Skipped)));
+            .Select(r => new DayRouteDto(r.Date, r.Link!, r.Stops.Count, r.Skipped)),
+        PeriodDto.From(TripPeriod.Of(t, today)));
 
     static string Camel<T>(T e) where T : Enum { var s = e.ToString(); return char.ToLowerInvariant(s[0]) + s[1..]; }
     internal static string CamelName<T>(T e) where T : Enum => Camel(e);

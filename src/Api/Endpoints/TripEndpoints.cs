@@ -11,9 +11,11 @@ public static class TripEndpoints
         var trips = app.MapGroup("/api/trips");
 
         trips.MapGet("/", async (Db db) =>
-            (await db.Trips.AsNoTracking().WithEverything().ToListAsync())
-                .OrderBy(t => t.Name, StringComparer.Create(new("pl-PL"), true))
-                .Select(t => new TripListItem(t.Id, t.Name, t.Organized, TripCalculator.Summarize(t))));
+        {
+            var list = (await db.Trips.AsNoTracking().WithEverything().ToListAsync()).Select(t => (Trip: t, Period: TripPeriod.Of(t, db.Today)));
+            return TripPeriod.Sort(list, x => x.Period, x => x.Trip.Name)
+                .Select(x => new TripListItem(x.Trip.Id, x.Trip.Name, x.Trip.Organized, TripCalculator.Summarize(x.Trip), PeriodDto.From(x.Period)));
+        });
 
         trips.MapGet("/{id:guid}", async (Guid id, Db db) =>
             await db.LoadTrip(id) is { } t ? Results.Ok(await db.Details(t)) : Validation.NotFound("wyjazd"));

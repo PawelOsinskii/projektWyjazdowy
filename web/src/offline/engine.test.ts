@@ -10,7 +10,8 @@ const summary = { payers: 8, people: 10, totalCost: 100, costPerPayer: 12.5, exp
 const trip = (patch: Partial<TripDetails> = {}): TripDetails => ({
   id: 't1', name: 'Narty', organized: true, plannedPayers: 8, organizers: 2, eurRate: 4.3, pricePerPerson: 700,
   targetProfit: 0, summary, costs: [], participants: [], flights: [], hotels: [],
-  startDate: null, endDate: null, suggestedStart: null, suggestedEnd: null, days: [], planItems: [], toPay: { items: [], autoPln: 0, manualPln: 0, totalPln: 0 }, dayRoutes: [], ...patch,
+  startDate: null, endDate: null, suggestedStart: null, suggestedEnd: null, days: [], planItems: [], toPay: { items: [], autoPln: 0, manualPln: 0, totalPln: 0 }, dayRoutes: [],
+  period: { start: null, end: null, status: 'noDates' }, ...patch,
 })
 
 const categories = [{ id: 'c-loty', name: 'Loty', builtIn: true, inUse: false }]

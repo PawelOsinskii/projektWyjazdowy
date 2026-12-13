@@ -232,3 +232,10 @@ a.button.wide { display: flex; width: 100%; justify-content: center; box-sizing:
 .day-select > :first-child { flex: 1; min-width: 0; }
 .day-step { display: flex; gap: 0.25rem; margin-bottom: 0.75rem; }
 .day-step button { min-width: var(--tap); font-size: 1.2rem; }
+
+/* Lista wyjazdów: daty i przeszłe */
+.trip-dates { margin: 0.15rem 0; }
+.now-tag { background: var(--positive); color: #fff; border-radius: 6px; padding: 0 0.4rem; margin-left: 0.25rem; font-weight: 600; }
+.past-trips { margin-top: 1.5rem; }
+.past-toggle { text-align: left; }
+.card.item.past { opacity: 0.75; }
