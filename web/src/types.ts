@@ -158,6 +158,8 @@ export type TripDetails = {
   days: string[]
   planItems: PlanItem[]
   toPay: ToPay
+  /** Trasa dnia w Mapach Google (tylko dni z miejscami). */
+  dayRoutes: { date: string; link: string; stops: number; skipped: number }[]
   /** Liczba zmian w kolejce – podsumowanie jest wtedy nieaktualne. */
   pendingChanges?: number
   /** Kiedy pobrano dane z serwera. */

@@ -49,7 +49,7 @@ public record TripDetails(Guid Id, string Name, bool Organized, int PlannedPayer
     IEnumerable<CostDto> Costs, IEnumerable<ParticipantDto> Participants,
     IEnumerable<FlightDto> Flights, IEnumerable<HotelDto> Hotels,
     DateOnly? StartDate, DateOnly? EndDate, DateOnly? SuggestedStart, DateOnly? SuggestedEnd,
-    IEnumerable<DateOnly> Days, IEnumerable<PlanItemDto> PlanItems, ToPayDto ToPay)
+    IEnumerable<DateOnly> Days, IEnumerable<PlanItemDto> PlanItems, ToPayDto ToPay, IEnumerable<DayRouteDto> DayRoutes)
 {
     public static TripDetails From(Trip t, IReadOnlyCollection<CostCategory> categories, DateOnly today) => new(
         t.Id, t.Name, t.Organized, t.PlannedPayers, t.Organizers, t.EurRate, t.PricePerPerson, t.TargetProfit,
@@ -80,7 +80,9 @@ public record TripDetails(Guid Id, string Name, bool Organized, int PlannedPayer
         t.StartDate, t.EndDate, Itinerary.SuggestedDates(t).Start, Itinerary.SuggestedDates(t).End,
         Itinerary.Days(t),
         t.PlanItems.OrderBy(i => i.Date ?? DateOnly.MaxValue).ThenBy(i => i.Order).Select(PlanItemDto.From),
-        ToPayDto.From(CostSchedule.ToPay(t, today)));
+        ToPayDto.From(CostSchedule.ToPay(t, today)),
+        Itinerary.Days(t).Select(d => DayRoute.For(t, d)).Where(r => r.Link is not null)
+            .Select(r => new DayRouteDto(r.Date, r.Link!, r.Stops.Count, r.Skipped)));
 
     static string Camel<T>(T e) where T : Enum { var s = e.ToString(); return char.ToLowerInvariant(s[0]) + s[1..]; }
     internal static string CamelName<T>(T e) where T : Enum => Camel(e);
@@ -95,6 +97,9 @@ public record ToPayDto(IEnumerable<ToPayItemDto> Items, decimal AutoPln, decimal
 }
 
 public record ToPayItemDto(Guid CostId, string Group, string GroupTitle);
+
+/// <summary>Trasa dnia w Mapach Google (Skipped – przystanki, które nie zmieściły się w linku).</summary>
+public record DayRouteDto(DateOnly Date, string Link, int Stops, int Skipped);
 
 public record CostDto(Guid Id, Guid CategoryId, string CategoryName, string Name, decimal Amount, bool InEur,
     bool PerPerson, decimal UnitPln, int Multiplier, decimal TotalPln,

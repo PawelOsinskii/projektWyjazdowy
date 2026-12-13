@@ -178,3 +178,19 @@ a.button { display: inline-flex; align-items: center; min-height: var(--tap); pa
 .chips button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 600; }
 .nearby-result { display: grid; gap: 0.25rem; }
 .nearby-result .links { display: flex; gap: 1rem; flex-wrap: wrap; margin-top: 0.15rem; }
+
+/* Mapa planu */
+.day-head h3 { margin-bottom: 0.5rem; }
+.map-view { display: grid; gap: 0.75rem; }
+.map { height: 65vh; min-height: 320px; border-radius: var(--radius); border: 1px solid var(--border); z-index: 0; }
+.pin { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
+  background: var(--c); border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
+.pin b { transform: rotate(45deg); color: #fff; font: 700 13px/1 system-ui, sans-serif; }
+.pin.hotel { border-radius: 8px; transform: none; background: #fff; border-color: #24292f; }
+.pin.hotel b { transform: none; font-size: 16px; }
+.legend { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; font-size: 0.85rem; }
+.legend .dot { display: inline-block; width: 0.8rem; height: 0.8rem; border-radius: 50%; vertical-align: -1px; }
+.leaflet-popup-content { font: 14px/1.35 system-ui, sans-serif; display: grid; gap: 0.2rem; }
+@media (prefers-color-scheme: dark) { .map .leaflet-tile { filter: brightness(0.8) contrast(1.1); } }
+a.button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 600; justify-content: center; }
+a.button.wide { display: flex; width: 100%; justify-content: center; box-sizing: border-box; }

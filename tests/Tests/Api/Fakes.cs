@@ -52,3 +52,10 @@ public class FixedClock(DateOnly today) : TimeProvider
     public override DateTimeOffset GetUtcNow() =>
         new DateTimeOffset(today.ToDateTime(new TimeOnly(12, 0)), TimeZoneInfo.Local.GetUtcOffset(today.ToDateTime(new TimeOnly(12, 0)))).ToUniversalTime();
 }
+
+public class FakeMapTiles : IMapTiles
+{
+    public static readonly byte[] Png = [0x89, 0x50, 0x4E, 0x47];
+    public Task<byte[]> Tile(int z, int x, int y, CancellationToken ct = default) =>
+        z == 19 ? throw new ExternalServiceException("Wyczerpany dzienny limit map Geoapify.") : Task.FromResult(Png);
+}

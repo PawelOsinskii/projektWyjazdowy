@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { api, ApiError } from './api'
 import { copyText, dateValue, formatDate, timeText, timeValue } from './format'
 import { Days } from './Days'
@@ -7,7 +7,9 @@ import { Field, FormError, Segmented, useSubmit } from './ui'
 
 type Props = { trip: TripDetails; onTrip: (t: TripDetails) => void }
 
-type Section = 'days' | 'travel'
+type Section = 'days' | 'map' | 'travel'
+// Leaflet ładowany dopiero przy otwarciu mapy (mniejszy start aplikacji).
+const MapView = lazy(() => import('./MapView'))
 const sectionKey = 'wyjazdy.planSection'
 
 /** Zakładka „Plan”: dni wyjazdu oraz loty i noclegi (z kopiowaniem na WhatsAppa). */
@@ -18,9 +20,11 @@ export function Plan({ trip, categories, onTrip }: Props & { categories: Categor
     <>
       <div className="plan-switch">
         <Segmented label="Pokaż" value={section} onChange={setSection}
-          options={[['days', `Dni (${trip.planItems.length})`], ['travel', 'Loty i noclegi']]} />
+          options={[['days', `Dni (${trip.planItems.length})`], ['map', 'Mapa'], ['travel', 'Loty i noclegi']]} />
       </div>
-      {section === 'days' ? <Days trip={trip} categories={categories} onTrip={onTrip} /> : <Travel trip={trip} onTrip={onTrip} />}
+      {section === 'days' && <Days trip={trip} categories={categories} onTrip={onTrip} />}
+      {section === 'map' && <Suspense fallback={<p className="muted small">Wczytywanie mapy…</p>}><MapView trip={trip} /></Suspense>}
+      {section === 'travel' && <Travel trip={trip} onTrip={onTrip} />}
     </>
   )
 }

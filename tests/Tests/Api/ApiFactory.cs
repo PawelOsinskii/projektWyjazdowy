@@ -31,6 +31,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         {
             s.AddSingleton<IFlightLookup, FakeFlightLookup>();
             s.AddSingleton<IPlaceSearch, FakePlaceSearch>();
+            s.AddSingleton<IMapTiles, FakeMapTiles>();
             // Stała „dzisiejsza” data – terminy płatności nie zależą od dnia uruchomienia testów.
             s.AddSingleton<TimeProvider>(new FixedClock(Today));
         });

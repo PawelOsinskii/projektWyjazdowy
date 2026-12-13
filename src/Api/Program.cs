@@ -19,6 +19,7 @@ builder.Services.Configure<AeroDataBoxOptions>(builder.Configuration.GetSection(
 builder.Services.Configure<GeoapifyOptions>(builder.Configuration.GetSection("Geoapify"));
 builder.Services.AddHttpClient<IFlightLookup, AeroDataBoxFlightLookup>(c => c.Timeout = TimeSpan.FromSeconds(15));
 builder.Services.AddHttpClient<IPlaceSearch, GeoapifyPlaceSearch>(c => c.Timeout = TimeSpan.FromSeconds(15));
+builder.Services.AddHttpClient<IMapTiles, GeoapifyMapTiles>(c => c.Timeout = TimeSpan.FromSeconds(15));
 var app = builder.Build();
 
 using (var scope = app.Services.CreateScope())
@@ -38,6 +39,7 @@ app.MapParticipantEndpoints();
 app.MapPlanEndpoints();
 app.MapItineraryEndpoints();
 app.MapNearbyEndpoints();
+app.MapMapEndpoints();
 
 app.Run();
 

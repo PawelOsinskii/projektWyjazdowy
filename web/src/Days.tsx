@@ -82,7 +82,12 @@ export function Days({ trip, categories, onTrip }: Props) {
 
       {trip.days.map((day, n) => (
         <div key={day} className="day">
-          <h3>Dzień {n + 1} · {dayLabel(day)}</h3>
+          <div className="row day-head">
+            <h3>Dzień {n + 1} · {dayLabel(day)}</h3>
+            {trip.dayRoutes.find(r => r.date === day) && (
+              <a className="small" href={trip.dayRoutes.find(r => r.date === day)!.link} target="_blank" rel="noreferrer">🧭 Trasa dnia</a>
+            )}
+          </div>
           {list(trip.planItems.filter(i => i.date === day).sort(byOrder), day)}
         </div>
       ))}

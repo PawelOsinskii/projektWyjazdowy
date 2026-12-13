@@ -33,6 +33,12 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//],
+        // Kafelki mapy (jedyne odpowiedzi /api w pamięci service workera): obejrzane okolice działają też offline.
+        runtimeCaching: [{
+          urlPattern: ({ url }) => url.pathname.startsWith('/api/tiles/'),
+          handler: 'CacheFirst',
+          options: { cacheName: 'map-tiles', expiration: { maxEntries: 3000, maxAgeSeconds: 30 * 24 * 3600 }, cacheableResponse: { statuses: [200] } },
+        }],
       },
     }),
   ],
