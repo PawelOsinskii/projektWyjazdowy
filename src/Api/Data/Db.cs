@@ -56,6 +56,7 @@ public class Db(DbContextOptions<Db> options) : DbContext(options)
             e.Property(x => x.Name).HasMaxLength(200);
             // Rodzaju używanego w kosztach nie da się usunąć (API zwraca czytelny błąd, baza pilnuje na wszelki wypadek).
             e.HasOne(x => x.Category).WithMany().HasForeignKey(x => x.CategoryId).OnDelete(DeleteBehavior.Restrict);
+            e.HasMany(x => x.Payments).WithOne().HasForeignKey("CostId").IsRequired().OnDelete(DeleteBehavior.Cascade);
         });
         b.Entity<CostCategory>(e =>
         {

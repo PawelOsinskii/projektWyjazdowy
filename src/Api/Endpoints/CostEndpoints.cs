@@ -42,6 +42,47 @@ public static class CostEndpoints
             await db.SaveChangesAsync();
             return Results.Ok(await db.Details(t));
         });
+
+        // --- Wpłaty na koszt (w walucie kosztu) ---
+
+        costs.MapPost("/{costId:guid}/payments", async (Guid tripId, Guid costId, PaymentInput n, Db db) =>
+        {
+            if (await db.LoadTrip(tripId) is not { } t) return Validation.NotFound("wyjazd");
+            if (t.Costs.FirstOrDefault(c => c.Id == costId) is not { } c) return Validation.NotFound("koszt");
+            if (await db.Retried<CostPayment>(t, n.Id, _ => c.Payments.Any(x => x.Id == n.Id)) is { } retried) return retried;
+            var v = new Validation().Positive("amount", n.Amount, "Kwota wpłaty");
+            var remaining = TripCalculator.CostBalance(c, t).Remaining;
+            if (v.IsValid && n.Amount > remaining)
+                v.Error("amount", remaining == 0 ? "Ten koszt jest już opłacony w całości."
+                    : $"Kwota większa niż zostało do zapłaty ({Money(remaining, c.InEur)}).");
+            if (!v.IsValid) return v.Problem();
+            c.Payments.Add(new CostPayment { Id = n.Id ?? Guid.NewGuid(), Amount = n.Amount, PaidOn = n.PaidOn ?? DateOnly.FromDateTime(DateTime.Now) });
+            await db.SaveChangesAsync();
+            return Results.Ok(await db.Details(t));
+        });
+
+        // „Opłacone w całości”: wpłata na całą resztę (czasem cały koszt, czasem np. druga połowa).
+        costs.MapPost("/{costId:guid}/payments/rest", async (Guid tripId, Guid costId, PayRestInput n, Db db) =>
+        {
+            if (await db.LoadTrip(tripId) is not { } t) return Validation.NotFound("wyjazd");
+            if (t.Costs.FirstOrDefault(c => c.Id == costId) is not { } c) return Validation.NotFound("koszt");
+            if (await db.Retried<CostPayment>(t, n.Id, _ => c.Payments.Any(x => x.Id == n.Id)) is { } retried) return retried;
+            var remaining = TripCalculator.CostBalance(c, t).Remaining;
+            if (remaining == 0) return new Validation().Error("paidOn", "Ten koszt jest już opłacony w całości.").Problem();
+            c.Payments.Add(new CostPayment { Id = n.Id ?? Guid.NewGuid(), Amount = remaining, PaidOn = n.PaidOn ?? DateOnly.FromDateTime(DateTime.Now) });
+            await db.SaveChangesAsync();
+            return Results.Ok(await db.Details(t));
+        });
+
+        costs.MapDelete("/{costId:guid}/payments/{paymentId:guid}", async (Guid tripId, Guid costId, Guid paymentId, Db db) =>
+        {
+            if (await db.LoadTrip(tripId) is not { } t) return Validation.NotFound("wyjazd");
+            if (t.Costs.FirstOrDefault(c => c.Id == costId) is not { } c) return Validation.NotFound("koszt");
+            if (c.Payments.FirstOrDefault(x => x.Id == paymentId) is not { } payment) return Validation.NotFound("wpłata");
+            c.Payments.Remove(payment);
+            await db.SaveChangesAsync();
+            return Results.Ok(await db.Details(t));
+        });
     }
 
     static async Task<(Validation, CostCategory?)> Validate(CostInput n, Db db)
@@ -61,4 +102,7 @@ public static class CostEndpoints
         c.InEur = n.InEur;
         c.PerPerson = n.PerPerson;
     }
+
+    static string Money(decimal v, bool inEur) =>
+        v.ToString("N2", new System.Globalization.CultureInfo("pl-PL")) + (inEur ? " €" : " zł");
 }

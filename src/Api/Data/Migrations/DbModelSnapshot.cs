@@ -139,6 +139,28 @@ namespace Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Domain.CostPayment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<Guid>("CostId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("PaidOn")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CostId");
+
+                    b.ToTable("CostPayment");
+                });
+
             modelBuilder.Entity("Domain.Flight", b =>
                 {
                     b.Property<Guid>("Id")
@@ -424,6 +446,15 @@ namespace Api.Data.Migrations
                     b.Navigation("Category");
                 });
 
+            modelBuilder.Entity("Domain.CostPayment", b =>
+                {
+                    b.HasOne("Domain.Cost", null)
+                        .WithMany("Payments")
+                        .HasForeignKey("CostId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Domain.Flight", b =>
                 {
                     b.HasOne("Domain.Trip", null)
@@ -482,6 +513,11 @@ namespace Api.Data.Migrations
                         .HasForeignKey("ParticipantId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Domain.Cost", b =>
+                {
+                    b.Navigation("Payments");
                 });
 
             modelBuilder.Entity("Domain.Participant", b =>

@@ -35,6 +35,16 @@ public class Cost
     public bool InEur { get; set; }
     /// <summary>true – kwota za każdą osobę (płacący + organizatorzy); false – raz za grupę.</summary>
     public bool PerPerson { get; set; }
+    /// <summary>Wpłaty na ten koszt (np. zaliczka i dopłata) – w walucie kosztu.</summary>
+    public List<CostPayment> Payments { get; set; } = [];
+}
+
+/// <summary>Wpłata na koszt (hotel, przewoźnik…) w walucie kosztu.</summary>
+public class CostPayment
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public decimal Amount { get; set; }
+    public DateOnly PaidOn { get; set; }
 }
 
 public class Participant

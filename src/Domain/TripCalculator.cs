@@ -12,11 +12,19 @@ public record Summary(
     decimal Outstanding,
     decimal ProfitToday,
     decimal ProfitAtFullPayment,
-    decimal SuggestedPrice);
+    decimal SuggestedPrice,
+    decimal CostsPaid = 0,
+    decimal CostsToPay = 0);
 
 public record ParticipantBalance(decimal Due, decimal Paid, decimal Remaining);
 
 public record CostLine(Cost Cost, decimal UnitPln, int Multiplier, decimal TotalPln);
+
+/// <summary>Stan opłacenia kosztu: kwoty w walucie kosztu oraz w złotych.</summary>
+public record CostBalance(decimal Total, decimal Paid, decimal Remaining, decimal PaidPln, decimal RemainingPln)
+{
+    public bool FullyPaid => Remaining == 0;
+}
 
 public static class TripCalculator
 {
@@ -40,6 +48,24 @@ public static class TripCalculator
     }
 
     public static decimal TotalCost(Trip t) => t.Costs.Sum(c => Line(c, t).TotalPln);
+
+    /// <summary>Kwota w złotych (euro po kursie wyjazdu, do grosza).</summary>
+    public static decimal ToPln(decimal amount, bool inEur, Trip t) =>
+        inEur ? Math.Round(amount * t.EurRate, 2, MidpointRounding.AwayFromZero) : amount;
+
+    /// <summary>
+    /// Opłacenie kosztu: do zapłaty = max(0, kwota kosztu (× osoby przy „za osobę”) − suma wpłat), w walucie kosztu.
+    /// W złotych: opłacone = wpłaty po kursie, zostało = koszt w zł − opłacone (0, gdy opłacony w całości).
+    /// </summary>
+    public static CostBalance CostBalance(Cost c, Trip t)
+    {
+        var line = Line(c, t);
+        var total = c.Amount * line.Multiplier;
+        var paid = c.Payments.Sum(p => p.Amount);
+        var remaining = Math.Max(0, total - paid);
+        var paidPln = ToPln(paid, c.InEur, t);
+        return new(total, paid, remaining, paidPln, remaining == 0 ? 0 : Math.Max(0, line.TotalPln - paidPln));
+    }
 
     /// <summary>Koszty posortowane po rodzaju (kolejność słownika), potem po nazwie.</summary>
     public static IEnumerable<CostLine> SortedCosts(Trip t, IEnumerable<CostCategory> categories)
@@ -68,8 +94,11 @@ public static class TripCalculator
         var total = TotalCost(t);
         var payers = Payers(t);
         var perPayer = payers == 0 ? 0 : Math.Round(total / payers, 2, MidpointRounding.AwayFromZero);
+        var costBalances = t.Costs.Select(c => CostBalance(c, t)).ToList();
+        var costsPaid = costBalances.Sum(b => b.PaidPln);
+        var costsToPay = costBalances.Sum(b => b.RemainingPln);
         if (!t.Organized)
-            return new(payers, People(t), total, perPayer, 0, 0, 0, 0, 0, 0);
+            return new(payers, People(t), total, perPayer, 0, 0, 0, 0, 0, 0, costsPaid, costsToPay);
 
         // Miejsca jeszcze bez nazwiska liczone są po cenie od osoby.
         var unlisted = (payers - t.Participants.Count) * t.PricePerPerson;
@@ -80,7 +109,9 @@ public static class TripCalculator
         return new(payers, People(t), total, perPayer, expected, paid, outstanding,
             ProfitToday: paid - total,
             ProfitAtFullPayment: expected - total,
-            SuggestedPrice: SuggestPrice(t, t.TargetProfit));
+            SuggestedPrice: SuggestPrice(t, t.TargetProfit),
+            CostsPaid: costsPaid,
+            CostsToPay: costsToPay);
     }
 
     /// <summary>Sugerowana cena = (koszty + zakładany zysk) / płacący, w górę do 10 zł.</summary>

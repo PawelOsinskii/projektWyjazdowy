@@ -79,7 +79,7 @@ public static class TripEndpoints
     // --- Pomocnicze, wspólne dla endpointów pod /api/trips/{id} ---
 
     public static IQueryable<Trip> WithEverything(this IQueryable<Trip> q) =>
-        q.Include(t => t.Costs)
+        q.Include(t => t.Costs).ThenInclude(c => c.Payments)
          .Include(t => t.Participants).ThenInclude(p => p.Payments)
          .Include(t => t.Participants).ThenInclude(p => p.Flights)
          .Include(t => t.Flights)

@@ -53,9 +53,15 @@ public record TripDetails(Guid Id, string Name, bool Organized, int PlannedPayer
     public static TripDetails From(Trip t, IReadOnlyCollection<CostCategory> categories) => new(
         t.Id, t.Name, t.Organized, t.PlannedPayers, t.Organizers, t.EurRate, t.PricePerPerson, t.TargetProfit,
         TripCalculator.Summarize(t),
-        TripCalculator.SortedCosts(t, categories).Select(l => new CostDto(
-            l.Cost.Id, l.Cost.CategoryId, categories.FirstOrDefault(c => c.Id == l.Cost.CategoryId)?.Name ?? "",
-            l.Cost.Name, l.Cost.Amount, l.Cost.InEur, l.Cost.PerPerson, l.UnitPln, l.Multiplier, l.TotalPln)),
+        TripCalculator.SortedCosts(t, categories).Select(l =>
+        {
+            var b = TripCalculator.CostBalance(l.Cost, t);
+            return new CostDto(
+                l.Cost.Id, l.Cost.CategoryId, categories.FirstOrDefault(c => c.Id == l.Cost.CategoryId)?.Name ?? "",
+                l.Cost.Name, l.Cost.Amount, l.Cost.InEur, l.Cost.PerPerson, l.UnitPln, l.Multiplier, l.TotalPln,
+                b.Total, b.Paid, b.Remaining, b.PaidPln, b.RemainingPln,
+                l.Cost.Payments.OrderBy(x => x.PaidOn).Select(x => new PaymentDto(x.Id, x.Amount, x.PaidOn)));
+        }),
         t.Participants.OrderBy(p => p.FullName, StringComparer.Create(new("pl-PL"), true)).Select(p =>
         {
             var b = TripCalculator.Balance(p, t);
@@ -75,7 +81,11 @@ public record TripDetails(Guid Id, string Name, bool Organized, int PlannedPayer
 }
 
 public record CostDto(Guid Id, Guid CategoryId, string CategoryName, string Name, decimal Amount, bool InEur,
-    bool PerPerson, decimal UnitPln, int Multiplier, decimal TotalPln);
+    bool PerPerson, decimal UnitPln, int Multiplier, decimal TotalPln,
+    decimal Total, decimal Paid, decimal Remaining, decimal PaidPln, decimal RemainingPln, IEnumerable<PaymentDto> Payments);
+
+/// <summary>„Opłacone w całości” – wpłata na całą resztę w podanym dniu.</summary>
+public record PayRestInput(DateOnly? PaidOn, Guid? Id = null);
 
 public record ParticipantDto(Guid Id, string FullName, decimal? AmountDue, decimal Due, decimal Paid,
     decimal Remaining, IEnumerable<PaymentDto> Payments, IEnumerable<Guid> FlightIds);
