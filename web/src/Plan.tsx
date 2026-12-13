@@ -52,6 +52,7 @@ export function Plan({ trip, onTrip }: Props) {
 
 function ShareCard({ trip }: { trip: TripDetails }) {
   const [text, setText] = useState<string | null>(null)
+  const [cached, setCached] = useState(false)
   const [copied, setCopied] = useState(false)
   const s = useSubmit()
 
@@ -59,7 +60,7 @@ function ShareCard({ trip }: { trip: TripDetails }) {
     return (
       <div className="card">
         <button className="primary wide" disabled={s.busy}
-          onClick={() => s.run(async () => { setText((await api.message(trip.id)).text); setCopied(false) })}>
+          onClick={() => s.run(async () => { const m = await api.message(trip.id); setText(m.text); setCached(m.cached); setCopied(false) })}>
           {s.busy ? 'Przygotowuję…' : 'Kopiuj plan na WhatsAppa'}
         </button>
         <p className="hint">Loty z lecącymi, noclegi{trip.organized ? ' i cena od osoby' : ''}. Bez kosztów, zysku i wpłat.</p>
@@ -70,6 +71,12 @@ function ShareCard({ trip }: { trip: TripDetails }) {
   return (
     <div className="card">
       <h2>Plan do wysłania</h2>
+      {(cached || !!trip.pendingChanges) && (
+        <p className="pending-note">
+          {cached ? 'Bez internetu – to ostatnio pobrana wersja planu.' : ''}
+          {trip.pendingChanges ? ` Nie zawiera zmian czekających na wysłanie (${trip.pendingChanges}).` : ''}
+        </p>
+      )}
       <pre className="message">{text}</pre>
       <div className="actions">
         <button className="primary" onClick={() => s.run(async () => {
@@ -93,6 +100,7 @@ function FlightItem({ flight: f, organized, onEdit }: { flight: Flight; organize
       <button className="item plain" onClick={onEdit} aria-label={`Edytuj lot ${f.number}`}>
         <span className="muted small block">{f.timeText}</span>
         <strong>{f.number}</strong>{f.airline && <span className="muted"> · {f.airline}</span>}
+        {f.pending && <span className="pending-tag"> czeka na wysłanie</span>}
         <span className="block">{f.routeText}</span>
         {organized && (
           <span className="small block">
@@ -100,7 +108,7 @@ function FlightItem({ flight: f, organized, onEdit }: { flight: Flight; organize
           </span>
         )}
       </button>
-      <a className="small" href={f.link} target="_blank" rel="noreferrer">Śledź lot (Flightradar24) ↗</a>
+      {f.link && <a className="small" href={f.link} target="_blank" rel="noreferrer">Śledź lot (Flightradar24) ↗</a>}
     </div>
   )
 }
@@ -213,12 +221,15 @@ function HotelItem({ hotel: h, onEdit }: { hotel: Hotel; onEdit: () => void }) {
     <div className="card">
       <button className="item plain" onClick={onEdit} aria-label={`Edytuj hotel ${h.name}`}>
         <strong className="block">{h.name}</strong>
+        {h.pending && <span className="pending-tag block">czeka na wysłanie</span>}
         {dates && <span className="muted small block">{dates}</span>}
         {h.fullAddress && <span className="small block">{h.fullAddress}</span>}
       </button>
-      <a className="small" href={h.mapsLink} target="_blank" rel="noreferrer">
-        {h.latitude !== null || h.mapsUrl ? 'Pinezka w Mapach ↗' : 'Szukaj w Mapach ↗'}
-      </a>
+      {h.mapsLink && (
+        <a className="small" href={h.mapsLink} target="_blank" rel="noreferrer">
+          {h.latitude !== null || h.mapsUrl ? 'Pinezka w Mapach ↗' : 'Szukaj w Mapach ↗'}
+        </a>
+      )}
     </div>
   )
 }

@@ -50,6 +50,11 @@ Używana na komputerze i w przeglądarce telefonu, często w podróży przy sła
    = dokładna pinezka w Mapach Google; bez miniaturek). Tylko darmowe usługi bez podpinania karty.
    Klucze tylko w user-secrets. Zawsze możliwe wpisanie ręczne.
 
+## Offline
+- Dane offline w IndexedDB (`web/src/offline`), zmiany w kolejce wysyłanej po kolei; POST-y przyjmują Id z przeglądarki
+  (powtórzenie nie tworzy duplikatu). Podgląd zmian niczego nie przelicza – kwoty i zysk liczy tylko serwer.
+- Konflikty: na razie wygrywa ostatnia zmiana (wykrywanie konfliktów razem z historią zmian).
+
 ## Kolejność prac
 1. Migracje EF zamiast `EnsureCreated` (lokalna baza ma tylko dane testowe – można ją wyczyścić).
 2. Szczegóły wyjazdu: cena, koszty, uczestnicy i wpłaty (punkty 1–3 wyżej) + testy.

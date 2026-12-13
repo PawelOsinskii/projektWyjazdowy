@@ -1,4 +1,9 @@
-import type { Category, CostInput, FlightFields, HotelFields, Place, TripDetails, TripInput, TripListItem } from './types'
+import { RequestError, SyncEngine, type NewOp } from './offline/engine'
+import { fetchHttp, LazyStore } from './offline/http'
+import { problem } from './offline/problem'
+import type { Request } from './offline/ops'
+import { uuid } from './offline/uuid'
+import type { Category, CostInput, FlightFields, HotelFields, Place, TripDetails, TripInput } from './types'
 
 /** Błąd do pokazania użytkownikowi: komunikat ogólny + błędy przy konkretnych polach. */
 export class ApiError extends Error {
@@ -7,77 +12,92 @@ export class ApiError extends Error {
   }
 }
 
-const englishDefaults = new Set(['Bad Request', 'Not Found', 'One or more validation errors occurred.'])
+/** Jedna kolejka zmian i dane offline dla całej aplikacji. */
+export const engine = new SyncEngine(new LazyStore(), fetchHttp)
 
-async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
-  let r: Response
+async function mutate(op: NewOp) {
   try {
-    r = await fetch(url, {
-      method,
-      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    })
-  } catch {
-    throw new ApiError('Brak połączenia z serwerem. Sprawdź internet i spróbuj ponownie.')
+    await engine.mutate(op)
+  } catch (e) {
+    if (e instanceof RequestError) throw new ApiError(e.problem.message, e.problem.fields)
+    throw e
   }
-  if (r.status === 204) return undefined as T
-  const data = await r.json().catch(() => null)
-  if (!r.ok) {
-    const fields: Record<string, string> = {}
-    for (const [k, v] of Object.entries<string[]>(data?.errors ?? {}))
-      fields[k.charAt(0).toLowerCase() + k.slice(1)] = v[0]
-    const title: string | undefined = data?.title
-    const message =
-      Object.keys(fields).length > 0 ? 'Popraw zaznaczone pola.'
-      : r.status < 500 && title && !englishDefaults.has(title) ? title
-      : r.status === 404 ? 'Nie znaleziono – mogło zostać usunięte.'
-      : r.status < 500 ? 'Błędne dane.'
-      : 'Błąd serwera. Spróbuj ponownie za chwilę.'
-    throw new ApiError(message, fields)
-  }
-  return data as T
 }
 
-const trip = (id: string) => `/api/trips/${id}`
+/** Zmiana w wyjeździe; zwraca widok po zmianie (z serwera albo podgląd, gdy zmiana czeka w kolejce). */
+async function tripChange(tripId: string, op: Omit<NewOp, 'tripId'>): Promise<TripDetails> {
+  await mutate({ ...op, tripId })
+  const view = await engine.tripView(tripId)
+  if (!view) throw new ApiError('Nie znaleziono wyjazdu – mógł zostać usunięty.')
+  return view
+}
+
+/** Tylko z siecią (usługi zewnętrzne). */
+async function online<T>(req: Request): Promise<T> {
+  const r = await fetchHttp(req)
+  if (r.kind === 'network') throw new ApiError('Brak internetu – wpisz dane ręcznie.')
+  if (r.kind === 'error') { const p = problem(r.status, r.data); throw new ApiError(p.message, p.fields) }
+  return r.data as T
+}
+
+const label = (what: string, name?: string | null) => (name?.trim() ? `${what} „${name.trim()}”` : what)
 
 export const api = {
-  trips: () => request<TripListItem[]>('GET', '/api/trips'),
-  trip: (id: string) => request<TripDetails>('GET', trip(id)),
-  createTrip: (b: TripInput) => request<TripDetails>('POST', '/api/trips', b),
-  updateTrip: (id: string, b: TripInput) => request<TripDetails>('PUT', trip(id), b),
-  deleteTrip: (id: string) => request<void>('DELETE', trip(id)),
+  createTrip: async (b: TripInput) => {
+    const id = uuid()
+    await mutate({ kind: 'createTrip', tripId: id, targetId: id, body: b, label: label('Nowy wyjazd', b.name) })
+    return (await engine.tripView(id))!
+  },
+  updateTrip: (id: string, b: TripInput) =>
+    tripChange(id, { kind: 'updateTrip', targetId: id, body: b, label: label('Ustawienia wyjazdu', b.name) }),
+  deleteTrip: (id: string) => mutate({ kind: 'deleteTrip', tripId: id, targetId: id, label: 'Usunięcie wyjazdu' }),
 
-  categories: () => request<Category[]>('GET', '/api/cost-categories'),
-  addCategory: (name: string) => request<Category[]>('POST', '/api/cost-categories', { name }),
-  deleteCategory: (id: string) => request<Category[]>('DELETE', `/api/cost-categories/${id}`),
+  addCategory: async (name: string): Promise<Category[]> => {
+    await mutate({ kind: 'addCategory', tripId: null, targetId: uuid(), body: { name }, label: label('Rodzaj kosztu', name) })
+    return engine.categoriesView()
+  },
+  deleteCategory: async (id: string): Promise<Category[]> => {
+    await mutate({ kind: 'deleteCategory', tripId: null, targetId: id, label: 'Usunięcie rodzaju kosztu' })
+    return engine.categoriesView()
+  },
 
   saveCost: (tripId: string, costId: string | undefined, b: CostInput) =>
-    costId
-      ? request<TripDetails>('PUT', `${trip(tripId)}/costs/${costId}`, b)
-      : request<TripDetails>('POST', `${trip(tripId)}/costs`, b),
-  deleteCost: (tripId: string, costId: string) => request<TripDetails>('DELETE', `${trip(tripId)}/costs/${costId}`),
+    tripChange(tripId, { kind: 'saveCost', targetId: costId ?? uuid(), isNew: !costId, body: b, label: label('Koszt', b.name) }),
+  deleteCost: (tripId: string, costId: string) =>
+    tripChange(tripId, { kind: 'deleteCost', targetId: costId, label: 'Usunięcie kosztu' }),
 
   saveParticipant: (tripId: string, id: string | undefined, b: { fullName: string; amountDue: number | null; flightIds?: string[] }) =>
-    id
-      ? request<TripDetails>('PUT', `${trip(tripId)}/participants/${id}`, b)
-      : request<TripDetails>('POST', `${trip(tripId)}/participants`, b),
-  deleteParticipant: (tripId: string, id: string) => request<TripDetails>('DELETE', `${trip(tripId)}/participants/${id}`),
+    tripChange(tripId, { kind: 'saveParticipant', targetId: id ?? uuid(), isNew: !id, body: b, label: label('Uczestnik', b.fullName) }),
+  deleteParticipant: (tripId: string, id: string) =>
+    tripChange(tripId, { kind: 'deleteParticipant', targetId: id, label: 'Usunięcie uczestnika' }),
   addPayment: (tripId: string, id: string, b: { amount: number; paidOn: string }) =>
-    request<TripDetails>('POST', `${trip(tripId)}/participants/${id}/payments`, b),
+    tripChange(tripId, { kind: 'addPayment', targetId: uuid(), parentId: id, body: b, label: 'Wpłata' }),
   deletePayment: (tripId: string, id: string, paymentId: string) =>
-    request<TripDetails>('DELETE', `${trip(tripId)}/participants/${id}/payments/${paymentId}`),
+    tripChange(tripId, { kind: 'deletePayment', targetId: paymentId, parentId: id, label: 'Usunięcie wpłaty' }),
 
   saveFlight: (tripId: string, id: string | undefined, b: FlightFields) =>
-    id ? request<TripDetails>('PUT', `${trip(tripId)}/flights/${id}`, b) : request<TripDetails>('POST', `${trip(tripId)}/flights`, b),
-  deleteFlight: (tripId: string, id: string) => request<TripDetails>('DELETE', `${trip(tripId)}/flights/${id}`),
-  lookupFlight: (number: string, date: string | null) => request<FlightFields[]>('POST', '/api/flights/lookup', { number, date }),
+    tripChange(tripId, { kind: 'saveFlight', targetId: id ?? uuid(), isNew: !id, body: b, label: label('Lot', b.number) }),
+  deleteFlight: (tripId: string, id: string) =>
+    tripChange(tripId, { kind: 'deleteFlight', targetId: id, label: 'Usunięcie lotu' }),
+  lookupFlight: (number: string, date: string | null) =>
+    online<FlightFields[]>({ method: 'POST', url: '/api/flights/lookup', body: { number, date } }),
 
   saveHotel: (tripId: string, id: string | undefined, b: HotelFields) =>
-    id ? request<TripDetails>('PUT', `${trip(tripId)}/hotels/${id}`, b) : request<TripDetails>('POST', `${trip(tripId)}/hotels`, b),
-  deleteHotel: (tripId: string, id: string) => request<TripDetails>('DELETE', `${trip(tripId)}/hotels/${id}`),
-  searchPlaces: (query: string) => request<Place[]>('POST', '/api/places/search', { query }),
+    tripChange(tripId, { kind: 'saveHotel', targetId: id ?? uuid(), isNew: !id, body: b, label: label('Hotel', b.name) }),
+  deleteHotel: (tripId: string, id: string) =>
+    tripChange(tripId, { kind: 'deleteHotel', targetId: id, label: 'Usunięcie hotelu' }),
+  searchPlaces: (query: string) => online<Place[]>({ method: 'POST', url: '/api/places/search', body: { query } }),
 
-  message: (tripId: string) => request<{ text: string }>('GET', `${trip(tripId)}/message`),
+  message: async (tripId: string) => {
+    try {
+      const m = await engine.message(tripId)
+      if (!m) throw new ApiError('Brak internetu, a planu tego wyjazdu jeszcze nie pobrano.')
+      return m
+    } catch (e) {
+      if (e instanceof RequestError) throw new ApiError(e.problem.message)
+      throw e
+    }
+  },
 }
 
 /** Dane wyjazdu w formie do PUT (np. żeby zmienić tylko cenę). */

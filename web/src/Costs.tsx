@@ -45,9 +45,9 @@ export function Costs(props: Props) {
                   <button className="card item row" onClick={() => setEditing(c.id)} aria-label={`Edytuj: ${c.name}`}>
                     <span className="grow">
                       {c.name}
-                      <span className="muted small block">{costDetail(c)}</span>
+                      <span className="muted small block">{c.pending ? <span className="pending-tag">czeka na wysłanie</span> : costDetail(c)}</span>
                     </span>
-                    <strong className="nowrap">{money(c.totalPln)}</strong>
+                    <strong className="nowrap">{c.pending ? money(c.amount, c.inEur) : money(c.totalPln)}</strong>
                   </button>
                 )}
               </li>

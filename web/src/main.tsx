@@ -1,5 +1,7 @@
 import { StrictMode, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import { engine } from './api'
+import { StatusBar } from './StatusBar'
 import { TripList } from './TripList'
 import { TripView } from './TripView'
 import './styles.css'
@@ -24,7 +26,16 @@ function useHash() {
 
 function App() {
   const trip = useHash().match(/^#\/trip\/([0-9a-f-]{36})(?:\/(\w+))?$/i)
-  return trip ? <TripView key={trip[1]} id={trip[1]} tab={trip[2]} /> : <TripList />
+  return <>
+    <StatusBar />
+    {trip ? <TripView key={trip[1]} id={trip[1]} tab={trip[2]} /> : <TripList />}
+  </>
 }
+
+// Wysyłanie kolejki zmian: po odzyskaniu sieci, po powrocie do aplikacji i co 30 s, gdy coś czeka.
+void engine.init().then(() => engine.flush())
+addEventListener('online', () => void engine.flush())
+document.addEventListener('visibilitychange', () => { if (!document.hidden) void engine.flush() })
+setInterval(() => { if (engine.status.pending > 0) void engine.flush() }, 30_000)
 
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)

@@ -44,12 +44,16 @@ export function Participants({ trip, onTrip }: Props) {
                   </span>
                 )}
               </span>
-              <span className="right small">
-                <span className="block">wpłacono {money(p.paid)}</span>
-                {p.remaining === 0
-                  ? <span className="block positive">opłacone</span>
-                  : <span className="block">do zapłaty <strong>{money(p.remaining)}</strong></span>}
-              </span>
+              {p.pending
+                ? <span className="right small"><span className="pending-tag">czeka na wysłanie</span></span>
+                : (
+                  <span className="right small">
+                    <span className="block">wpłacono {money(p.paid)}</span>
+                    {p.remaining === 0
+                      ? <span className="block positive">opłacone</span>
+                      : <span className="block">do zapłaty <strong>{money(p.remaining)}</strong></span>}
+                  </span>
+                )}
             </button>
             {open === p.id && <ParticipantDetails trip={trip} participant={p} onTrip={onTrip} onDeleted={() => setOpen(null)} />}
           </li>
@@ -73,7 +77,7 @@ function ParticipantDetails({ trip, participant: p, onTrip, onDeleted }: Props &
         <ul className="payments">
           {p.payments.map(x => (
             <li key={x.id} className="row">
-              <span>{formatDate(x.paidOn)}</span>
+              <span>{formatDate(x.paidOn)}{x.pending && <span className="pending-tag"> czeka</span>}</span>
               <strong className="grow right">{money(x.amount)}</strong>
               <button className="icon danger" aria-label={`Usuń wpłatę ${money(x.amount)} z ${formatDate(x.paidOn)}`} disabled={del.busy}
                 onClick={() => confirm(`Usunąć wpłatę ${money(x.amount)} z ${formatDate(x.paidOn)}?`) &&
@@ -89,7 +93,8 @@ function ParticipantDetails({ trip, participant: p, onTrip, onDeleted }: Props &
         pay.run(async () => {
           const d = await api.addPayment(trip.id, p.id, { amount: readAmount('amount', amount, true)!, paidOn: date })
           onTrip(d)
-          setAmount(amountText(d.participants.find(x => x.id === p.id)?.remaining || null))
+          const updated = d.participants.find(x => x.id === p.id)
+          setAmount(updated && !updated.pending ? amountText(updated.remaining || null) : '')
         })
       }}>
         <div className="grid2">

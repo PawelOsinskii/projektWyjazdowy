@@ -1,19 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { api } from './api'
+import { useTrips } from './data'
 import { money } from './format'
-import type { TripListItem } from './types'
 import { Field, FormError, readAmount, readCount, Segmented, Signed, amountProps, useSubmit } from './ui'
 
 export function TripList() {
-  const [trips, setTrips] = useState<TripListItem[] | null>(null)
-  const [loadError, setLoadError] = useState('')
+  const { data: trips, error: loadError, loading, reload } = useTrips()
   const [adding, setAdding] = useState(false)
-
-  const load = () => {
-    setLoadError('')
-    api.trips().then(setTrips, e => setLoadError(e.message))
-  }
-  useEffect(load, [])
 
   return (
     <main>
@@ -26,10 +19,10 @@ export function TripList() {
 
       {loadError && (
         <p className="error" role="alert">
-          {loadError} <button className="link-button" onClick={load}>Spróbuj ponownie</button>
+          {loadError} <button className="link-button" onClick={() => void reload()}>Spróbuj ponownie</button>
         </p>
       )}
-      {trips === null && !loadError && <p className="muted">Wczytywanie…</p>}
+      {trips === null && loading && <p className="muted">Wczytywanie…</p>}
       {trips?.length === 0 && !adding && <p className="empty">Nie masz jeszcze wyjazdów. Dodaj pierwszy przyciskiem „+ Nowy wyjazd”.</p>}
 
       <ul className="list">
@@ -40,6 +33,7 @@ export function TripList() {
                 <strong>{t.name}</strong>
                 <span className={'badge' + (t.organized ? '' : ' family')}>{t.organized ? 'Organizowany' : 'Rodzinny'}</span>
               </div>
+              {t.pending && <span className="pending-tag">czeka na wysłanie</span>}
               <div className="muted small">
                 Koszty {money(t.summary.totalCost)} · {t.organized ? 'na płacącego' : 'na osobę'} {money(t.summary.costPerPayer)}
               </div>

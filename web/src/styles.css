@@ -129,3 +129,14 @@ a.button { display: inline-flex; align-items: center; min-height: var(--tap); pa
 .check { display: flex; gap: 0.75rem; align-items: flex-start; padding: 0.5rem 0; min-height: var(--tap); border-bottom: 1px solid var(--border); }
 .check:last-of-type { border-bottom: 0; }
 .check input { width: 1.4rem; height: 1.4rem; min-height: auto; margin: 0.1rem 0 0; flex: none; accent-color: var(--accent); }
+
+/* Offline i kolejka zmian */
+.status { position: sticky; top: 0; z-index: 2; max-width: 42rem; margin: 0 auto; padding: 0.25rem 0.75rem; }
+.status-line { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; margin: 0.25rem 0; padding: 0.5rem 0.75rem;
+  border-radius: 10px; font-size: 0.875rem; background: var(--accent-soft); color: var(--text); }
+.status-line.offline { background: var(--badge); }
+.status-line.failed { background: color-mix(in srgb, var(--danger) 12%, var(--card)); }
+.status .link-button { min-height: 32px; }
+.pending-tag { font-size: 0.75rem; color: #9a6700; }
+@media (prefers-color-scheme: dark) { .pending-tag { color: #e3b341; } }
+.pending-note { font-size: 0.8rem; color: var(--muted); font-style: italic; }

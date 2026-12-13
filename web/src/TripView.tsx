@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
 import { api, tripInput } from './api'
 import { Costs } from './Costs'
+import { useCategories, useTrip } from './data'
 import { money, people } from './format'
 import { Participants } from './Participants'
 import { Plan } from './Plan'
 import { Settings } from './Settings'
-import type { Category, TripDetails } from './types'
+import type { TripDetails } from './types'
 import { FormError, Signed, useSubmit } from './ui'
 
 type Tab = 'costs' | 'participants' | 'plan' | 'settings'
@@ -13,20 +14,13 @@ type Tab = 'costs' | 'participants' | 'plan' | 'settings'
 const tabNames: Tab[] = ['costs', 'participants', 'plan', 'settings']
 
 export function TripView({ id, tab: initialTab }: { id: string; tab?: string }) {
-  const [trip, setTrip] = useState<TripDetails | null>(null)
-  const [categories, setCategories] = useState<Category[]>([])
-  const [loadError, setLoadError] = useState('')
+  const { data: trip, setData: setTrip, error: loadError, reload } = useTrip(id)
+  const { data: categoriesData, setData: setCategoriesData } = useCategories()
+  const categories = categoriesData ?? []
+  const setCategories = (c: typeof categories) => setCategoriesData(c)
   const [tab, setTabState] = useState<Tab>(tabNames.includes(initialTab as Tab) ? initialTab as Tab : 'costs')
   // Zakładka w adresie: odświeżenie strony lub link otwiera tę samą zakładkę (bez dodawania wpisu w historii).
   const setTab = (t: Tab) => { setTabState(t); history.replaceState(null, '', `#/trip/${id}/${t}`) }
-
-  const load = useCallback(() => {
-    setLoadError('')
-    Promise.all([api.trip(id), api.categories()]).then(
-      ([t, c]) => { setTrip(t); setCategories(c) },
-      e => setLoadError(e.message))
-  }, [id])
-  useEffect(load, [load])
 
   const back = <header className="bar"><a href="#/" className="back">‹ Wyjazdy</a></header>
 
@@ -35,7 +29,7 @@ export function TripView({ id, tab: initialTab }: { id: string; tab?: string }) 
       <main>
         {back}
         {loadError
-          ? <p className="error" role="alert">{loadError} <button className="link-button" onClick={load}>Spróbuj ponownie</button></p>
+          ? <p className="error" role="alert">{loadError} <button className="link-button" onClick={() => void reload()}>Spróbuj ponownie</button></p>
           : <p className="muted">Wczytywanie…</p>}
       </main>
     )
@@ -71,6 +65,9 @@ export function TripView({ id, tab: initialTab }: { id: string; tab?: string }) 
 function SummaryCard({ trip, onTrip }: { trip: TripDetails; onTrip: (t: TripDetails) => void }) {
   const s = trip.summary
   const apply = useSubmit()
+  const stale = trip.pendingChanges
+    ? <p className="pending-note">Podsumowanie nieaktualne – przeliczy się po wysłaniu zmian ({trip.pendingChanges}).</p>
+    : null
 
   if (!trip.organized)
     return (
@@ -80,6 +77,7 @@ function SummaryCard({ trip, onTrip }: { trip: TripDetails; onTrip: (t: TripDeta
           <Stat label="Na osobę" value={money(s.costPerPayer)} strong />
         </div>
         <p className="muted small">{people(s.people)}</p>
+        {stale}
       </section>
     )
 
@@ -100,6 +98,7 @@ function SummaryCard({ trip, onTrip }: { trip: TripDetails; onTrip: (t: TripDeta
       <p className="muted small">
         {s.payers} płacących{trip.organizers > 0 && ` + ${trip.organizers} org.`} = {people(s.people)}
       </p>
+      {stale}
       {canApply && (
         <button className="small-button" disabled={apply.busy}
           onClick={() => apply.run(async () => onTrip(await api.updateTrip(trip.id, { ...tripInput(trip), pricePerPerson: s.suggestedPrice })))}>

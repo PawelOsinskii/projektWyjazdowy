@@ -13,7 +13,8 @@ export type Summary = {
   suggestedPrice: number
 }
 
-export type TripListItem = { id: string; name: string; organized: boolean; summary: Summary }
+/** pending – zmiana czeka w kolejce na wysłanie (dane z serwera jeszcze jej nie uwzględniają). */
+export type TripListItem = { id: string; name: string; organized: boolean; summary: Summary; pending?: boolean }
 
 export type Cost = {
   id: string
@@ -26,9 +27,10 @@ export type Cost = {
   unitPln: number
   multiplier: number
   totalPln: number
+  pending?: boolean
 }
 
-export type Payment = { id: string; amount: number; paidOn: string }
+export type Payment = { id: string; amount: number; paidOn: string; pending?: boolean }
 
 export type Participant = {
   id: string
@@ -39,6 +41,7 @@ export type Participant = {
   remaining: number
   payments: Payment[]
   flightIds: string[]
+  pending?: boolean
 }
 
 /** Daty jako „2027-02-12”, godziny jako „09:40:00”. */
@@ -61,6 +64,7 @@ export type Flight = FlightFields & {
   routeText: string
   link: string
   passengers: string[]
+  pending?: boolean
 }
 
 export type HotelFields = {
@@ -74,7 +78,7 @@ export type HotelFields = {
   mapsUrl: string | null
 }
 
-export type Hotel = HotelFields & { id: string; fullAddress: string; mapsLink: string }
+export type Hotel = HotelFields & { id: string; fullAddress: string; mapsLink: string; pending?: boolean }
 
 export type Place = { name: string; address: string; city: string; latitude: number; longitude: number; mapsLink: string }
 
@@ -92,9 +96,13 @@ export type TripDetails = {
   participants: Participant[]
   flights: Flight[]
   hotels: Hotel[]
+  /** Liczba zmian w kolejce – podsumowanie jest wtedy nieaktualne. */
+  pendingChanges?: number
+  /** Kiedy pobrano dane z serwera. */
+  savedAt?: string | null
 }
 
-export type Category = { id: string; name: string; builtIn: boolean; inUse: boolean }
+export type Category = { id: string; name: string; builtIn: boolean; inUse: boolean; pending?: boolean }
 
 export type TripInput = {
   name: string

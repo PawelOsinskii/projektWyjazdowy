@@ -1,8 +1,42 @@
-import { defineConfig } from 'vite'
+import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
+import { VitePWA } from 'vite-plugin-pwa'
 
 // API_URL – inny adres API (domyślnie http://localhost:5000).
+const api = process.env.API_URL ?? 'http://localhost:5000'
+
 export default defineConfig({
-  plugins: [react()],
-  server: { proxy: { '/api': process.env.API_URL ?? 'http://localhost:5000' } },
+  plugins: [
+    react(),
+    // Aplikacja instalowana na telefonie i otwierana bez internetu. Dane offline trzymamy sami w IndexedDB
+    // (src/offline) – service worker zapisuje tylko pliki aplikacji, nigdy odpowiedzi /api.
+    VitePWA({
+      registerType: 'autoUpdate',
+      includeAssets: ['icon.svg', 'apple-touch-icon.png'],
+      manifest: {
+        name: 'Wyjazdy',
+        short_name: 'Wyjazdy',
+        description: 'Koszty, uczestnicy i plan wyjazdów',
+        lang: 'pl',
+        start_url: '/',
+        scope: '/',
+        display: 'standalone',
+        background_color: '#f5f6f8',
+        theme_color: '#1f6feb',
+        icons: [
+          { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
+      },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
+        navigateFallback: '/index.html',
+        navigateFallbackDenylist: [/^\/api\//],
+      },
+    }),
+  ],
+  server: { proxy: { '/api': api } },
+  preview: { proxy: { '/api': api } },
+  test: { environment: 'node' },
 })

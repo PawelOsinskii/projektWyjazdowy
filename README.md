@@ -19,6 +19,17 @@ API przy starcie samo nakłada brakujące migracje na bazę `wyjazdy`.
 Testy integracyjne używają osobnej bazy `wyjazdy_tests` w tym samym kontenerze (kasowanej przy każdym przebiegu);
 inny serwer można wskazać zmienną `WYJAZDY_TEST_DB` (pełny connection string).
 
+## Offline (PWA)
+
+Aplikację można zainstalować na telefonie („Dodaj do ekranu głównego”). Bez internetu pokazuje ostatnio pobrane dane,
+a zmiany (koszty, uczestnicy, wpłaty, loty, hotele, ustawienia) zapisuje w telefonie i wysyła sama po powrocie sieci.
+Podsumowanie przelicza tylko serwer – do czasu wysłania zmian jest oznaczone jako nieaktualne.
+
+- Testy kolejki offline: `cd web && npm test` (vitest).
+- Service worker działa tylko w wersji zbudowanej i tylko na `localhost` albo `https`:
+  `cd web && npm run build && npx vite preview` → http://localhost:4173.
+  Na telefonie pod `http://192.168…` dane i kolejka działają, ale instalacja i otwieranie bez sieci wymagają https.
+
 ## Klucze usług zewnętrznych (opcjonalne)
 
 Bez kluczy wszystko działa, tylko loty i hotele wpisuje się ręcznie. Klucze trzymamy w user-secrets (poza repozytorium):
