@@ -57,7 +57,8 @@ export type ToPay = {
   totalPln: number
 }
 
-export type Payment = { id: string; amount: number; paidOn: string; pending?: boolean }
+/** amountPln – wpłata na koszt w obcej walucie: ile faktycznie zapłacono w zł. */
+export type Payment = { id: string; amount: number; paidOn: string; amountPln?: number | null; pending?: boolean }
 
 export type Participant = {
   id: string

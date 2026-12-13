@@ -71,12 +71,13 @@ public static class CostEndpoints
             if (t.Costs.FirstOrDefault(c => c.Id == costId) is not { } c) return Validation.NotFound("koszt");
             if (await db.Retried<CostPayment>(t, n.Id, _ => c.Payments.Any(x => x.Id == n.Id)) is { } retried) return retried;
             var v = new Validation().Positive("amount", n.Amount, "Kwota wpłaty");
+            var pln = PaidPln(v, c, n.Amount, n.AmountPln);
             var remaining = TripCalculator.CostBalance(c, t).Remaining;
             if (v.IsValid && n.Amount > remaining)
                 v.Error("amount", remaining == 0 ? "Ten koszt jest już opłacony w całości."
                     : $"Kwota większa niż zostało do zapłaty ({Currencies.Format(remaining, c.Currency)}).");
             if (!v.IsValid) return v.Problem();
-            c.Payments.Add(new CostPayment { Id = n.Id ?? Guid.NewGuid(), Amount = n.Amount, PaidOn = n.PaidOn ?? db.Today });
+            c.Payments.Add(new CostPayment { Id = n.Id ?? Guid.NewGuid(), Amount = n.Amount, AmountPln = pln, PaidOn = n.PaidOn ?? db.Today });
             await db.SaveChangesAsync();
             return Results.Ok(await db.Details(t));
         });
@@ -89,7 +90,10 @@ public static class CostEndpoints
             if (await db.Retried<CostPayment>(t, n.Id, _ => c.Payments.Any(x => x.Id == n.Id)) is { } retried) return retried;
             var remaining = TripCalculator.CostBalance(c, t).Remaining;
             if (remaining == 0) return new Validation().Error("paidOn", "Ten koszt jest już opłacony w całości.").Problem();
-            c.Payments.Add(new CostPayment { Id = n.Id ?? Guid.NewGuid(), Amount = remaining, PaidOn = n.PaidOn ?? db.Today });
+            var v = new Validation();
+            var pln = PaidPln(v, c, remaining, n.AmountPln);
+            if (!v.IsValid) return v.Problem();
+            c.Payments.Add(new CostPayment { Id = n.Id ?? Guid.NewGuid(), Amount = remaining, AmountPln = pln, PaidOn = n.PaidOn ?? db.Today });
             await db.SaveChangesAsync();
             return Results.Ok(await db.Details(t));
         });
@@ -100,6 +104,13 @@ public static class CostEndpoints
             if (t.Costs.FirstOrDefault(c => c.Id == costId) is not { } c) return Validation.NotFound("koszt");
             if (c.Payments.FirstOrDefault(x => x.Id == paymentId) is not { } payment) return Validation.NotFound("wpłata");
             if (n.PaidOn is not { } date) return new Validation().Error("paidOn", "Podaj datę wpłaty.").Problem();
+            if (n.AmountPln is not null && c.Currency != Currencies.Pln)
+            {
+                var v = new Validation();
+                var pln = PaidPln(v, c, payment.Amount, n.AmountPln);
+                if (!v.IsValid) return v.Problem();
+                payment.AmountPln = pln;
+            }
             payment.PaidOn = date;
             await db.SaveChangesAsync();
             return Results.Ok(await db.Details(t));
@@ -114,6 +125,23 @@ public static class CostEndpoints
             await db.SaveChangesAsync();
             return Results.Ok(await db.Details(t));
         });
+    }
+
+    /// <summary>
+    /// Kwota wpłaty w zł: przy koszcie w zł = kwota wpłaty; w obcej walucie wymagana kwota faktycznie zapłacona
+    /// (np. pobrana z karty) – od tej chwili ta część kosztu nie zależy od kursu.
+    /// </summary>
+    static decimal PaidPln(Validation v, Cost c, decimal amount, decimal? amountPln)
+    {
+        if (c.Currency == Currencies.Pln) return amount;
+        if (amountPln is not { } pln)
+        {
+            v.Error("amountPln", "Podaj, ile zapłaciłeś w złotych (np. ile pobrało z karty).");
+            return 0;
+        }
+        v.Positive("amountPln", pln, "Kwota w złotych");
+        if (decimal.Round(pln, 2) != pln) v.Error("amountPln", "Kwota w złotych może mieć najwyżej 2 miejsca po przecinku.");
+        return pln;
     }
 
     static async Task<(Validation, CostCategory?)> Validate(CostInput n, Db db)

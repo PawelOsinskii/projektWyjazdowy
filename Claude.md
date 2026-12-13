@@ -31,6 +31,7 @@ Używana na komputerze i w przeglądarce telefonu, często w podróży przy sła
 - Koszt „za osobę” mnoży się przez wszystkie osoby (płacący + organizatorzy). Koszt „za grupę” liczy się raz.
 - Koszt w dowolnej walucie z tabeli A NBP przeliczany po kursie wyjazdu (jeden kurs na walutę na wyjazd, zaokrąglenie do grosza).
   Kurs pobiera się sam z NBP przy pierwszym koszcie w walucie; można go odświeżyć z NBP albo wpisać ręcznie. Waluta bez kursu = 0 zł + ostrzeżenie.
+  Codziennie od 12:00 serwer odświeża kursy z NBP w wyjazdach, które się nie skończyły (kursów wpisanych ręcznie nie rusza).
 - Uczestnik ma indywidualną kwotę do zapłaty; jeśli jej nie ma, obowiązuje cena od osoby wyjazdu.
 - Wpłaty to osobne rekordy (kwota, data), nie jedna suma.
 - „Opłacone” z listy (koszt, uczestnik) = wpłata na całą resztę z dzisiejszą datą; datę wpłaty można potem zmienić.
@@ -38,8 +39,10 @@ Używana na komputerze i w przeglądarce telefonu, często w podróży przy sła
 - Zysk na dziś = suma wpłat − koszty. Zysk po pełnych wpłatach = suma kwot do zapłaty − koszty.
 - Sugerowana cena = (koszty + zakładany zysk) / płacący, zaokrąglona w górę do 10 zł.
 - Koszt może mieć kilka wpłat (kwota w walucie kosztu, data). Zostało do zapłaty = max(0, kwota kosztu × osoby (przy „za osobę”) − suma wpłat).
-  „Opłacone w całości” = wpłata na całą resztę z podaną datą. W zł: opłacone = wpłaty po kursie wyjazdu; podsumowanie pokazuje
-  koszty opłacone i do opłacenia (oba rodzaje wyjazdu).
+  „Opłacone w całości” = wpłata na całą resztę z podaną datą. Wpłata na koszt w obcej walucie wymaga kwoty faktycznie
+  zapłaconej w zł (ile pobrało z karty) – bez niej nie da się oznaczyć opłacenia. Koszt w budżecie = suma zapłaconych zł
+  + nieopłacona reszta po bieżącym kursie (kurs zmienia tylko nieopłaconą część). Podsumowanie pokazuje koszty opłacone
+  i do opłacenia (oba rodzaje wyjazdu).
 - Koszt może mieć termin płatności i znacznik „płatność automatyczna” (np. karta w Bookingu; wtedy termin wymagany).
   Stan liczy Domain względem dzisiejszej daty: płatność automatyczna po terminie NIE jest oznaczana sama jako opłacona –
   czeka na „Opłatę pobrano” (= opłacone w całości z dniem pobrania); ręczna po terminie = zaległa.

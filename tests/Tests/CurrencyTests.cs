@@ -30,10 +30,10 @@ public class CurrencyTests
     {
         var t = new Trip { PlannedPayers = 1 };
         Currencies.SetRate(t, "USD", 4.0185m, null);
-        var c = new Cost { Amount = 200, Currency = "USD", Payments = [new() { Amount = 50 }] };
+        var c = new Cost { Amount = 200, Currency = "USD", Payments = [new() { Amount = 50, AmountPln = 205 }] };
         t.Costs = [c];
         var b = TripCalculator.CostBalance(c, t);
-        Assert.Equal((150m, 200.93m, 602.77m), (b.Remaining, b.PaidPln, b.RemainingPln));   // 803,70 − 200,93
+        Assert.Equal((150m, 205m, 602.78m), (b.Remaining, b.PaidPln, b.RemainingPln));   // 150 × 4,0185 = 602,775
     }
 
     [Fact]
@@ -60,5 +60,19 @@ public class CurrencyTests
         Assert.Equal("EUR", c.Currency);
         c.InEur = false;
         Assert.Equal("PLN", c.Currency);
+    }
+
+    [Fact]
+    public void Daily_refresh_only_nbp_rates_of_trips_not_finished()
+    {
+        var today = new DateOnly(2027, 1, 10);
+        var t = new Trip { EndDate = new(2027, 2, 1) };
+        Currencies.SetRate(t, "EUR", 4.25m, new(2027, 1, 5));
+        Currencies.SetRate(t, "DKK", 0.6m, null);                       // ręczny – zostaje
+        Assert.Equal(["EUR"], Currencies.ToRefresh(t, today).Select(r => r.Code));
+
+        var past = new Trip { StartDate = new(2026, 12, 1), EndDate = new(2027, 1, 9) };
+        Currencies.SetRate(past, "EUR", 4.25m, new(2026, 12, 1));
+        Assert.Empty(Currencies.ToRefresh(past, today));
     }
 }

@@ -120,7 +120,7 @@ export function applyToTrip(d: TripDetails, op: Op, categories: Category[]): Tri
       return { ...d, costs: d.costs.map(c => {
         if (c.id !== op.parentId) return c
         // „Opłacone w całości”: kwota reszty taka, jak ją ostatnio podał serwer.
-        const payment: Payment = { id: op.targetId, amount: op.kind === 'payCostRest' ? c.remaining : b.amount, paidOn: b.paidOn, pending: true }
+        const payment: Payment = { id: op.targetId, amount: op.kind === 'payCostRest' ? c.remaining : b.amount, paidOn: b.paidOn, amountPln: b.amountPln ?? null, pending: true }
         return { ...c, pending: true, payments: [...c.payments.filter(x => x.id !== op.targetId), payment] }
       }) }
     case 'deleteCostPayment':
@@ -128,7 +128,7 @@ export function applyToTrip(d: TripDetails, op: Op, categories: Category[]): Tri
         ? { ...c, pending: true, payments: c.payments.filter(x => x.id !== op.targetId) } : c) }
     case 'setCostPaymentDate':
       return { ...d, costs: d.costs.map(c => c.id === op.parentId
-        ? { ...c, payments: c.payments.map(x => x.id === op.targetId ? { ...x, paidOn: b.paidOn, pending: true } : x) } : c) }
+        ? { ...c, payments: c.payments.map(x => x.id === op.targetId ? { ...x, paidOn: b.paidOn, amountPln: b.amountPln ?? x.amountPln, pending: true } : x) } : c) }
     case 'saveParticipant': {
       const make = (old?: Participant): Participant => ({
         ...(old ?? { due: 0, paid: 0, remaining: 0, payments: [], flightIds: [] }), id: op.targetId,

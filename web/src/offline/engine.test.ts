@@ -226,8 +226,8 @@ describe('podgląd wpłat na koszt offline', () => {
     ({ kind, tripId: 't1', targetId, parentId: 'k1', body, label: '', createdAt: '', status: 'pending' })
 
   it('„opłacone w całości” dodaje wpłatę na resztę podaną przez serwer', () => {
-    const r = applyToTrip(trip({ costs: [cost] }), op('payCostRest', 'p2', { paidOn: '2027-01-20' }), [])
-    expect(r.costs[0].payments.at(-1)).toEqual({ id: 'p2', amount: 953.4, paidOn: '2027-01-20', pending: true })
+    const r = applyToTrip(trip({ costs: [cost] }), op('payCostRest', 'p2', { paidOn: '2027-01-20', amountPln: 4100 }), [])
+    expect(r.costs[0].payments.at(-1)).toEqual({ id: 'p2', amount: 953.4, paidOn: '2027-01-20', amountPln: 4100, pending: true })
     expect(r.costs[0].pending).toBe(true)
   })
 

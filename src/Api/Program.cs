@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore;
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddMemoryCache();
+// Kursy NBP odświeżane codziennie od 12:00 (w testach wyłączone).
+if (!builder.Configuration.GetValue<bool>("Nbp:DisableDailyRefresh"))
+    builder.Services.AddHostedService<Api.External.NbpDailyRefresh>();
 builder.Services.AddDbContext<Db>(o => o.UseNpgsql(builder.Configuration.GetConnectionString("Db")));
 builder.Services.AddProblemDetails(o => o.CustomizeProblemDetails = c =>
 {

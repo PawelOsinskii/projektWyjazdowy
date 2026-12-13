@@ -40,7 +40,8 @@ public record PlanItemInput(DateOnly? Date, TimeOnly? Time, string? Title, strin
 public record MoveInput(int Delta);
 
 /// <summary>PaidOn = null – dzisiaj.</summary>
-public record PaymentInput(decimal Amount, DateOnly? PaidOn, Guid? Id = null);
+/// <summary>Wpłata; AmountPln – tylko wpłata na koszt w obcej walucie: ile faktycznie zapłacono w zł (wymagane).</summary>
+public record PaymentInput(decimal Amount, DateOnly? PaidOn, Guid? Id = null, decimal? AmountPln = null);
 
 public record CategoryInput(string? Name, Guid? Id = null);
 
@@ -71,7 +72,8 @@ public record TripDetails(Guid Id, string Name, bool Organized, int PlannedPayer
                 l.Cost.Id, l.Cost.CategoryId, categories.FirstOrDefault(c => c.Id == l.Cost.CategoryId)?.Name ?? "",
                 l.Cost.Name, l.Cost.Amount, l.Cost.Currency, l.Cost.PerPerson, l.UnitPln, l.Multiplier, l.TotalPln,
                 b.Total, b.Paid, b.Remaining, b.PaidPln, b.RemainingPln,
-                l.Cost.Payments.OrderBy(x => x.PaidOn).Select(x => new PaymentDto(x.Id, x.Amount, x.PaidOn)),
+                l.Cost.Payments.OrderBy(x => x.PaidOn).Select(x => new PaymentDto(x.Id, x.Amount, x.PaidOn,
+                    l.Cost.Currency == Domain.Currencies.Pln ? null : x.AmountPln)),
                 l.Cost.DueDate, l.Cost.AutoPay, Camel(CostSchedule.State(l.Cost, t, today)));
         }),
         t.Participants.OrderBy(p => p.FullName, StringComparer.Create(new("pl-PL"), true)).Select(p =>
@@ -122,10 +124,11 @@ public record CostDto(Guid Id, Guid CategoryId, string CategoryName, string Name
     DateOnly? DueDate, bool AutoPay, string PayState);
 
 /// <summary>Zmiana daty wpłaty (np. „opłacone” zaznaczone z listy dostało dzisiejszą datę).</summary>
-public record PaymentDateInput(DateOnly? PaidOn);
+/// <summary>Zmiana wpłaty: data i (przy koszcie w obcej walucie) kwota zapłacona w zł.</summary>
+public record PaymentDateInput(DateOnly? PaidOn, decimal? AmountPln = null);
 
 /// <summary>„Opłacone w całości” – wpłata na całą resztę w podanym dniu.</summary>
-public record PayRestInput(DateOnly? PaidOn, Guid? Id = null);
+public record PayRestInput(DateOnly? PaidOn, Guid? Id = null, decimal? AmountPln = null);
 
 public record ParticipantDto(Guid Id, string FullName, decimal? AmountDue, decimal Due, decimal Paid,
     decimal Remaining, IEnumerable<PaymentDto> Payments, IEnumerable<Guid> FlightIds);
@@ -166,7 +169,8 @@ public record PlanItemDto(Guid Id, DateOnly? Date, TimeOnly? Time, int Order, st
         i.DurationMinutes, i.PlaceName, i.Address, i.Latitude, i.Longitude, i.Link, Itinerary.MapsLink(i));
 }
 
-public record PaymentDto(Guid Id, decimal Amount, DateOnly PaidOn);
+/// <summary>AmountPln – przy wpłacie na koszt w obcej walucie: ile zapłacono w zł.</summary>
+public record PaymentDto(Guid Id, decimal Amount, DateOnly PaidOn, decimal? AmountPln = null);
 
 public record CategoryDto(Guid Id, string Name, bool BuiltIn, bool InUse);
 

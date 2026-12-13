@@ -39,12 +39,21 @@ public static class TripCalculator
     /// <summary>Kwota kosztu w złotych za jedną sztukę (waluta po kursie wyjazdu, zaokrąglone do grosza; bez kursu – 0).</summary>
     public static decimal UnitPln(Cost c, Trip t) => ToPln(c.Amount, c.Currency, t);
 
+    /// <summary>
+    /// Koszt w budżecie: część opłacona po kwotach faktycznie zapłaconych w zł (nie zmienia się z kursem),
+    /// nieopłacona reszta po bieżącym kursie wyjazdu.
+    /// </summary>
     public static CostLine Line(Cost c, Trip t)
     {
         var unit = UnitPln(c, t);
         var mult = c.PerPerson ? People(t) : 1;
-        return new(c, unit, mult, unit * mult);
+        if (c.Currency == Currencies.Pln) return new(c, unit, mult, unit * mult);
+        var b = CostBalance(c, t);
+        return new(c, unit, mult, b.PaidPln + b.RemainingPln);
     }
+
+    /// <summary>Wpłata na koszt w złotych: przy koszcie w zł = kwota, w obcej walucie = ile faktycznie zapłacono w zł.</summary>
+    public static decimal PaymentPln(CostPayment p, Cost c) => c.Currency == Currencies.Pln ? p.Amount : p.AmountPln;
 
     public static decimal TotalCost(Trip t) => t.Costs.Sum(c => Line(c, t).TotalPln);
 
@@ -54,16 +63,15 @@ public static class TripCalculator
 
     /// <summary>
     /// Opłacenie kosztu: do zapłaty = max(0, kwota kosztu (× osoby przy „za osobę”) − suma wpłat), w walucie kosztu.
-    /// W złotych: opłacone = wpłaty po kursie, zostało = koszt w zł − opłacone (0, gdy opłacony w całości).
+    /// W złotych: opłacone = suma kwot faktycznie zapłaconych w zł, zostało = reszta po bieżącym kursie wyjazdu.
     /// </summary>
     public static CostBalance CostBalance(Cost c, Trip t)
     {
-        var line = Line(c, t);
-        var total = c.Amount * line.Multiplier;
+        var total = c.Amount * (c.PerPerson ? People(t) : 1);
         var paid = c.Payments.Sum(p => p.Amount);
         var remaining = Math.Max(0, total - paid);
-        var paidPln = ToPln(paid, c.Currency, t);
-        return new(total, paid, remaining, paidPln, remaining == 0 ? 0 : Math.Max(0, line.TotalPln - paidPln));
+        var paidPln = c.Payments.Sum(p => PaymentPln(p, c));
+        return new(total, paid, remaining, paidPln, ToPln(remaining, c.Currency, t));
     }
 
     /// <summary>Koszty posortowane po rodzaju (kolejność słownika), potem po nazwie.</summary>

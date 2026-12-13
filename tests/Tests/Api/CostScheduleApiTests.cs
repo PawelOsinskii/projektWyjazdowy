@@ -38,7 +38,7 @@ public class CostScheduleApiTests(ApiFactory api)
         Assert.Equal(("attention", "Wymaga uwagi"), (d.ToPay.Items.Single().Group, d.ToPay.Items.Single().GroupTitle));
 
         // „Opłatę pobrano” = opłacone w całości z dniem pobrania.
-        d = await c.PostAsJsonAsync($"/api/trips/{t.Id}/costs/{k.Id}/payments/rest", new PayRestInput(Today.AddDays(-1))).Ok<TripDetails>();
+        d = await c.PostAsJsonAsync($"/api/trips/{t.Id}/costs/{k.Id}/payments/rest", new PayRestInput(Today.AddDays(-1), AmountPln: 5900)).Ok<TripDetails>();
         Assert.Equal("paid", d.Costs.Single().PayState);
         Assert.Empty(d.ToPay.Items);
     }

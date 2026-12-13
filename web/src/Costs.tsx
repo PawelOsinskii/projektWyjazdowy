@@ -18,6 +18,7 @@ type Props = {
 export function Costs(props: Props) {
   const { trip } = props
   const [editing, setEditing] = useState<string | null>(null) // id kosztu albo 'new'
+  const [paying, setPaying] = useState<string | null>(null)   // koszt w obcej walucie: okienko „ile pobrało z karty”
   const [view, setViewState] = useState<'all' | 'toPay'>(() => sessionStorage.getItem(VIEW_KEY) === 'toPay' ? 'toPay' : 'all')
   const setView = (v: 'all' | 'toPay') => { sessionStorage.setItem(VIEW_KEY, v); setViewState(v); setEditing(null) }
 
@@ -38,7 +39,12 @@ export function Costs(props: Props) {
 
   // remaining – w widoku „Do opłacenia” po prawej kwota, która została (w zł).
   const quick = useSubmit()
+  // Koszt w zł: „Opłacone” od razu (dziś); w obcej walucie najpierw kwota pobrana z karty w zł.
+  const payRest = (c: Cost, date: string) =>
+    c.currency === 'PLN' ? quick.run(async () => props.onTrip(await api.payCostRest(trip.id, c.id, date))) : setPaying(c.id)
+
   const row = (c: Cost, remaining = false) => editing === c.id ? form(c) : (
+    <>
     <div className="quick-row">
       <button className="card item row" onClick={() => setEditing(c.id)} aria-label={`Edytuj: ${c.name}`}>
         <span className="grow">
@@ -53,18 +59,20 @@ export function Costs(props: Props) {
         c.payState === 'awaitingConfirmation' && c.dueDate ? (
           <button className="quick-pay" disabled={quick.busy} aria-label={`Opłatę pobrano ${formatDate(c.dueDate)}: ${c.name}`}
             title="Karta pobrała opłatę – wpłata z dniem pobrania"
-            onClick={() => quick.run(async () => props.onTrip(await api.payCostRest(trip.id, c.id, c.dueDate!)))}>
+            onClick={() => payRest(c, c.dueDate!)}>
             ✓<span>Pobrano</span>
           </button>
         ) : (
           <button className="quick-pay" disabled={quick.busy} aria-label={`Opłacone w całości (dziś): ${c.name}`}
             title="Opłacone w całości – z dzisiejszą datą (zmienisz ją w szczegółach)"
-            onClick={() => quick.run(async () => props.onTrip(await api.payCostRest(trip.id, c.id, today())))}>
+            onClick={() => payRest(c, today())}>
             ✓<span>Opłacone</span>
           </button>
         )
       )}
     </div>
+    {paying === c.id && <PayInPln trip={trip} cost={c} onTrip={props.onTrip} onClose={() => setPaying(null)} />}
+    </>
   )
 
   return (
@@ -191,9 +199,42 @@ function ToPayView({ trip, row, onTrip }: { trip: TripDetails; row: (c: Cost, re
   )
 }
 
+/** Opłacenie reszty kosztu w obcej walucie z listy: podajesz, ile faktycznie pobrało z karty (w zł) – bez tego się nie da. */
+function PayInPln({ trip, cost: c, onTrip, onClose }: { trip: TripDetails; cost: Cost; onTrip: (t: TripDetails) => void; onClose: () => void }) {
+  const [pln, setPln] = useState('')
+  const [date, setDate] = useState(c.payState === 'awaitingConfirmation' && c.dueDate ? c.dueDate : today())
+  const s = useSubmit()
+  return (
+    <form className="card form pay-pln" onSubmit={e => {
+      e.preventDefault()
+      s.run(async () => { onTrip(await api.payCostRest(trip.id, c.id, date, readAmount('amountPln', pln, true)!)); onClose() })
+    }}>
+      <p className="small">Opłacasz resztę <strong>{money(c.remaining, c.currency)}</strong> – {c.name}</p>
+      <div className="grid2">
+        <Field label="Ile pobrało z karty (zł)" error={s.field('amountPln')} hint={`po kursie wyjazdu ok. ${money(c.remainingPln)}`}>
+          <input {...amountProps} value={pln} onChange={e => setPln(e.target.value)} required autoFocus />
+        </Field>
+        <Field label="Data" error={s.field('paidOn')}>
+          <input type="date" value={date} onChange={e => setDate(e.target.value)} required />
+        </Field>
+      </div>
+      <FormError error={s.field('amountPln') ? null : s.error} />
+      <div className="actions">
+        <button type="button" onClick={onClose}>Anuluj</button>
+        <span className="grow" />
+        <button className="primary" disabled={s.busy || !pln.trim() || !date}>Opłacone</button>
+      </div>
+    </form>
+  )
+}
+
 /** Wpłaty na koszt: kilka wpłat (np. zaliczka i dopłata) albo „opłacone w całości” w podanym dniu. */
 function CostPayments({ trip, cost: c, onTrip }: { trip: TripDetails; cost: Cost; onTrip: (t: TripDetails) => void }) {
   const [amount, setAmount] = useState('')
+  const [pln, setPln] = useState('')
+  const foreign = c.currency !== 'PLN'
+  // W obcej walucie wpłata zawsze z kwotą faktycznie zapłaconą w zł (bez niej nie da się oznaczyć opłacenia).
+  const plnValue = () => (foreign ? readAmount('amountPln', pln, true)! : undefined)
   // Płatność automatyczna po terminie: domyślnie dzień pobrania z karty.
   const [date, setDate] = useState(c.autoPay && c.dueDate && c.dueDate <= today() ? c.dueDate : today())
   const pay = useSubmit()
@@ -206,14 +247,14 @@ function CostPayments({ trip, cost: c, onTrip }: { trip: TripDetails; cost: Cost
         ? <p className="pending-note">Stan opłacenia przeliczy się po wysłaniu zmian.</p>
         : (
           <p className="small">
-            Opłacono {cur(c.paid)} z {cur(c.total)}
+            Opłacono {cur(c.paid)} z {cur(c.total)}{foreign && c.paid > 0 && ` (zapłacono ${money(c.paidPln)})`}
             {c.remaining > 0
               ? <> · zostało <strong>{cur(c.remaining)}</strong>{c.currency !== 'PLN' && ` (${money(c.remainingPln)})`}</>
               : <span className="positive"> · opłacone w całości ✓</span>}
           </p>
         )}
-      <PaymentList payments={c.payments} format={cur}
-        onDate={async (x, d) => onTrip(await api.setCostPaymentDate(trip.id, c.id, x.id, d))}
+      <PaymentList payments={c.payments} format={cur} withPln={foreign}
+        onDate={async (x, d, amountPln) => onTrip(await api.setCostPaymentDate(trip.id, c.id, x.id, d, amountPln))}
         onDelete={async x => onTrip(await api.deleteCostPayment(trip.id, c.id, x.id))} />
 
       {(c.remaining > 0 || c.pending) && (
@@ -226,22 +267,28 @@ function CostPayments({ trip, cost: c, onTrip }: { trip: TripDetails; cost: Cost
               <input type="date" value={date} onChange={e => setDate(e.target.value)} required />
             </Field>
           </div>
-          <FormError error={pay.error} />
+          {foreign && (
+            <Field label="Ile pobrało z karty (zł)" error={pay.field('amountPln')}
+              hint="wymagane – zapłacona część liczy się w budżecie w złotych, bez kursu">
+              <input {...amountProps} value={pln} onChange={e => setPln(e.target.value)} />
+            </Field>
+          )}
+          <FormError error={pay.field('amountPln') ? null : pay.error} />
           <div className="actions">
             <button type="button" disabled={pay.busy}
               onClick={() => pay.run(async () => {
-                onTrip(await api.addCostPayment(trip.id, c.id, { amount: readAmount('amount', amount, true)!, paidOn: date }))
-                setAmount('')
+                onTrip(await api.addCostPayment(trip.id, c.id, { amount: readAmount('amount', amount, true)!, paidOn: date, amountPln: plnValue() }))
+                setAmount(''); setPln('')
               })}>
               Dodaj wpłatę
             </button>
             <span className="grow" />
             <button type="button" className="primary" disabled={pay.busy || !date}
-              onClick={() => pay.run(async () => { onTrip(await api.payCostRest(trip.id, c.id, date)); setAmount('') })}>
+              onClick={() => pay.run(async () => { onTrip(await api.payCostRest(trip.id, c.id, date, plnValue())); setAmount(''); setPln('') })}>
               Opłacone w całości
             </button>
           </div>
-          <p className="hint">„Opłacone w całości” dodaje wpłatę na całą resztę ({cur(c.remaining)}) z wybraną datą.</p>
+          <p className="hint">„Opłacone w całości” dodaje wpłatę na całą resztę ({cur(c.remaining)}) z wybraną datą{foreign && ' i kwotą w zł z karty'}.</p>
         </>
       )}
     </div>
@@ -249,7 +296,8 @@ function CostPayments({ trip, cost: c, onTrip }: { trip: TripDetails; cost: Cost
 }
 
 function costDetail(c: Cost) {
-  const amount = money(c.amount, c.currency) + (c.currency !== 'PLN' ? ` (${money(c.unitPln)})` : '')
+  // Po kursie tylko, gdy nic jeszcze nie zapłacono – potem kwota w zł zależy od tego, ile pobrało z karty.
+  const amount = money(c.amount, c.currency) + (c.currency !== 'PLN' && c.paid === 0 ? ` (${money(c.unitPln)})` : '')
   return c.perPerson ? `${amount} × ${c.multiplier} os.` : `${amount} za grupę`
 }
 

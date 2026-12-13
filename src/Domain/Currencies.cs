@@ -89,4 +89,11 @@ public static class Currencies
         r.Rate = rate;
         r.NbpDate = nbpDate;
     }
+
+    /// <summary>
+    /// Kursy do codziennego odświeżenia z NBP: tylko pobrane z NBP (wpisane ręcznie zostają) i tylko w wyjazdach,
+    /// które się jeszcze nie skończyły. Zmiana kursu zmienia wyłącznie nieopłaconą część kosztów.
+    /// </summary>
+    public static IReadOnlyList<CurrencyRate> ToRefresh(Trip t, DateOnly today) =>
+        TripPeriod.Of(t, today).Status == TripStatus.Past ? [] : t.Rates.Where(r => r.NbpDate is not null).ToList();
 }

@@ -26,6 +26,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseSetting("ConnectionStrings:Db", ConnectionString);
+        builder.UseSetting("Nbp:DisableDailyRefresh", "true");
         // Testy nigdy nie łączą się z prawdziwymi usługami zewnętrznymi.
         builder.ConfigureTestServices(s =>
         {

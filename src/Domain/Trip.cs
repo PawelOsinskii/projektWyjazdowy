@@ -59,11 +59,17 @@ public class Cost
     public bool AutoPay { get; set; }
 }
 
-/// <summary>Wpłata na koszt (hotel, przewoźnik…) w walucie kosztu.</summary>
+/// <summary>Wpłata na koszt (hotel, przewoźnik…): kwota w walucie kosztu i ile faktycznie zapłacono w złotych.</summary>
 public class CostPayment
 {
     public Guid Id { get; set; } = Guid.NewGuid();
+    /// <summary>Kwota w walucie kosztu (o tyle zmniejsza się reszta do zapłaty).</summary>
     public decimal Amount { get; set; }
+    /// <summary>
+    /// Ile zapłacono w złotych (np. ile pobrało z karty). Przy koszcie w obcej walucie wymagane – ta część kosztu
+    /// od tej chwili nie zależy od kursu. Przy koszcie w zł równe Amount.
+    /// </summary>
+    public decimal AmountPln { get; set; }
     public DateOnly PaidOn { get; set; }
 }
 

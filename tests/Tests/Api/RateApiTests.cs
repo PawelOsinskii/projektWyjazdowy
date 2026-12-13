@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using Api.Endpoints;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace Tests.Api;
@@ -76,5 +77,41 @@ public class RateApiTests(ApiFactory api)
         var t = await c.CreateTrip();
         Assert.Contains(t.Currencies, x => x.Code == "DKK" && x.Popular);
         Assert.Equal("PLN", t.Currencies.First().Code);
+    }
+}
+
+[Collection("api")]
+public class NbpDailyRefreshTests(ApiFactory api)
+{
+    readonly HttpClient c = api.CreateClient();
+
+    [Fact]
+    public async Task Refresh_updates_nbp_rates_but_keeps_manual_ones_and_paid_amounts()
+    {
+        var t = await c.CreateTrip(organized: false, payers: 1, organizers: 0);
+        await c.PutAsJsonAsync($"/api/trips/{t.Id}", new TripInput(t.Name, false, 1, 0, StartDate: new(2027, 2, 1), EndDate: new(2027, 2, 5))).Ok<TripDetails>();
+        var d = await c.PostAsJsonAsync($"/api/trips/{t.Id}/costs", new CostInput(ApiClient.Lodging, "Hotel", 500, false, false, Currency: "EUR")).Ok<TripDetails>();
+        var cost = d.Costs.Single().Id;
+        await c.PostAsJsonAsync($"/api/trips/{t.Id}/costs/{cost}/payments", new PaymentInput(200, new(2027, 1, 5), AmountPln: 870)).Ok<TripDetails>();
+        await c.PostAsJsonAsync($"/api/trips/{t.Id}/costs", new CostInput(ApiClient.Lodging, "Auto", 1000, false, false, Currency: "DKK")).Ok<TripDetails>();
+        await c.PutAsJsonAsync($"/api/trips/{t.Id}/rates/DKK", new RateInput(0.6m)).Ok<TripDetails>();       // ręczny
+
+        // Stary kurs z NBP – odświeżenie ma go podmienić.
+        using (var scope = api.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<global::Api.Data.Db>();
+            var trip = await db.LoadTrip(t.Id);
+            Domain.Currencies.SetRate(trip!, "EUR", 4.10m, new(2027, 1, 2));
+            await db.SaveChangesAsync();
+            var r = await global::Api.External.NbpDailyRefresh.Run(db, new FakeNbpRates(),
+                scope.ServiceProvider.GetRequiredService<Microsoft.Extensions.Caching.Memory.IMemoryCache>(), ApiFactory.Today);
+            Assert.True(r.Updated >= 1);
+        }
+
+        d = await c.GetFromJsonAsync<TripDetails>($"/api/trips/{t.Id}");
+        Assert.Equal((4.30m, (DateOnly?)FakeNbpRates.TableDate), (d!.Rates.Single(x => x.Code == "EUR").Rate, d.Rates.Single(x => x.Code == "EUR").NbpDate));
+        Assert.Equal((0.6m, (DateOnly?)null), (d.Rates.Single(x => x.Code == "DKK").Rate, d.Rates.Single(x => x.Code == "DKK").NbpDate));
+        // Hotel: 870 zł zapłacone + 300 € × 4,30; auto: 1000 DKK × 0,6.
+        Assert.Equal(870 + 1290 + 600, d.Summary.TotalCost);
     }
 }

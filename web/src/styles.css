@@ -245,3 +245,7 @@ a.button.wide { display: flex; width: 100%; justify-content: center; box-sizing:
 .rate-row { gap: 0.5rem; }
 .rate-code { width: 3rem; }
 .rate-input { width: 7.5rem; text-align: right; }
+
+.pln-input { width: 7rem; text-align: right; }
+.payments .row.wrap { flex-wrap: wrap; }
+.pay-pln { margin-top: 0.5rem; }
