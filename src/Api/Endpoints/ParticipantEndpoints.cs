@@ -53,7 +53,31 @@ public static class ParticipantEndpoints
             if (await db.Retried<Payment>(t, n.Id, _ => p.Payments.Any(x => x.Id == n.Id)) is { } retried) return retried;
             var v = new Validation().Positive("amount", n.Amount, "Kwota wpłaty");
             if (!v.IsValid) return v.Problem();
-            p.Payments.Add(new Payment { Id = n.Id ?? Guid.NewGuid(), Amount = n.Amount, PaidOn = n.PaidOn ?? DateOnly.FromDateTime(DateTime.Now) });
+            p.Payments.Add(new Payment { Id = n.Id ?? Guid.NewGuid(), Amount = n.Amount, PaidOn = n.PaidOn ?? db.Today });
+            await db.SaveChangesAsync();
+            return Results.Ok(await db.Details(t));
+        });
+
+        // „Opłacone w całości” z listy: wpłata na całą resztę (kwota do zapłaty − wpłaty).
+        participants.MapPost("/{participantId:guid}/payments/rest", async (Guid tripId, Guid participantId, PayRestInput n, Db db) =>
+        {
+            if (await db.LoadTrip(tripId) is not { } t) return Validation.NotFound("wyjazd");
+            if (t.Participants.FirstOrDefault(p => p.Id == participantId) is not { } p) return Validation.NotFound("uczestnik");
+            if (await db.Retried<Payment>(t, n.Id, _ => p.Payments.Any(x => x.Id == n.Id)) is { } retried) return retried;
+            var remaining = TripCalculator.Balance(p, t).Remaining;
+            if (remaining == 0) return new Validation().Error("paidOn", "Uczestnik ma już wszystko opłacone.").Problem();
+            p.Payments.Add(new Payment { Id = n.Id ?? Guid.NewGuid(), Amount = remaining, PaidOn = n.PaidOn ?? db.Today });
+            await db.SaveChangesAsync();
+            return Results.Ok(await db.Details(t));
+        });
+
+        participants.MapPut("/{participantId:guid}/payments/{paymentId:guid}", async (Guid tripId, Guid participantId, Guid paymentId, PaymentDateInput n, Db db) =>
+        {
+            if (await db.LoadTrip(tripId) is not { } t) return Validation.NotFound("wyjazd");
+            if (t.Participants.FirstOrDefault(p => p.Id == participantId) is not { } p) return Validation.NotFound("uczestnik");
+            if (p.Payments.FirstOrDefault(x => x.Id == paymentId) is not { } payment) return Validation.NotFound("wpłata");
+            if (n.PaidOn is not { } date) return new Validation().Error("paidOn", "Podaj datę wpłaty.").Problem();
+            payment.PaidOn = date;
             await db.SaveChangesAsync();
             return Results.Ok(await db.Details(t));
         });

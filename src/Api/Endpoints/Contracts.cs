@@ -101,6 +101,9 @@ public record CostDto(Guid Id, Guid CategoryId, string CategoryName, string Name
     decimal Total, decimal Paid, decimal Remaining, decimal PaidPln, decimal RemainingPln, IEnumerable<PaymentDto> Payments,
     DateOnly? DueDate, bool AutoPay, string PayState);
 
+/// <summary>Zmiana daty wpłaty (np. „opłacone” zaznaczone z listy dostało dzisiejszą datę).</summary>
+public record PaymentDateInput(DateOnly? PaidOn);
+
 /// <summary>„Opłacone w całości” – wpłata na całą resztę w podanym dniu.</summary>
 public record PayRestInput(DateOnly? PaidOn, Guid? Id = null);
 

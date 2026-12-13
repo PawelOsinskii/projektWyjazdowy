@@ -4,8 +4,8 @@ import type { Category, Cost, Flight, Hotel, Participant, Payment, PlanItem, Tri
 
 export type Kind =
   | 'createTrip' | 'updateTrip' | 'deleteTrip'
-  | 'saveCost' | 'deleteCost' | 'addCostPayment' | 'payCostRest' | 'deleteCostPayment'
-  | 'saveParticipant' | 'deleteParticipant' | 'addPayment' | 'deletePayment'
+  | 'saveCost' | 'deleteCost' | 'addCostPayment' | 'payCostRest' | 'deleteCostPayment' | 'setCostPaymentDate'
+  | 'saveParticipant' | 'deleteParticipant' | 'addPayment' | 'deletePayment' | 'payParticipantRest' | 'setPaymentDate'
   | 'saveFlight' | 'deleteFlight' | 'saveHotel' | 'deleteHotel'
   | 'addCategory' | 'deleteCategory'
   | 'savePlanItem' | 'deletePlanItem' | 'movePlanItem'
@@ -47,10 +47,13 @@ export function request(op: Op): Request {
     case 'addCostPayment': return { method: 'POST', url: `${t}/costs/${op.parentId}/payments`, body: withId }
     case 'payCostRest': return { method: 'POST', url: `${t}/costs/${op.parentId}/payments/rest`, body: withId }
     case 'deleteCostPayment': return { method: 'DELETE', url: `${t}/costs/${op.parentId}/payments/${op.targetId}` }
+    case 'setCostPaymentDate': return { method: 'PUT', url: `${t}/costs/${op.parentId}/payments/${op.targetId}`, body: op.body }
     case 'saveParticipant': return save('participants')
     case 'deleteParticipant': return { method: 'DELETE', url: `${t}/participants/${op.targetId}` }
     case 'addPayment': return { method: 'POST', url: `${t}/participants/${op.parentId}/payments`, body: withId }
     case 'deletePayment': return { method: 'DELETE', url: `${t}/participants/${op.parentId}/payments/${op.targetId}` }
+    case 'payParticipantRest': return { method: 'POST', url: `${t}/participants/${op.parentId}/payments/rest`, body: withId }
+    case 'setPaymentDate': return { method: 'PUT', url: `${t}/participants/${op.parentId}/payments/${op.targetId}`, body: op.body }
     case 'saveFlight': return save('flights')
     case 'deleteFlight': return { method: 'DELETE', url: `${t}/flights/${op.targetId}` }
     case 'saveHotel': return save('hotels')
@@ -110,6 +113,9 @@ export function applyToTrip(d: TripDetails, op: Op, categories: Category[]): Tri
     case 'deleteCostPayment':
       return { ...d, costs: d.costs.map(c => c.id === op.parentId
         ? { ...c, pending: true, payments: c.payments.filter(x => x.id !== op.targetId) } : c) }
+    case 'setCostPaymentDate':
+      return { ...d, costs: d.costs.map(c => c.id === op.parentId
+        ? { ...c, payments: c.payments.map(x => x.id === op.targetId ? { ...x, paidOn: b.paidOn, pending: true } : x) } : c) }
     case 'saveParticipant': {
       const make = (old?: Participant): Participant => ({
         ...(old ?? { due: 0, paid: 0, remaining: 0, payments: [], flightIds: [] }), id: op.targetId,
@@ -118,14 +124,20 @@ export function applyToTrip(d: TripDetails, op: Op, categories: Category[]): Tri
       return { ...d, participants: upsert(d.participants, op.targetId, make) }
     }
     case 'deleteParticipant': return { ...d, participants: d.participants.filter(p => p.id !== op.targetId) }
-    case 'addPayment': {
-      const payment: Payment = { id: op.targetId, amount: b.amount, paidOn: b.paidOn, pending: true }
+    case 'addPayment':
+    case 'payParticipantRest': {
+      // „Opłacone w całości”: kwota reszty taka, jak ją ostatnio podał serwer.
+      const rest = d.participants.find(p => p.id === op.parentId)?.remaining ?? 0
+      const payment: Payment = { id: op.targetId, amount: op.kind === 'payParticipantRest' ? rest : b.amount, paidOn: b.paidOn, pending: true }
       return { ...d, participants: d.participants.map(p => p.id === op.parentId
         ? { ...p, pending: true, payments: [...p.payments.filter(x => x.id !== op.targetId), payment] } : p) }
     }
     case 'deletePayment':
       return { ...d, participants: d.participants.map(p => p.id === op.parentId
         ? { ...p, pending: true, payments: p.payments.filter(x => x.id !== op.targetId) } : p) }
+    case 'setPaymentDate':
+      return { ...d, participants: d.participants.map(p => p.id === op.parentId
+        ? { ...p, payments: p.payments.map(x => x.id === op.targetId ? { ...x, paidOn: b.paidOn, pending: true } : x) } : p) }
     case 'saveFlight': {
       const make = (old?: Flight): Flight => ({
         ...(old ?? { passengers: [], link: '' }), ...b, id: op.targetId, pending: true,

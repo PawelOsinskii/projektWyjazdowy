@@ -69,6 +69,8 @@ export const api = {
     tripChange(tripId, { kind: 'addCostPayment', targetId: uuid(), parentId: costId, body: b, label: 'Wpłata na koszt' }),
   payCostRest: (tripId: string, costId: string, paidOn: string) =>
     tripChange(tripId, { kind: 'payCostRest', targetId: uuid(), parentId: costId, body: { paidOn }, label: 'Opłacenie kosztu w całości' }),
+  setCostPaymentDate: (tripId: string, costId: string, paymentId: string, paidOn: string) =>
+    tripChange(tripId, { kind: 'setCostPaymentDate', targetId: paymentId, parentId: costId, body: { paidOn }, label: 'Data wpłaty na koszt' }),
   deleteCostPayment: (tripId: string, costId: string, paymentId: string) =>
     tripChange(tripId, { kind: 'deleteCostPayment', targetId: paymentId, parentId: costId, label: 'Usunięcie wpłaty na koszt' }),
 
@@ -78,6 +80,10 @@ export const api = {
     tripChange(tripId, { kind: 'deleteParticipant', targetId: id, label: 'Usunięcie uczestnika' }),
   addPayment: (tripId: string, id: string, b: { amount: number; paidOn: string }) =>
     tripChange(tripId, { kind: 'addPayment', targetId: uuid(), parentId: id, body: b, label: 'Wpłata' }),
+  payParticipantRest: (tripId: string, id: string, paidOn: string) =>
+    tripChange(tripId, { kind: 'payParticipantRest', targetId: uuid(), parentId: id, body: { paidOn }, label: 'Opłacenie w całości' }),
+  setPaymentDate: (tripId: string, id: string, paymentId: string, paidOn: string) =>
+    tripChange(tripId, { kind: 'setPaymentDate', targetId: paymentId, parentId: id, body: { paidOn }, label: 'Data wpłaty' }),
   deletePayment: (tripId: string, id: string, paymentId: string) =>
     tripChange(tripId, { kind: 'deletePayment', targetId: paymentId, parentId: id, label: 'Usunięcie wpłaty' }),
 

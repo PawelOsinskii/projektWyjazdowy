@@ -72,7 +72,7 @@ public static class CostEndpoints
                 v.Error("amount", remaining == 0 ? "Ten koszt jest już opłacony w całości."
                     : $"Kwota większa niż zostało do zapłaty ({Money(remaining, c.InEur)}).");
             if (!v.IsValid) return v.Problem();
-            c.Payments.Add(new CostPayment { Id = n.Id ?? Guid.NewGuid(), Amount = n.Amount, PaidOn = n.PaidOn ?? DateOnly.FromDateTime(DateTime.Now) });
+            c.Payments.Add(new CostPayment { Id = n.Id ?? Guid.NewGuid(), Amount = n.Amount, PaidOn = n.PaidOn ?? db.Today });
             await db.SaveChangesAsync();
             return Results.Ok(await db.Details(t));
         });
@@ -85,7 +85,18 @@ public static class CostEndpoints
             if (await db.Retried<CostPayment>(t, n.Id, _ => c.Payments.Any(x => x.Id == n.Id)) is { } retried) return retried;
             var remaining = TripCalculator.CostBalance(c, t).Remaining;
             if (remaining == 0) return new Validation().Error("paidOn", "Ten koszt jest już opłacony w całości.").Problem();
-            c.Payments.Add(new CostPayment { Id = n.Id ?? Guid.NewGuid(), Amount = remaining, PaidOn = n.PaidOn ?? DateOnly.FromDateTime(DateTime.Now) });
+            c.Payments.Add(new CostPayment { Id = n.Id ?? Guid.NewGuid(), Amount = remaining, PaidOn = n.PaidOn ?? db.Today });
+            await db.SaveChangesAsync();
+            return Results.Ok(await db.Details(t));
+        });
+
+        costs.MapPut("/{costId:guid}/payments/{paymentId:guid}", async (Guid tripId, Guid costId, Guid paymentId, PaymentDateInput n, Db db) =>
+        {
+            if (await db.LoadTrip(tripId) is not { } t) return Validation.NotFound("wyjazd");
+            if (t.Costs.FirstOrDefault(c => c.Id == costId) is not { } c) return Validation.NotFound("koszt");
+            if (c.Payments.FirstOrDefault(x => x.Id == paymentId) is not { } payment) return Validation.NotFound("wpłata");
+            if (n.PaidOn is not { } date) return new Validation().Error("paidOn", "Podaj datę wpłaty.").Problem();
+            payment.PaidOn = date;
             await db.SaveChangesAsync();
             return Results.Ok(await db.Details(t));
         });

@@ -162,3 +162,10 @@ a.button { display: inline-flex; align-items: center; min-height: var(--tap); pa
 .paid-tag.late { color: var(--negative); }
 .confirm-pay { margin-top: 0.35rem; }
 @media (prefers-color-scheme: dark) { .paid-tag.part { color: #e3b341; } }
+
+/* Szybkie „Opłacone” obok pozycji listy */
+.quick-row { display: flex; gap: 0.5rem; align-items: stretch; }
+.quick-row > .item { flex: 1; min-width: 0; }
+.quick-pay { flex: none; width: 4.75rem; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.1rem;
+  padding: 0.25rem; font-size: 1.15rem; font-weight: 700; color: var(--positive); border-radius: var(--radius); }
+.quick-pay span { font-size: 0.72rem; font-weight: 600; }

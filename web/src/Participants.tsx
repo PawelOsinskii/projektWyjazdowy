@@ -3,12 +3,14 @@ import { api } from './api'
 import { amountText, formatDate, money, today } from './format'
 import type { Participant, TripDetails } from './types'
 import { Field, FormError, readAmount, amountProps, useSubmit } from './ui'
+import { PaymentList } from './Payments'
 
 type Props = { trip: TripDetails; onTrip: (t: TripDetails) => void }
 
 export function Participants({ trip, onTrip }: Props) {
   const [adding, setAdding] = useState(false)
   const [open, setOpen] = useState<string | null>(null)
+  const quick = useSubmit()
   const s = trip.summary
   const unlisted = s.payers - trip.participants.length
 
@@ -30,9 +32,10 @@ export function Participants({ trip, onTrip }: Props) {
 
       {trip.participants.length === 0 && !adding && <p className="empty">Brak uczestników na liście.</p>}
 
+      <FormError error={quick.error} />
       <ul className="list">
         {trip.participants.map(p => (
-          <li key={p.id} className={open === p.id ? 'card open' : undefined}>
+          <li key={p.id} className={open === p.id ? 'card open' : 'quick-row'}>
             <button className={'item row' + (open === p.id ? '' : ' card')} aria-expanded={open === p.id}
               onClick={() => setOpen(open === p.id ? null : p.id)}>
               <span className="grow">
@@ -55,6 +58,13 @@ export function Participants({ trip, onTrip }: Props) {
                   </span>
                 )}
             </button>
+            {open !== p.id && !p.pending && p.remaining > 0 && (
+              <button className="quick-pay" disabled={quick.busy} aria-label={`Opłacił(a) całość (dziś): ${p.fullName}`}
+                title="Opłacone w całości – z dzisiejszą datą (zmienisz ją w szczegółach)"
+                onClick={() => quick.run(async () => onTrip(await api.payParticipantRest(trip.id, p.id, today())))}>
+                ✓<span>Opłacone</span>
+              </button>
+            )}
             {open === p.id && <ParticipantDetails trip={trip} participant={p} onTrip={onTrip} onDeleted={() => setOpen(null)} />}
           </li>
         ))}
@@ -74,17 +84,9 @@ function ParticipantDetails({ trip, participant: p, onTrip, onDeleted }: Props &
     <div className="details">
       <h3>Wpłaty</h3>
       {p.payments.length === 0 ? <p className="muted small">Brak wpłat.</p> : (
-        <ul className="payments">
-          {p.payments.map(x => (
-            <li key={x.id} className="row">
-              <span>{formatDate(x.paidOn)}{x.pending && <span className="pending-tag"> czeka</span>}</span>
-              <strong className="grow right">{money(x.amount)}</strong>
-              <button className="icon danger" aria-label={`Usuń wpłatę ${money(x.amount)} z ${formatDate(x.paidOn)}`} disabled={del.busy}
-                onClick={() => confirm(`Usunąć wpłatę ${money(x.amount)} z ${formatDate(x.paidOn)}?`) &&
-                  del.run(async () => onTrip(await api.deletePayment(trip.id, p.id, x.id)))}>×</button>
-            </li>
-          ))}
-        </ul>
+        <PaymentList payments={p.payments} format={v => money(v)}
+          onDate={async (x, d) => onTrip(await api.setPaymentDate(trip.id, p.id, x.id, d))}
+          onDelete={async x => onTrip(await api.deletePayment(trip.id, p.id, x.id))} />
       )}
       <FormError error={del.error} />
 

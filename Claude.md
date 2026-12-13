@@ -32,6 +32,7 @@ Używana na komputerze i w przeglądarce telefonu, często w podróży przy sła
 - Koszt w euro przeliczany po kursie wyjazdu (na razie wpisywanym ręcznie, później z API NBP).
 - Uczestnik ma indywidualną kwotę do zapłaty; jeśli jej nie ma, obowiązuje cena od osoby wyjazdu.
 - Wpłaty to osobne rekordy (kwota, data), nie jedna suma.
+- „Opłacone” z listy (koszt, uczestnik) = wpłata na całą resztę z dzisiejszą datą; datę wpłaty można potem zmienić.
 - Do zapłaty = max(0, kwota do zapłaty − suma wpłat).
 - Zysk na dziś = suma wpłat − koszty. Zysk po pełnych wpłatach = suma kwot do zapłaty − koszty.
 - Sugerowana cena = (koszty + zakładany zysk) / płacący, zaokrąglona w górę do 10 zł.
@@ -53,7 +54,7 @@ Używana na komputerze i w przeglądarce telefonu, często w podróży przy sła
 4. Szczegóły wyjazdu: loty (numer, trasa, data i godzina) i kilka hoteli (nazwa, miasto, adres, link do Map Google).
 5. Kopiowanie na WhatsAppa: loty (przy każdym imiona i nazwiska lecących uczestników), hotele oraz cena od osoby.
    Nigdy kosztów, zysku, wpłat ani kwot uczestników.
-6. Loty pobierane po numerze i dacie (AeroDataBox, darmowy plan), hotele wyszukiwane w Geoapify (adres i współrzędne
+6. Loty pobierane po numerze i dacie (AeroDataBox – odłożone: wymaga podpięcia karty, na razie loty wpisywane ręcznie), hotele wyszukiwane w Geoapify (adres i współrzędne
    = dokładna pinezka w Mapach Google; bez miniaturek). Tylko darmowe usługi bez podpinania karty.
    Klucze tylko w user-secrets. Zawsze możliwe wpisanie ręczne.
 

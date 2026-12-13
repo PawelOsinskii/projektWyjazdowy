@@ -39,7 +39,7 @@ public class ParticipantApiTests(ApiFactory api)
         var t = await c.CreateTrip();
         var id = (await c.AddParticipant(t.Id, "Jan")).Participants.Single().Id;
         var p = (await c.AddPayment(t.Id, id, 100)).Participants.Single();
-        Assert.Equal(DateOnly.FromDateTime(DateTime.Now), p.Payments.Single().PaidOn);
+        Assert.Equal(ApiFactory.Today, p.Payments.Single().PaidOn);
     }
 
     [Fact]

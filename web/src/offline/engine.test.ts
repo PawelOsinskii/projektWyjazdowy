@@ -236,6 +236,24 @@ describe('podgląd wpłat na koszt offline', () => {
     expect(r.costs[0]).toMatchObject({ dueDate: '2027-02-15', autoPay: true, pending: true, payments: cost.payments })
   })
 
+  it('zmiana daty wpłaty na koszt', () => {
+    const r = applyToTrip(trip({ costs: [cost] }), op('setCostPaymentDate', 'p1', { paidOn: '2026-12-05' }), [])
+    expect(r.costs[0].payments).toEqual([{ id: 'p1', amount: 408.6, paidOn: '2026-12-05', pending: true }])
+    expect(request(op('setCostPaymentDate', 'p1', { paidOn: '2026-12-05' }))).toEqual(
+      { method: 'PUT', url: '/api/trips/t1/costs/k1/payments/p1', body: { paidOn: '2026-12-05' } })
+  })
+
+  it('uczestnik „opłacone w całości” z listy dostaje wpłatę na resztę', () => {
+    const jan = { id: 'k1', fullName: 'Jan', amountDue: null, due: 700, paid: 200, remaining: 500,
+      payments: [{ id: 'p1', amount: 200, paidOn: '2026-11-01' }], flightIds: [] }
+    const r = applyToTrip(trip({ participants: [jan] }), op('payParticipantRest', 'p2', { paidOn: '2026-12-13' }), [])
+    expect(r.participants[0].payments.at(-1)).toEqual({ id: 'p2', amount: 500, paidOn: '2026-12-13', pending: true })
+    const moved = applyToTrip(r, op('setPaymentDate', 'p2', { paidOn: '2026-12-01' }), [])
+    expect(moved.participants[0].payments.at(-1)?.paidOn).toBe('2026-12-01')
+    expect(request(op('payParticipantRest', 'p2', { paidOn: '2026-12-13' }))).toEqual(
+      { method: 'POST', url: '/api/trips/t1/participants/k1/payments/rest', body: { paidOn: '2026-12-13', id: 'p2' } })
+  })
+
   it('usunięcie wpłaty znika z podglądu', () => {
     const r = applyToTrip(trip({ costs: [cost] }), op('deleteCostPayment', 'p1'), [])
     expect(r.costs[0].payments).toEqual([])

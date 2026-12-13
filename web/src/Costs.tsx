@@ -3,6 +3,7 @@ import { api, ApiError } from './api'
 import { amountText, copyText, dateValue, formatDate, money, rate, today } from './format'
 import type { Category, Cost, TripDetails } from './types'
 import { Field, FormError, readAmount, Segmented, amountProps, useSubmit } from './ui'
+import { PaymentList } from './Payments'
 
 const VIEW_KEY = 'wyjazdy.costsView'
 
@@ -35,19 +36,39 @@ export function Costs(props: Props) {
   )
 
   // remaining – w widoku „Do opłacenia” po prawej kwota, która została (w zł).
+  const quick = useSubmit()
   const row = (c: Cost, remaining = false) => editing === c.id ? form(c) : (
-    <button className="card item row" onClick={() => setEditing(c.id)} aria-label={`Edytuj: ${c.name}`}>
-      <span className="grow">
-        {c.name}
-        <span className="muted small block">{c.pending ? <span className="pending-tag">czeka na wysłanie</span> : costDetail(c)}</span>
-        {!c.pending && <PaidStatus cost={c} />}
-      </span>
-      <strong className="nowrap">{c.pending ? money(c.amount, c.inEur) : money(remaining ? c.remainingPln : c.totalPln)}</strong>
-    </button>
+    <div className="quick-row">
+      <button className="card item row" onClick={() => setEditing(c.id)} aria-label={`Edytuj: ${c.name}`}>
+        <span className="grow">
+          {c.name}
+          <span className="muted small block">{c.pending ? <span className="pending-tag">czeka na wysłanie</span> : costDetail(c)}</span>
+          {!c.pending && <PaidStatus cost={c} />}
+        </span>
+        <strong className="nowrap">{c.pending ? money(c.amount, c.inEur) : money(remaining ? c.remainingPln : c.totalPln)}</strong>
+      </button>
+      {!c.pending && c.remaining > 0 && (
+        // Płatność automatyczna po terminie: „Pobrano” z dniem pobrania z karty; inaczej „Opłacone” z dzisiejszą datą.
+        c.payState === 'awaitingConfirmation' && c.dueDate ? (
+          <button className="quick-pay" disabled={quick.busy} aria-label={`Opłatę pobrano ${formatDate(c.dueDate)}: ${c.name}`}
+            title="Karta pobrała opłatę – wpłata z dniem pobrania"
+            onClick={() => quick.run(async () => props.onTrip(await api.payCostRest(trip.id, c.id, c.dueDate!)))}>
+            ✓<span>Pobrano</span>
+          </button>
+        ) : (
+          <button className="quick-pay" disabled={quick.busy} aria-label={`Opłacone w całości (dziś): ${c.name}`}
+            title="Opłacone w całości – z dzisiejszą datą (zmienisz ją w szczegółach)"
+            onClick={() => quick.run(async () => props.onTrip(await api.payCostRest(trip.id, c.id, today())))}>
+            ✓<span>Opłacone</span>
+          </button>
+        )
+      )}
+    </div>
   )
 
   return (
     <section>
+      <FormError error={quick.error} />
       {trip.costs.length > 0 && (
         <Segmented label="Pokaż" value={view} onChange={setView}
           options={[['all', `Wszystkie (${trip.costs.length})`], ['toPay', `Do opłacenia (${trip.toPay.items.length})`]]} />
@@ -110,7 +131,6 @@ const shortDate = (iso: string) => formatDate(iso).replace(/\.\d{4}$/, '')
 
 /** Nieopłacone koszty wg terminu: wymagające uwagi, najbliższe 30 dni, później, bez terminu; sumy i eksport. */
 function ToPayView({ trip, row, onTrip }: { trip: TripDetails; row: (c: Cost, remaining?: boolean) => ReactNode; onTrip: (t: TripDetails) => void }) {
-  const confirmPay = useSubmit()
   const copy = useSubmit()
   const [copied, setCopied] = useState(false)
   const { toPay } = trip
@@ -137,18 +157,11 @@ function ToPayView({ trip, row, onTrip }: { trip: TripDetails; row: (c: Cost, re
             {g.costs.map(c => (
               <li key={c.id}>
                 {row(c, true)}
-                {c.payState === 'awaitingConfirmation' && c.dueDate && (
-                  <button className="primary wide confirm-pay" disabled={confirmPay.busy}
-                    onClick={() => confirmPay.run(async () => onTrip(await api.payCostRest(trip.id, c.id, c.dueDate!)))}>
-                    Opłatę pobrano ({shortDate(c.dueDate)})
-                  </button>
-                )}
               </li>
             ))}
           </ul>
         </div>
       ))}
-      <FormError error={confirmPay.error} />
 
       {toPay.items.length > 0 && (
         <>
@@ -178,7 +191,6 @@ function CostPayments({ trip, cost: c, onTrip }: { trip: TripDetails; cost: Cost
   // Płatność automatyczna po terminie: domyślnie dzień pobrania z karty.
   const [date, setDate] = useState(c.autoPay && c.dueDate && c.dueDate <= today() ? c.dueDate : today())
   const pay = useSubmit()
-  const del = useSubmit()
   const cur = (v: number) => money(v, c.inEur)
 
   return (
@@ -194,20 +206,9 @@ function CostPayments({ trip, cost: c, onTrip }: { trip: TripDetails; cost: Cost
               : <span className="positive"> · opłacone w całości ✓</span>}
           </p>
         )}
-      {c.payments.length > 0 && (
-        <ul className="payments">
-          {c.payments.map(x => (
-            <li key={x.id} className="row">
-              <span>{formatDate(x.paidOn)}{x.pending && <span className="pending-tag"> czeka</span>}</span>
-              <strong className="grow right">{cur(x.amount)}</strong>
-              <button type="button" className="icon danger" aria-label={`Usuń wpłatę ${cur(x.amount)} z ${formatDate(x.paidOn)}`} disabled={del.busy}
-                onClick={() => confirm(`Usunąć wpłatę ${cur(x.amount)} z ${formatDate(x.paidOn)}?`) &&
-                  del.run(async () => onTrip(await api.deleteCostPayment(trip.id, c.id, x.id)))}>×</button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <FormError error={del.error} />
+      <PaymentList payments={c.payments} format={cur}
+        onDate={async (x, d) => onTrip(await api.setCostPaymentDate(trip.id, c.id, x.id, d))}
+        onDelete={async x => onTrip(await api.deleteCostPayment(trip.id, c.id, x.id))} />
 
       {(c.remaining > 0 || c.pending) && (
         <>
