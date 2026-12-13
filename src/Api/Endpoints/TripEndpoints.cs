@@ -1,0 +1,82 @@
+using Api.Data;
+using Domain;
+using Microsoft.EntityFrameworkCore;
+
+namespace Api.Endpoints;
+
+public static class TripEndpoints
+{
+    public static void MapTripEndpoints(this IEndpointRouteBuilder app)
+    {
+        var trips = app.MapGroup("/api/trips");
+
+        trips.MapGet("/", async (Db db) =>
+            (await db.Trips.AsNoTracking().WithEverything().ToListAsync())
+                .OrderBy(t => t.Name, StringComparer.Create(new("pl-PL"), true))
+                .Select(t => new TripListItem(t.Id, t.Name, t.Organized, TripCalculator.Summarize(t))));
+
+        trips.MapGet("/{id:guid}", async (Guid id, Db db) =>
+            await db.LoadTrip(id) is { } t ? Results.Ok(await db.Details(t)) : Validation.NotFound("wyjazd"));
+
+        trips.MapPost("/", async (TripInput n, Db db) =>
+        {
+            var v = Validate(n);
+            if (!v.IsValid) return v.Problem();
+            var t = new Trip { Organized = n.Organized };
+            Apply(t, n);
+            db.Add(t);
+            await db.SaveChangesAsync();
+            return Results.Created($"/api/trips/{t.Id}", await db.Details(t));
+        });
+
+        // Rodzaju wyjazdu (organizowany/rodzinny) nie zmieniamy – pole Organized jest tu ignorowane.
+        trips.MapPut("/{id:guid}", async (Guid id, TripInput n, Db db) =>
+        {
+            if (await db.LoadTrip(id) is not { } t) return Validation.NotFound("wyjazd");
+            var v = Validate(n with { Organized = t.Organized });
+            if (!v.IsValid) return v.Problem();
+            Apply(t, n);
+            await db.SaveChangesAsync();
+            return Results.Ok(await db.Details(t));
+        });
+
+        trips.MapDelete("/{id:guid}", async (Guid id, Db db) =>
+            await db.Trips.Where(t => t.Id == id).ExecuteDeleteAsync() == 0
+                ? Validation.NotFound("wyjazd")
+                : Results.NoContent());
+    }
+
+    static Validation Validate(TripInput n)
+    {
+        var v = new Validation().Required("name", n.Name, 200, "Nazwa wyjazdu");
+        if (n.PlannedPayers < 1)
+            v.Error("plannedPayers", n.Organized ? "Liczba płacących musi wynosić co najmniej 1." : "Liczba osób musi wynosić co najmniej 1.");
+        if (n.PlannedPayers > 10_000) v.Error("plannedPayers", "Za duża liczba osób.");
+        if (n.Organizers is < 0 or > 10_000) v.Error("organizers", "Liczba organizatorów nie może być ujemna.");
+        if (n.EurRate is { } rate && (rate <= 0 || rate > 1000 || decimal.Round(rate, 4) != rate))
+            v.Error("eurRate", "Kurs euro musi być większy od zera (najwyżej 4 miejsca po przecinku).");
+        v.NotNegative("pricePerPerson", n.PricePerPerson, "Cena od osoby");
+        v.NotNegative("targetProfit", n.TargetProfit, "Zakładany zysk");
+        return v;
+    }
+
+    static void Apply(Trip t, TripInput n)
+    {
+        t.Name = n.Name!.Trim();
+        t.PlannedPayers = n.PlannedPayers;
+        t.Organizers = t.Organized ? n.Organizers : 0;
+        t.EurRate = n.EurRate ?? t.EurRate;
+        t.PricePerPerson = n.PricePerPerson ?? t.PricePerPerson;
+        t.TargetProfit = n.TargetProfit ?? t.TargetProfit;
+    }
+
+    // --- Pomocnicze, wspólne dla endpointów pod /api/trips/{id} ---
+
+    public static IQueryable<Trip> WithEverything(this IQueryable<Trip> q) =>
+        q.Include(t => t.Costs).Include(t => t.Participants).ThenInclude(p => p.Payments).AsSplitQuery();
+
+    public static Task<Trip?> LoadTrip(this Db db, Guid id) => db.Trips.WithEverything().FirstOrDefaultAsync(t => t.Id == id);
+
+    public static async Task<TripDetails> Details(this Db db, Trip t) =>
+        TripDetails.From(t, await db.CostCategories.AsNoTracking().ToListAsync());
+}

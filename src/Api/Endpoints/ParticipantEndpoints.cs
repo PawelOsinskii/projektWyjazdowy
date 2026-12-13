@@ -1,0 +1,73 @@
+using Api.Data;
+using Domain;
+
+namespace Api.Endpoints;
+
+/// <summary>Uczestnicy i wpłaty – tylko wyjazd organizowany.</summary>
+public static class ParticipantEndpoints
+{
+    public static void MapParticipantEndpoints(this IEndpointRouteBuilder app)
+    {
+        var participants = app.MapGroup("/api/trips/{tripId:guid}/participants");
+
+        participants.MapPost("/", async (Guid tripId, ParticipantInput n, Db db) =>
+        {
+            if (await db.LoadTrip(tripId) is not { } t) return Validation.NotFound("wyjazd");
+            if (!t.Organized) return FamilyTrip();
+            var v = Validate(n);
+            if (!v.IsValid) return v.Problem();
+            t.Participants.Add(new Participant { FullName = n.FullName!.Trim(), AmountDue = n.AmountDue });
+            await db.SaveChangesAsync();
+            return Results.Ok(await db.Details(t));
+        });
+
+        participants.MapPut("/{participantId:guid}", async (Guid tripId, Guid participantId, ParticipantInput n, Db db) =>
+        {
+            if (await db.LoadTrip(tripId) is not { } t) return Validation.NotFound("wyjazd");
+            if (t.Participants.FirstOrDefault(p => p.Id == participantId) is not { } p) return Validation.NotFound("uczestnik");
+            var v = Validate(n);
+            if (!v.IsValid) return v.Problem();
+            p.FullName = n.FullName!.Trim();
+            p.AmountDue = n.AmountDue;
+            await db.SaveChangesAsync();
+            return Results.Ok(await db.Details(t));
+        });
+
+        participants.MapDelete("/{participantId:guid}", async (Guid tripId, Guid participantId, Db db) =>
+        {
+            if (await db.LoadTrip(tripId) is not { } t) return Validation.NotFound("wyjazd");
+            if (t.Participants.FirstOrDefault(p => p.Id == participantId) is not { } p) return Validation.NotFound("uczestnik");
+            t.Participants.Remove(p);
+            await db.SaveChangesAsync();
+            return Results.Ok(await db.Details(t));
+        });
+
+        participants.MapPost("/{participantId:guid}/payments", async (Guid tripId, Guid participantId, PaymentInput n, Db db) =>
+        {
+            if (await db.LoadTrip(tripId) is not { } t) return Validation.NotFound("wyjazd");
+            if (t.Participants.FirstOrDefault(p => p.Id == participantId) is not { } p) return Validation.NotFound("uczestnik");
+            var v = new Validation().Positive("amount", n.Amount, "Kwota wpłaty");
+            if (!v.IsValid) return v.Problem();
+            p.Payments.Add(new Payment { Amount = n.Amount, PaidOn = n.PaidOn ?? DateOnly.FromDateTime(DateTime.Now) });
+            await db.SaveChangesAsync();
+            return Results.Ok(await db.Details(t));
+        });
+
+        participants.MapDelete("/{participantId:guid}/payments/{paymentId:guid}", async (Guid tripId, Guid participantId, Guid paymentId, Db db) =>
+        {
+            if (await db.LoadTrip(tripId) is not { } t) return Validation.NotFound("wyjazd");
+            if (t.Participants.FirstOrDefault(p => p.Id == participantId) is not { } p) return Validation.NotFound("uczestnik");
+            if (p.Payments.FirstOrDefault(x => x.Id == paymentId) is not { } payment) return Validation.NotFound("wpłata");
+            p.Payments.Remove(payment);
+            await db.SaveChangesAsync();
+            return Results.Ok(await db.Details(t));
+        });
+    }
+
+    static Validation Validate(ParticipantInput n) =>
+        new Validation().Required("fullName", n.FullName, 200, "Imię i nazwisko")
+            .NotNegative("amountDue", n.AmountDue, "Kwota do zapłaty");
+
+    static IResult FamilyTrip() =>
+        Results.Problem(statusCode: 400, title: "Wyjazd rodzinny nie ma uczestników ani wpłat.");
+}
