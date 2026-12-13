@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Domain;
 
 namespace Api.Endpoints;
@@ -7,7 +8,8 @@ namespace Api.Endpoints;
 // żądania (np. po zerwanym połączeniu) nie tworzy duplikatu – zwraca stan bieżący.
 
 public record TripInput(string? Name, bool Organized, int PlannedPayers, int Organizers,
-    decimal? EurRate = null, decimal? PricePerPerson = null, decimal? TargetProfit = null, Guid? Id = null);
+    decimal? EurRate = null, decimal? PricePerPerson = null, decimal? TargetProfit = null,
+    DateOnly? StartDate = null, DateOnly? EndDate = null, Guid? Id = null);
 
 /// <summary>Pusta nazwa = nazwa rodzaju.</summary>
 public record CostInput(Guid CategoryId, string? Name, decimal Amount, bool InEur, bool PerPerson, Guid? Id = null);
@@ -25,6 +27,13 @@ public record HotelInput(string? Name, string? Address, string? City, DateOnly? 
 
 public record PlaceSearchInput(string? Query);
 
+/// <summary>Kind: sightseeing | food | activity | transport | other. Date = null – „Do zaplanowania”.</summary>
+public record PlanItemInput(DateOnly? Date, TimeOnly? Time, string? Title, string? Description, string? Kind,
+    int? DurationMinutes, string? PlaceName, string? Address, double? Latitude, double? Longitude, string? Link, Guid? Id = null);
+
+/// <summary>Delta: -1 – w górę, +1 – w dół.</summary>
+public record MoveInput(int Delta);
+
 /// <summary>PaidOn = null – dzisiaj.</summary>
 public record PaymentInput(decimal Amount, DateOnly? PaidOn, Guid? Id = null);
 
@@ -37,7 +46,9 @@ public record TripListItem(Guid Id, string Name, bool Organized, Summary Summary
 public record TripDetails(Guid Id, string Name, bool Organized, int PlannedPayers, int Organizers,
     decimal EurRate, decimal PricePerPerson, decimal TargetProfit, Summary Summary,
     IEnumerable<CostDto> Costs, IEnumerable<ParticipantDto> Participants,
-    IEnumerable<FlightDto> Flights, IEnumerable<HotelDto> Hotels)
+    IEnumerable<FlightDto> Flights, IEnumerable<HotelDto> Hotels,
+    DateOnly? StartDate, DateOnly? EndDate, DateOnly? SuggestedStart, DateOnly? SuggestedEnd,
+    IEnumerable<DateOnly> Days, IEnumerable<PlanItemDto> PlanItems)
 {
     public static TripDetails From(Trip t, IReadOnlyCollection<CostCategory> categories) => new(
         t.Id, t.Name, t.Organized, t.PlannedPayers, t.Organizers, t.EurRate, t.PricePerPerson, t.TargetProfit,
@@ -57,7 +68,10 @@ public record TripDetails(Guid Id, string Name, bool Organized, int PlannedPayer
             TripPlan.FlightTime(f), TripPlan.Route(f), TripPlan.FlightLink(f),
             TripPlan.Passengers(t, f).Select(p => p.FullName))),
         TripPlan.SortedHotels(t).Select(h => new HotelDto(h.Id, h.Name, h.Address, h.City, h.CheckIn, h.CheckOut,
-            h.Latitude, h.Longitude, h.MapsUrl, TripPlan.FullAddress(h), TripPlan.MapsLink(h))));
+            h.Latitude, h.Longitude, h.MapsUrl, TripPlan.FullAddress(h), TripPlan.MapsLink(h))),
+        t.StartDate, t.EndDate, Itinerary.SuggestedDates(t).Start, Itinerary.SuggestedDates(t).End,
+        Itinerary.Days(t),
+        t.PlanItems.OrderBy(i => i.Date ?? DateOnly.MaxValue).ThenBy(i => i.Order).Select(PlanItemDto.From));
 }
 
 public record CostDto(Guid Id, Guid CategoryId, string CategoryName, string Name, decimal Amount, bool InEur,
@@ -78,6 +92,15 @@ public record HotelDto(Guid Id, string Name, string Address, string City, DateOn
 public record PlaceDto(string Name, string Address, string City, double Latitude, double Longitude, string MapsLink);
 
 public record MessageDto(string Text);
+
+public record PlanItemDto(Guid Id, DateOnly? Date, TimeOnly? Time, int Order, string Title, string Description, string Kind,
+    int? DurationMinutes, string PlaceName, string Address, double? Latitude, double? Longitude, string? Link, string? MapsLink)
+{
+    public static string KindName(PlanItemKind k) => JsonNamingPolicy.CamelCase.ConvertName(k.ToString());
+
+    public static PlanItemDto From(PlanItem i) => new(i.Id, i.Date, i.Time, i.Order, i.Title, i.Description, KindName(i.Kind),
+        i.DurationMinutes, i.PlaceName, i.Address, i.Latitude, i.Longitude, i.Link, Itinerary.MapsLink(i));
+}
 
 public record PaymentDto(Guid Id, decimal Amount, DateOnly PaidOn);
 

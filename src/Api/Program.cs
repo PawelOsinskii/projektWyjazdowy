@@ -25,6 +25,7 @@ app.MapCostEndpoints();
 app.MapCategoryEndpoints();
 app.MapParticipantEndpoints();
 app.MapPlanEndpoints();
+app.MapItineraryEndpoints();
 
 app.Run();
 

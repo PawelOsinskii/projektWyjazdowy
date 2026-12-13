@@ -18,6 +18,10 @@ public class Trip
     public List<Participant> Participants { get; set; } = [];
     public List<Flight> Flights { get; set; } = [];
     public List<Hotel> Hotels { get; set; } = [];
+    /// <summary>Daty wyjazdu (opcjonalne – bez nich dni wynikają z lotów, hoteli i punktów planu).</summary>
+    public DateOnly? StartDate { get; set; }
+    public DateOnly? EndDate { get; set; }
+    public List<PlanItem> PlanItems { get; set; } = [];
 }
 
 public class Cost

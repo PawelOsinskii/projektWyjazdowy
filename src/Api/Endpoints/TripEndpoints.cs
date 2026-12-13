@@ -58,6 +58,9 @@ public static class TripEndpoints
             v.Error("eurRate", "Kurs euro musi być większy od zera (najwyżej 4 miejsca po przecinku).");
         v.NotNegative("pricePerPerson", n.PricePerPerson, "Cena od osoby");
         v.NotNegative("targetProfit", n.TargetProfit, "Zakładany zysk");
+        if (n.EndDate < n.StartDate) v.Error("endDate", "Koniec wyjazdu nie może być przed początkiem.");
+        else if (n is { StartDate: { } s, EndDate: { } e } && e.DayNumber - s.DayNumber >= Itinerary.MaxDays)
+            v.Error("endDate", $"Wyjazd może trwać najwyżej {Itinerary.MaxDays} dni.");
         return v;
     }
 
@@ -69,6 +72,8 @@ public static class TripEndpoints
         t.EurRate = n.EurRate ?? t.EurRate;
         t.PricePerPerson = n.PricePerPerson ?? t.PricePerPerson;
         t.TargetProfit = n.TargetProfit ?? t.TargetProfit;
+        t.StartDate = n.StartDate;
+        t.EndDate = n.EndDate;
     }
 
     // --- Pomocnicze, wspólne dla endpointów pod /api/trips/{id} ---
@@ -79,6 +84,7 @@ public static class TripEndpoints
          .Include(t => t.Participants).ThenInclude(p => p.Flights)
          .Include(t => t.Flights)
          .Include(t => t.Hotels)
+         .Include(t => t.PlanItems)
          .AsSplitQuery();
 
     /// <summary>
