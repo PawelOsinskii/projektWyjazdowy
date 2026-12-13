@@ -8,6 +8,8 @@ Wymagane: .NET SDK 10, Node.js 22+, Docker Desktop.
     dotnet run --project src/Api --urls http://localhost:5000
     cd web && npm install && npm run dev
 
+Frontend: http://localhost:5173 (proxy `/api` → `http://localhost:5000`, inny adres: zmienna `API_URL`).
+
 API przy starcie samo nakłada brakujące migracje na bazę `wyjazdy`.
 Testy integracyjne używają osobnej bazy `wyjazdy_tests` w tym samym kontenerze (kasowanej przy każdym przebiegu);
 inny serwer można wskazać zmienną `WYJAZDY_TEST_DB` (pełny connection string).

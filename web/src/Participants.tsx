@@ -1,0 +1,150 @@
+import { useState } from 'react'
+import { api } from './api'
+import { amountText, formatDate, money, today } from './format'
+import type { Participant, TripDetails } from './types'
+import { Field, FormError, readAmount, amountProps, useSubmit } from './ui'
+
+type Props = { trip: TripDetails; onTrip: (t: TripDetails) => void }
+
+export function Participants({ trip, onTrip }: Props) {
+  const [adding, setAdding] = useState(false)
+  const [open, setOpen] = useState<string | null>(null)
+  const s = trip.summary
+  const unlisted = s.payers - trip.participants.length
+
+  return (
+    <section>
+      <div className="card row small">
+        <span>Wpłacono <strong>{money(s.paid)}</strong></span>
+        <span>Do zapłaty <strong>{money(s.outstanding)}</strong></span>
+      </div>
+      {unlisted > 0 && (
+        <p className="muted small">
+          Na liście {trip.participants.length} z {s.payers} płacących. „Do zapłaty” obejmuje też wolne miejsca po {money(trip.pricePerPerson)}.
+        </p>
+      )}
+
+      {adding
+        ? <ParticipantForm trip={trip} onTrip={onTrip} onClose={() => setAdding(false)} />
+        : <button className="primary wide" onClick={() => setAdding(true)}>+ Dodaj uczestnika</button>}
+
+      {trip.participants.length === 0 && !adding && <p className="empty">Brak uczestników na liście.</p>}
+
+      <ul className="list">
+        {trip.participants.map(p => (
+          <li key={p.id} className={open === p.id ? 'card open' : undefined}>
+            <button className={'item row' + (open === p.id ? '' : ' card')} aria-expanded={open === p.id}
+              onClick={() => setOpen(open === p.id ? null : p.id)}>
+              <span className="grow">
+                {p.fullName}
+                {p.amountDue !== null && <span className="muted small block">kwota indywidualna {money(p.amountDue)}</span>}
+              </span>
+              <span className="right small">
+                <span className="block">wpłacono {money(p.paid)}</span>
+                {p.remaining === 0
+                  ? <span className="block positive">opłacone</span>
+                  : <span className="block">do zapłaty <strong>{money(p.remaining)}</strong></span>}
+              </span>
+            </button>
+            {open === p.id && <ParticipantDetails trip={trip} participant={p} onTrip={onTrip} onDeleted={() => setOpen(null)} />}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function ParticipantDetails({ trip, participant: p, onTrip, onDeleted }: Props & { participant: Participant; onDeleted: () => void }) {
+  const [editing, setEditing] = useState(false)
+  const [amount, setAmount] = useState(amountText(p.remaining || null))
+  const [date, setDate] = useState(today())
+  const pay = useSubmit()
+  const del = useSubmit()
+
+  return (
+    <div className="details">
+      <h3>Wpłaty</h3>
+      {p.payments.length === 0 ? <p className="muted small">Brak wpłat.</p> : (
+        <ul className="payments">
+          {p.payments.map(x => (
+            <li key={x.id} className="row">
+              <span>{formatDate(x.paidOn)}</span>
+              <strong className="grow right">{money(x.amount)}</strong>
+              <button className="icon danger" aria-label={`Usuń wpłatę ${money(x.amount)} z ${formatDate(x.paidOn)}`} disabled={del.busy}
+                onClick={() => confirm(`Usunąć wpłatę ${money(x.amount)} z ${formatDate(x.paidOn)}?`) &&
+                  del.run(async () => onTrip(await api.deletePayment(trip.id, p.id, x.id)))}>×</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <FormError error={del.error} />
+
+      <form className="form" onSubmit={e => {
+        e.preventDefault()
+        pay.run(async () => {
+          const d = await api.addPayment(trip.id, p.id, { amount: readAmount('amount', amount, true)!, paidOn: date })
+          onTrip(d)
+          setAmount(amountText(d.participants.find(x => x.id === p.id)?.remaining || null))
+        })
+      }}>
+        <div className="grid2">
+          <Field label="Kwota wpłaty (zł)" error={pay.field('amount')}>
+            <input {...amountProps} value={amount} onChange={e => setAmount(e.target.value)} required />
+          </Field>
+          <Field label="Data" error={pay.field('paidOn')}>
+            <input type="date" value={date} onChange={e => setDate(e.target.value)} required />
+          </Field>
+        </div>
+        <FormError error={pay.error} />
+        <button className="primary wide" disabled={pay.busy}>{pay.busy ? 'Zapisywanie…' : 'Dodaj wpłatę'}</button>
+      </form>
+
+      {editing
+        ? <ParticipantForm trip={trip} participant={p} onTrip={onTrip} onClose={() => setEditing(false)} />
+        : (
+          <div className="actions">
+            <button type="button" className="danger" disabled={del.busy}
+              onClick={() => confirm(`Usunąć uczestnika ${p.fullName} razem z jego wpłatami?`) &&
+                del.run(async () => { onTrip(await api.deleteParticipant(trip.id, p.id)); onDeleted() })}>
+              Usuń uczestnika
+            </button>
+            <span className="grow" />
+            <button type="button" onClick={() => setEditing(true)}>Edytuj</button>
+          </div>
+        )}
+    </div>
+  )
+}
+
+function ParticipantForm(props: Props & { participant?: Participant; onClose: () => void }) {
+  const { trip, participant } = props
+  const [fullName, setFullName] = useState(participant?.fullName ?? '')
+  const [amountDue, setAmountDue] = useState(amountText(participant?.amountDue))
+  const s = useSubmit()
+
+  return (
+    <form className="card form" onSubmit={e => {
+      e.preventDefault()
+      s.run(async () => {
+        props.onTrip(await api.saveParticipant(trip.id, participant?.id,
+          { fullName, amountDue: readAmount('amountDue', amountDue, false) }))
+        props.onClose()
+      })
+    }}>
+      <h2>{participant ? 'Edycja uczestnika' : 'Nowy uczestnik'}</h2>
+      <Field label="Imię i nazwisko" error={s.field('fullName')}>
+        <input value={fullName} onChange={e => setFullName(e.target.value)} autoComplete="off" autoFocus required />
+      </Field>
+      <Field label="Kwota do zapłaty (zł)" error={s.field('amountDue')}
+        hint={`puste = cena wyjazdu (${money(trip.pricePerPerson)})`}>
+        <input {...amountProps} placeholder={amountText(trip.pricePerPerson)} value={amountDue} onChange={e => setAmountDue(e.target.value)} />
+      </Field>
+      <FormError error={s.error} />
+      <div className="actions">
+        <span className="grow" />
+        <button type="button" onClick={props.onClose}>Anuluj</button>
+        <button className="primary" disabled={s.busy}>{s.busy ? 'Zapisywanie…' : 'Zapisz'}</button>
+      </div>
+    </form>
+  )
+}
