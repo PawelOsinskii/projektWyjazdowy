@@ -34,6 +34,22 @@ public static class CostEndpoints
             return Results.Ok(await db.Details(t));
         });
 
+        // --- Do opłacenia: tekst do skopiowania i CSV dla Excela ---
+
+        app.MapGet("/api/trips/{tripId:guid}/to-pay/text", async (Guid tripId, Db db) =>
+            await db.LoadTrip(tripId) is { } t
+                ? Results.Ok(new MessageDto(CostSchedule.Text(t, db.Today)))
+                : Validation.NotFound("wyjazd"));
+
+        app.MapGet("/api/trips/{tripId:guid}/to-pay.csv", async (Guid tripId, Db db) =>
+        {
+            if (await db.LoadTrip(tripId) is not { } t) return Validation.NotFound("wyjazd");
+            var csv = CostSchedule.Csv(t, await db.CostCategories.AsNoTracking().ToListAsync(), db.Today);
+            var bytes = new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: true).GetPreamble()
+                .Concat(System.Text.Encoding.UTF8.GetBytes(csv)).ToArray();
+            return Results.File(bytes, "text/csv; charset=utf-8", $"do-oplacenia-{db.Today:yyyy-MM-dd}.csv");
+        });
+
         costs.MapDelete("/{costId:guid}", async (Guid tripId, Guid costId, Db db) =>
         {
             if (await db.LoadTrip(tripId) is not { } t) return Validation.NotFound("wyjazd");
@@ -91,6 +107,7 @@ public static class CostEndpoints
         if (n.Name?.Trim().Length > 200) v.Error("name", "Nazwa może mieć najwyżej 200 znaków.");
         var category = await db.CostCategories.FindAsync(n.CategoryId);
         if (category is null) v.Error("categoryId", "Wybierz rodzaj kosztu.");
+        if (n.AutoPay && n.DueDate is null) v.Error("dueDate", "Podaj dzień, w którym zostanie pobrana płatność automatyczna.");
         return (v, category);
     }
 
@@ -101,6 +118,8 @@ public static class CostEndpoints
         c.Amount = n.Amount;
         c.InEur = n.InEur;
         c.PerPerson = n.PerPerson;
+        c.DueDate = n.DueDate;
+        c.AutoPay = n.AutoPay;
     }
 
     static string Money(decimal v, bool inEur) =>

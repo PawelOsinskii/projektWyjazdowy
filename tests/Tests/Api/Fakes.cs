@@ -28,3 +28,10 @@ public class FakePlaceSearch : IPlaceSearch
                 ? [new("Hotel Alpenhof", "Dorfstraße 1, 5700 Zell am See, Austria", "Zell am See", 47.3239512, 12.7962501)]
                 : []);
 }
+
+/// <summary>Zegar z ustaloną datą (południe czasu lokalnego).</summary>
+public class FixedClock(DateOnly today) : TimeProvider
+{
+    public override DateTimeOffset GetUtcNow() =>
+        new DateTimeOffset(today.ToDateTime(new TimeOnly(12, 0)), TimeZoneInfo.Local.GetUtcOffset(today.ToDateTime(new TimeOnly(12, 0)))).ToUniversalTime();
+}

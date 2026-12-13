@@ -100,5 +100,5 @@ public static class TripEndpoints
     public static Task<Trip?> LoadTrip(this Db db, Guid id) => db.Trips.WithEverything().FirstOrDefaultAsync(t => t.Id == id);
 
     public static async Task<TripDetails> Details(this Db db, Trip t) =>
-        TripDetails.From(t, await db.CostCategories.AsNoTracking().ToListAsync());
+        TripDetails.From(t, await db.CostCategories.AsNoTracking().ToListAsync(), db.Today);
 }

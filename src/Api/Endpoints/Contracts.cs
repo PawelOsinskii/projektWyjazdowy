@@ -12,7 +12,8 @@ public record TripInput(string? Name, bool Organized, int PlannedPayers, int Org
     DateOnly? StartDate = null, DateOnly? EndDate = null, Guid? Id = null);
 
 /// <summary>Pusta nazwa = nazwa rodzaju.</summary>
-public record CostInput(Guid CategoryId, string? Name, decimal Amount, bool InEur, bool PerPerson, Guid? Id = null);
+public record CostInput(Guid CategoryId, string? Name, decimal Amount, bool InEur, bool PerPerson, Guid? Id = null,
+    DateOnly? DueDate = null, bool AutoPay = false);
 
 /// <summary>AmountDue = null – obowiązuje cena od osoby wyjazdu. FlightIds = null – loty bez zmian.</summary>
 public record ParticipantInput(string? FullName, decimal? AmountDue, Guid[]? FlightIds = null, Guid? Id = null);
@@ -48,9 +49,9 @@ public record TripDetails(Guid Id, string Name, bool Organized, int PlannedPayer
     IEnumerable<CostDto> Costs, IEnumerable<ParticipantDto> Participants,
     IEnumerable<FlightDto> Flights, IEnumerable<HotelDto> Hotels,
     DateOnly? StartDate, DateOnly? EndDate, DateOnly? SuggestedStart, DateOnly? SuggestedEnd,
-    IEnumerable<DateOnly> Days, IEnumerable<PlanItemDto> PlanItems)
+    IEnumerable<DateOnly> Days, IEnumerable<PlanItemDto> PlanItems, ToPayDto ToPay)
 {
-    public static TripDetails From(Trip t, IReadOnlyCollection<CostCategory> categories) => new(
+    public static TripDetails From(Trip t, IReadOnlyCollection<CostCategory> categories, DateOnly today) => new(
         t.Id, t.Name, t.Organized, t.PlannedPayers, t.Organizers, t.EurRate, t.PricePerPerson, t.TargetProfit,
         TripCalculator.Summarize(t),
         TripCalculator.SortedCosts(t, categories).Select(l =>
@@ -60,7 +61,8 @@ public record TripDetails(Guid Id, string Name, bool Organized, int PlannedPayer
                 l.Cost.Id, l.Cost.CategoryId, categories.FirstOrDefault(c => c.Id == l.Cost.CategoryId)?.Name ?? "",
                 l.Cost.Name, l.Cost.Amount, l.Cost.InEur, l.Cost.PerPerson, l.UnitPln, l.Multiplier, l.TotalPln,
                 b.Total, b.Paid, b.Remaining, b.PaidPln, b.RemainingPln,
-                l.Cost.Payments.OrderBy(x => x.PaidOn).Select(x => new PaymentDto(x.Id, x.Amount, x.PaidOn)));
+                l.Cost.Payments.OrderBy(x => x.PaidOn).Select(x => new PaymentDto(x.Id, x.Amount, x.PaidOn)),
+                l.Cost.DueDate, l.Cost.AutoPay, Camel(CostSchedule.State(l.Cost, t, today)));
         }),
         t.Participants.OrderBy(p => p.FullName, StringComparer.Create(new("pl-PL"), true)).Select(p =>
         {
@@ -77,12 +79,27 @@ public record TripDetails(Guid Id, string Name, bool Organized, int PlannedPayer
             h.Latitude, h.Longitude, h.MapsUrl, TripPlan.FullAddress(h), TripPlan.MapsLink(h))),
         t.StartDate, t.EndDate, Itinerary.SuggestedDates(t).Start, Itinerary.SuggestedDates(t).End,
         Itinerary.Days(t),
-        t.PlanItems.OrderBy(i => i.Date ?? DateOnly.MaxValue).ThenBy(i => i.Order).Select(PlanItemDto.From));
+        t.PlanItems.OrderBy(i => i.Date ?? DateOnly.MaxValue).ThenBy(i => i.Order).Select(PlanItemDto.From),
+        ToPayDto.From(CostSchedule.ToPay(t, today)));
+
+    static string Camel<T>(T e) where T : Enum { var s = e.ToString(); return char.ToLowerInvariant(s[0]) + s[1..]; }
+    internal static string CamelName<T>(T e) where T : Enum => Camel(e);
 }
+
+/// <summary>„Do opłacenia”: nieopłacone koszty w kolejności (grupy, terminy) i sumy w zł.</summary>
+public record ToPayDto(IEnumerable<ToPayItemDto> Items, decimal AutoPln, decimal ManualPln, decimal TotalPln)
+{
+    public static ToPayDto From(ToPayList l) => new(
+        l.Items.Select(i => new ToPayItemDto(i.Cost.Id, TripDetails.CamelName(i.Group), CostSchedule.GroupTitle(i.Group))),
+        l.AutoPln, l.ManualPln, l.TotalPln);
+}
+
+public record ToPayItemDto(Guid CostId, string Group, string GroupTitle);
 
 public record CostDto(Guid Id, Guid CategoryId, string CategoryName, string Name, decimal Amount, bool InEur,
     bool PerPerson, decimal UnitPln, int Multiplier, decimal TotalPln,
-    decimal Total, decimal Paid, decimal Remaining, decimal PaidPln, decimal RemainingPln, IEnumerable<PaymentDto> Payments);
+    decimal Total, decimal Paid, decimal Remaining, decimal PaidPln, decimal RemainingPln, IEnumerable<PaymentDto> Payments,
+    DateOnly? DueDate, bool AutoPay, string PayState);
 
 /// <summary>„Opłacone w całości” – wpłata na całą resztę w podanym dniu.</summary>
 public record PayRestInput(DateOnly? PaidOn, Guid? Id = null);

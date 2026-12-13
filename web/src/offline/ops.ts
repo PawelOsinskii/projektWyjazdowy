@@ -75,7 +75,7 @@ export function tripFromCreate(op: Op): TripDetails {
     id: op.targetId, name: b.name, organized: b.organized, plannedPayers: b.plannedPayers, organizers: b.organizers ?? 0,
     eurRate: b.eurRate ?? 4.3, pricePerPerson: b.pricePerPerson ?? 0, targetProfit: b.targetProfit ?? 0,
     summary: emptySummary, costs: [], participants: [], flights: [], hotels: [],
-    startDate: b.startDate ?? null, endDate: b.endDate ?? null, suggestedStart: null, suggestedEnd: null, days: [], planItems: [],
+    startDate: b.startDate ?? null, endDate: b.endDate ?? null, suggestedStart: null, suggestedEnd: null, days: [], planItems: [], toPay: { items: [], autoPln: 0, manualPln: 0, totalPln: 0 },
   }
 }
 
@@ -92,8 +92,9 @@ export function applyToTrip(d: TripDetails, op: Op, categories: Category[]): Tri
     case 'saveCost': {
       const categoryName = categories.find(c => c.id === b.categoryId)?.name ?? ''
       const make = (old?: Cost): Cost => ({
-        ...(old ?? { unitPln: 0, multiplier: 0, totalPln: 0, total: 0, paid: 0, remaining: 0, paidPln: 0, remainingPln: 0, payments: [] }), id: op.targetId, categoryId: b.categoryId, categoryName,
-        name: b.name?.trim() || categoryName, amount: b.amount, inEur: b.inEur, perPerson: b.perPerson, pending: true,
+        ...(old ?? { unitPln: 0, multiplier: 0, totalPln: 0, total: 0, paid: 0, remaining: 0, paidPln: 0, remainingPln: 0, payments: [], payState: 'noDate' as const }), id: op.targetId, categoryId: b.categoryId, categoryName,
+        name: b.name?.trim() || categoryName, amount: b.amount, inEur: b.inEur, perPerson: b.perPerson,
+        dueDate: b.dueDate ?? null, autoPay: !!b.autoPay, pending: true,
       })
       return { ...d, costs: upsert(d.costs, op.targetId, make) }
     }

@@ -101,6 +101,10 @@ export const api = {
 
   searchPlaces: (query: string) => online<Place[]>({ method: 'POST', url: '/api/places/search', body: { query } }),
 
+  /** Lista „do opłacenia” do skopiowania (tylko z internetem – terminy liczy serwer na dziś). */
+  toPayText: (tripId: string) => online<{ text: string }>({ method: 'GET', url: `/api/trips/${tripId}/to-pay/text` }),
+  toPayCsvUrl: (tripId: string) => `/api/trips/${tripId}/to-pay.csv`,
+
   message: async (tripId: string) => {
     try {
       const m = await engine.message(tripId)

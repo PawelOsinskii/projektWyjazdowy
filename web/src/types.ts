@@ -37,7 +37,22 @@ export type Cost = {
   paidPln: number
   remainingPln: number
   payments: Payment[]
+  /** Termin zapłaty reszty (przy płatności automatycznej – dzień pobrania z karty). */
+  dueDate: string | null
+  autoPay: boolean
+  /** Stan względem terminu (wylicza serwer). */
+  payState: PayState
   pending?: boolean
+}
+
+export type PayState = 'paid' | 'awaitingConfirmation' | 'overdue' | 'autoScheduled' | 'due' | 'noDate'
+
+/** „Do opłacenia”: nieopłacone koszty w kolejności (grupy, terminy) i sumy w zł – liczy serwer. */
+export type ToPay = {
+  items: { costId: string; group: 'attention' | 'soon' | 'later' | 'noDate'; groupTitle: string }[]
+  autoPln: number
+  manualPln: number
+  totalPln: number
 }
 
 export type Payment = { id: string; amount: number; paidOn: string; pending?: boolean }
@@ -133,6 +148,7 @@ export type TripDetails = {
   /** Dni planu (wylicza serwer). */
   days: string[]
   planItems: PlanItem[]
+  toPay: ToPay
   /** Liczba zmian w kolejce – podsumowanie jest wtedy nieaktualne. */
   pendingChanges?: number
   /** Kiedy pobrano dane z serwera. */
@@ -153,4 +169,7 @@ export type TripInput = {
   endDate?: string | null
 }
 
-export type CostInput = { categoryId: string; name: string; amount: number; inEur: boolean; perPerson: boolean }
+export type CostInput = {
+  categoryId: string; name: string; amount: number; inEur: boolean; perPerson: boolean
+  dueDate: string | null; autoPay: boolean
+}

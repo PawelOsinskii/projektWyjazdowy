@@ -1,8 +1,10 @@
-import { useState } from 'react'
-import { api } from './api'
-import { amountText, formatDate, money, rate, today } from './format'
+import { useState, type ReactNode } from 'react'
+import { api, ApiError } from './api'
+import { amountText, copyText, dateValue, formatDate, money, rate, today } from './format'
 import type { Category, Cost, TripDetails } from './types'
 import { Field, FormError, readAmount, Segmented, amountProps, useSubmit } from './ui'
+
+const VIEW_KEY = 'wyjazdy.costsView'
 
 type Props = {
   trip: TripDetails
@@ -14,6 +16,8 @@ type Props = {
 export function Costs(props: Props) {
   const { trip } = props
   const [editing, setEditing] = useState<string | null>(null) // id kosztu albo 'new'
+  const [view, setViewState] = useState<'all' | 'toPay'>(() => sessionStorage.getItem(VIEW_KEY) === 'toPay' ? 'toPay' : 'all')
+  const setView = (v: 'all' | 'toPay') => { sessionStorage.setItem(VIEW_KEY, v); setViewState(v); setEditing(null) }
 
   // Koszty przychodzą z API już posortowane po rodzaju – tu tylko grupujemy kolejne pozycje do wyświetlenia.
   const groups: { name: string; costs: Cost[] }[] = []
@@ -30,8 +34,28 @@ export function Costs(props: Props) {
     </>
   )
 
+  // remaining – w widoku „Do opłacenia” po prawej kwota, która została (w zł).
+  const row = (c: Cost, remaining = false) => editing === c.id ? form(c) : (
+    <button className="card item row" onClick={() => setEditing(c.id)} aria-label={`Edytuj: ${c.name}`}>
+      <span className="grow">
+        {c.name}
+        <span className="muted small block">{c.pending ? <span className="pending-tag">czeka na wysłanie</span> : costDetail(c)}</span>
+        {!c.pending && <PaidStatus cost={c} />}
+      </span>
+      <strong className="nowrap">{c.pending ? money(c.amount, c.inEur) : money(remaining ? c.remainingPln : c.totalPln)}</strong>
+    </button>
+  )
+
   return (
     <section>
+      {trip.costs.length > 0 && (
+        <Segmented label="Pokaż" value={view} onChange={setView}
+          options={[['all', `Wszystkie (${trip.costs.length})`], ['toPay', `Do opłacenia (${trip.toPay.items.length})`]]} />
+      )}
+
+      {view === 'toPay' && trip.costs.length > 0
+        ? <ToPayView trip={trip} row={row} onTrip={props.onTrip} />
+        : <>
       {editing === 'new' ? form() : (
         <button className="primary wide" onClick={() => setEditing('new')}>+ Dodaj koszt</button>
       )}
@@ -44,20 +68,7 @@ export function Costs(props: Props) {
         <div key={g.name} className="group">
           <h3>{g.name}</h3>
           <ul className="list">
-            {g.costs.map(c => (
-              <li key={c.id}>
-                {editing === c.id ? form(c) : (
-                  <button className="card item row" onClick={() => setEditing(c.id)} aria-label={`Edytuj: ${c.name}`}>
-                    <span className="grow">
-                      {c.name}
-                      <span className="muted small block">{c.pending ? <span className="pending-tag">czeka na wysłanie</span> : costDetail(c)}</span>
-                      {!c.pending && <PaidStatus cost={c} />}
-                    </span>
-                    <strong className="nowrap">{c.pending ? money(c.amount, c.inEur) : money(c.totalPln)}</strong>
-                  </button>
-                )}
-              </li>
-            ))}
+            {g.costs.map(c => <li key={c.id}>{row(c)}</li>)}
           </ul>
         </div>
       ))}
@@ -69,26 +80,103 @@ export function Costs(props: Props) {
           <p className="row small"><span className="muted">Zostało do zapłaty</span><strong>{money(trip.summary.costsToPay)}</strong></p>
         </>
       )}
+      </>}
       <p className="muted small">Kurs euro: 1 € = {rate(trip.eurRate)} zł (zmienisz w Ustawieniach)</p>
     </section>
   )
 }
 
-/** Stan opłacenia na liście kosztów. */
+/** Stan opłacenia na liście kosztów, z terminem (stan względem dzisiejszej daty liczy serwer). */
 function PaidStatus({ cost: c }: { cost: Cost }) {
-  if (c.remaining === 0) return <span className="paid-tag full block">opłacone ✓</span>
-  if (c.paid === 0) return <span className="paid-tag none block">nieopłacone</span>
+  if (c.payState === 'paid') return <span className="paid-tag full block">opłacone ✓</span>
+  const due = c.dueDate ? shortDate(c.dueDate) : ''
+  const when = {
+    awaitingConfirmation: ` · karta miała pobrać ${due} – potwierdź`,
+    overdue: ` · po terminie (do ${due})`,
+    autoScheduled: ` · karta pobierze ${due}`,
+    due: ` · zapłać do ${due}`,
+    noDate: '',
+  }[c.payState]
+  const late = c.payState === 'overdue' || c.payState === 'awaitingConfirmation'
   return (
-    <span className="paid-tag part block">
-      zostało {money(c.remaining, c.inEur)}{c.inEur && ` (${money(c.remainingPln)})`}
+    <span className={`paid-tag block ${late ? 'late' : c.paid === 0 ? 'none' : 'part'}`}>
+      {c.paid === 0 ? 'nieopłacone' : <>zostało {money(c.remaining, c.inEur)}{c.inEur && ` (${money(c.remainingPln)})`}</>}
+      {when}
     </span>
+  )
+}
+
+const shortDate = (iso: string) => formatDate(iso).replace(/\.\d{4}$/, '')
+
+/** Nieopłacone koszty wg terminu: wymagające uwagi, najbliższe 30 dni, później, bez terminu; sumy i eksport. */
+function ToPayView({ trip, row, onTrip }: { trip: TripDetails; row: (c: Cost, remaining?: boolean) => ReactNode; onTrip: (t: TripDetails) => void }) {
+  const confirmPay = useSubmit()
+  const copy = useSubmit()
+  const [copied, setCopied] = useState(false)
+  const { toPay } = trip
+  const groups: { title: string; costs: Cost[] }[] = []
+  for (const i of toPay.items) {
+    const c = trip.costs.find(x => x.id === i.costId)
+    if (!c) continue
+    const last = groups.at(-1)
+    if (last && last.title === i.groupTitle) last.costs.push(c)
+    else groups.push({ title: i.groupTitle, costs: [c] })
+  }
+
+  return (
+    <>
+      {!!trip.pendingChanges && (
+        <p className="pending-note">Lista przeliczy się po wysłaniu zmian ({trip.pendingChanges}).</p>
+      )}
+      {toPay.items.length === 0 && <p className="empty">Wszystko opłacone ✓</p>}
+
+      {groups.map(g => (
+        <div key={g.title} className="group">
+          <h3>{g.title}</h3>
+          <ul className="list">
+            {g.costs.map(c => (
+              <li key={c.id}>
+                {row(c, true)}
+                {c.payState === 'awaitingConfirmation' && c.dueDate && (
+                  <button className="primary wide confirm-pay" disabled={confirmPay.busy}
+                    onClick={() => confirmPay.run(async () => onTrip(await api.payCostRest(trip.id, c.id, c.dueDate!)))}>
+                    Opłatę pobrano ({shortDate(c.dueDate)})
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+      <FormError error={confirmPay.error} />
+
+      {toPay.items.length > 0 && (
+        <>
+          <p className="row small"><span className="muted">Pobierze się automatycznie</span><span>{money(toPay.autoPln)}</span></p>
+          <p className="row small"><span className="muted">Do zapłacenia ręcznie</span><span>{money(toPay.manualPln)}</span></p>
+          <p className="total row"><span>Razem do opłacenia</span><strong>{money(toPay.totalPln)}</strong></p>
+          <div className="actions">
+            <button disabled={copy.busy} onClick={() => copy.run(async () => {
+              let text: string
+              try { text = (await api.toPayText(trip.id)).text }
+              catch (e) { throw e instanceof ApiError && e.message.startsWith('Brak internetu') ? new ApiError('Kopiowanie listy wymaga internetu.') : e }
+              try { await copyText(text); setCopied(true) }
+              catch { throw new ApiError('Nie udało się skopiować listy.') }
+            })}>{copied ? 'Skopiowano ✓' : 'Kopiuj listę'}</button>
+            <a className="button" href={api.toPayCsvUrl(trip.id)} download>Pobierz CSV (Excel)</a>
+          </div>
+          <FormError error={copy.error} />
+        </>
+      )}
+    </>
   )
 }
 
 /** Wpłaty na koszt: kilka wpłat (np. zaliczka i dopłata) albo „opłacone w całości” w podanym dniu. */
 function CostPayments({ trip, cost: c, onTrip }: { trip: TripDetails; cost: Cost; onTrip: (t: TripDetails) => void }) {
   const [amount, setAmount] = useState('')
-  const [date, setDate] = useState(today())
+  // Płatność automatyczna po terminie: domyślnie dzień pobrania z karty.
+  const [date, setDate] = useState(c.autoPay && c.dueDate && c.dueDate <= today() ? c.dueDate : today())
   const pay = useSubmit()
   const del = useSubmit()
   const cur = (v: number) => money(v, c.inEur)
@@ -168,6 +256,8 @@ function CostForm(props: Props & { cost?: Cost; onClose: () => void }) {
   const [amount, setAmount] = useState(amountText(cost?.amount))
   const [inEur, setInEur] = useState(cost?.inEur ?? false)
   const [perPerson, setPerPerson] = useState(cost?.perPerson ?? false)
+  const [dueDate, setDueDate] = useState(cost?.dueDate ?? '')
+  const [autoPay, setAutoPay] = useState(cost?.autoPay ?? false)
   const s = useSubmit()
   const cat = useSubmit()
 
@@ -188,6 +278,7 @@ function CostForm(props: Props & { cost?: Cost; onClose: () => void }) {
         s.run(async () => {
           props.onTrip(await api.saveCost(trip.id, cost?.id, {
             categoryId, name, amount: readAmount('amount', amount, true)!, inEur, perPerson,
+            dueDate: dateValue(dueDate), autoPay,
           }))
           props.onClose()
         })
@@ -226,6 +317,15 @@ function CostForm(props: Props & { cost?: Cost; onClose: () => void }) {
 
       <Segmented label="Liczony" value={perPerson} onChange={setPerPerson}
         options={[[false, 'Za grupę'], [true, `Za osobę (×${trip.summary.people})`]]} />
+
+      <Field label={autoPay ? 'Dzień pobrania z karty' : 'Termin płatności (opcjonalnie)'} error={s.field('dueDate')}
+        hint={autoPay ? 'karta pobierze resztę – po tym dniu potwierdzisz „Opłatę pobrano”' : undefined}>
+        <input type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} required={autoPay} />
+      </Field>
+      <label className="check">
+        <input type="checkbox" checked={autoPay} onChange={e => setAutoPay(e.target.checked)} />
+        Płatność automatyczna (np. karta przypisana do rezerwacji)
+      </label>
 
       <FormError error={s.error} />
       <div className="actions">

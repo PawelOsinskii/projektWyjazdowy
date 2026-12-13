@@ -159,4 +159,6 @@ a.button { display: inline-flex; align-items: center; min-height: var(--tap); pa
 .paid-tag.full { color: var(--positive); }
 .paid-tag.part { color: #9a6700; }
 .paid-tag.none { color: var(--muted); font-weight: 400; }
+.paid-tag.late { color: var(--negative); }
+.confirm-pay { margin-top: 0.35rem; }
 @media (prefers-color-scheme: dark) { .paid-tag.part { color: #e3b341; } }

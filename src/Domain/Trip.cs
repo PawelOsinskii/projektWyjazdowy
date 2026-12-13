@@ -37,6 +37,10 @@ public class Cost
     public bool PerPerson { get; set; }
     /// <summary>Wpłaty na ten koszt (np. zaliczka i dopłata) – w walucie kosztu.</summary>
     public List<CostPayment> Payments { get; set; } = [];
+    /// <summary>Termin zapłaty pozostałej kwoty (przy płatności automatycznej – dzień, w którym karta pobierze resztę).</summary>
+    public DateOnly? DueDate { get; set; }
+    /// <summary>Płatność automatyczna (np. karta przypisana do rezerwacji) – pobierze resztę w dniu <see cref="DueDate"/>.</summary>
+    public bool AutoPay { get; set; }
 }
 
 /// <summary>Wpłata na koszt (hotel, przewoźnik…) w walucie kosztu.</summary>

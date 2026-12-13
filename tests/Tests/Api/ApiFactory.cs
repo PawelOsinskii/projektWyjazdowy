@@ -17,6 +17,8 @@ namespace Tests.Api;
 /// </summary>
 public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
+    public static readonly DateOnly Today = new(2027, 1, 10);
+
     public static readonly string ConnectionString =
         Environment.GetEnvironmentVariable("WYJAZDY_TEST_DB")
         ?? "Host=localhost;Database=wyjazdy_tests;Username=postgres;Password=dev";
@@ -29,6 +31,8 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         {
             s.AddSingleton<IFlightLookup, FakeFlightLookup>();
             s.AddSingleton<IPlaceSearch, FakePlaceSearch>();
+            // Stała „dzisiejsza” data – terminy płatności nie zależą od dnia uruchomienia testów.
+            s.AddSingleton<TimeProvider>(new FixedClock(Today));
         });
     }
 

@@ -38,6 +38,10 @@ Używana na komputerze i w przeglądarce telefonu, często w podróży przy sła
 - Koszt może mieć kilka wpłat (kwota w walucie kosztu, data). Zostało do zapłaty = max(0, kwota kosztu × osoby (przy „za osobę”) − suma wpłat).
   „Opłacone w całości” = wpłata na całą resztę z podaną datą. W zł: opłacone = wpłaty po kursie wyjazdu; podsumowanie pokazuje
   koszty opłacone i do opłacenia (oba rodzaje wyjazdu).
+- Koszt może mieć termin płatności i znacznik „płatność automatyczna” (np. karta w Bookingu; wtedy termin wymagany).
+  Stan liczy Domain względem dzisiejszej daty: płatność automatyczna po terminie NIE jest oznaczana sama jako opłacona –
+  czeka na „Opłatę pobrano” (= opłacone w całości z dniem pobrania); ręczna po terminie = zaległa.
+  „Do opłacenia”: wymaga uwagi → najbliższe 30 dni → później → bez terminu; sumy: pobierze się automatycznie / do zapłacenia ręcznie.
 
 ## Funkcje (wzór: prototyp HTML)
 1. Lista wyjazdów, dodawanie z wyborem rodzaju, usuwanie z potwierdzeniem.
@@ -73,5 +77,5 @@ Używana na komputerze i w przeglądarce telefonu, często w podróży przy sła
 8. Logowanie i zespoły (każdy użytkownik zespołu ma pełne prawa) – dopiero przed wystawieniem na serwer.
 
 ## Później
-Kurs euro z API NBP, automatyczne układanie atrakcji w dni (wg odległości), pogoda, godziny otwarcia,
+Kurs euro z API NBP, dodawanie do kalendarza (.ics) terminów płatności i punktów planu, automatyczne układanie atrakcji w dni (wg odległości), pogoda, godziny otwarcia,
 PDF generowany na serwerze, eksport do Google My Maps (KML).

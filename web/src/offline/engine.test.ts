@@ -10,7 +10,7 @@ const summary = { payers: 8, people: 10, totalCost: 100, costPerPayer: 12.5, exp
 const trip = (patch: Partial<TripDetails> = {}): TripDetails => ({
   id: 't1', name: 'Narty', organized: true, plannedPayers: 8, organizers: 2, eurRate: 4.3, pricePerPerson: 700,
   targetProfit: 0, summary, costs: [], participants: [], flights: [], hotels: [],
-  startDate: null, endDate: null, suggestedStart: null, suggestedEnd: null, days: [], planItems: [], ...patch,
+  startDate: null, endDate: null, suggestedStart: null, suggestedEnd: null, days: [], planItems: [], toPay: { items: [], autoPln: 0, manualPln: 0, totalPln: 0 }, ...patch,
 })
 
 const categories = [{ id: 'c-loty', name: 'Loty', builtIn: true, inUse: false }]
@@ -49,7 +49,8 @@ describe('SyncEngine', () => {
   it('online: wysyła od razu i zapisuje odpowiedź serwera', async () => {
     const fromServer = trip({ costs: [{ id: 'k1', categoryId: 'c-loty', categoryName: 'Loty', name: 'Lot', amount: 100,
       inEur: true, perPerson: false, unitPln: 430, multiplier: 1, totalPln: 430,
-      total: 100, paid: 0, remaining: 100, paidPln: 0, remainingPln: 430, payments: [] }] })
+      total: 100, paid: 0, remaining: 100, paidPln: 0, remainingPln: 430, payments: [],
+      dueDate: null, autoPay: false, payState: 'noDate' }] })
     net.respond = () => ({ kind: 'ok', status: 200, data: fromServer })
 
     await engine.mutate(cost('Lot', undefined))
@@ -219,7 +220,7 @@ describe('podgląd planu offline', () => {
 describe('podgląd wpłat na koszt offline', () => {
   const cost = { id: 'k1', categoryId: 'c', categoryName: 'Nocleg', name: 'Hotel', amount: 1362, inEur: true, perPerson: false,
     unitPln: 5788.5, multiplier: 1, totalPln: 5788.5, total: 1362, paid: 408.6, remaining: 953.4, paidPln: 1736.55, remainingPln: 4051.95,
-    payments: [{ id: 'p1', amount: 408.6, paidOn: '2026-12-01' }] }
+    payments: [{ id: 'p1', amount: 408.6, paidOn: '2026-12-01' }], dueDate: '2027-01-15', autoPay: true, payState: 'autoScheduled' as const }
   const op = (kind: Op['kind'], targetId: string, body?: unknown): Op =>
     ({ kind, tripId: 't1', targetId, parentId: 'k1', body, label: '', createdAt: '', status: 'pending' })
 
@@ -227,6 +228,12 @@ describe('podgląd wpłat na koszt offline', () => {
     const r = applyToTrip(trip({ costs: [cost] }), op('payCostRest', 'p2', { paidOn: '2027-01-20' }), [])
     expect(r.costs[0].payments.at(-1)).toEqual({ id: 'p2', amount: 953.4, paidOn: '2027-01-20', pending: true })
     expect(r.costs[0].pending).toBe(true)
+  })
+
+  it('edycja offline zachowuje termin i płatność automatyczną', () => {
+    const r = applyToTrip(trip({ costs: [cost] }), { ...op('saveCost', 'k1', { categoryId: 'c', name: 'Hotel', amount: 1362, inEur: true,
+      perPerson: false, dueDate: '2027-02-15', autoPay: true }), parentId: undefined }, [])
+    expect(r.costs[0]).toMatchObject({ dueDate: '2027-02-15', autoPay: true, pending: true, payments: cost.payments })
   })
 
   it('usunięcie wpłaty znika z podglądu', () => {

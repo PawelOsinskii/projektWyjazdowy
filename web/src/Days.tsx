@@ -176,7 +176,7 @@ function ItemForm(props: Props & { item?: PlanItem; date?: string | null; onClos
         let d = await api.savePlanItem(trip.id, item?.id, { ...f, link: f.link?.trim() || null })
         if (amount !== null) {
           const category = props.categories.find(c => c.name === costCategoryFor[f.kind]) ?? props.categories.find(c => c.name === 'Inne')
-          d = await api.saveCost(trip.id, undefined, { categoryId: category!.id, name: f.title.trim(), amount, inEur, perPerson })
+          d = await api.saveCost(trip.id, undefined, { categoryId: category!.id, name: f.title.trim(), amount, inEur, perPerson, dueDate: null, autoPay: false })
         }
         props.onTrip(d)
         props.onClose()
