@@ -5,9 +5,10 @@ $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 
 function Stop-OnError($what) {
-    if ($LASTEXITCODE -ne 0) {
+    $code = $LASTEXITCODE
+    if ($code -ne 0) {
         docker compose exec -T db rm -f /tmp/wyjazdy.dump | Out-Null
-        Write-Host "BLAD: $what (kod $LASTEXITCODE). Nic nie zostalo zmienione w chmurze albo zmiana jest niepelna - uruchom skrypt ponownie." -ForegroundColor Red
+        Write-Host "BLAD: $what (kod $code). Nic nie zostalo zmienione w chmurze albo zmiana jest niepelna - uruchom skrypt ponownie." -ForegroundColor Red
         exit 1
     }
 }
@@ -34,6 +35,7 @@ Stop-OnError 'wgrywanie do Neon (sprawdz adres i polaczenie z internetem)'
 docker compose exec -T db rm -f /tmp/wyjazdy.dump | Out-Null
 
 Write-Host 'Sprawdzenie w chmurze...'
-docker compose exec -T db psql $target -tAc 'SELECT ''wyjazdy: '' || count(*) FROM "Trips" UNION ALL SELECT ''osoby: '' || count(*) FROM "People" UNION ALL SELECT ''konta organizatora: '' || count(*) FROM "Accounts";'
+# Zapytanie przez stdin: PowerShell 5.1 gubi cudzyslowy w argumentach programow.
+'SELECT ''wyjazdy: '' || count(*) FROM "Trips" UNION ALL SELECT ''osoby: '' || count(*) FROM "People" UNION ALL SELECT ''konta organizatora: '' || count(*) FROM "Accounts";' | docker compose exec -T db psql $target -tA
 Stop-OnError 'sprawdzenie danych w chmurze'
 Write-Host 'Gotowe.' -ForegroundColor Green
