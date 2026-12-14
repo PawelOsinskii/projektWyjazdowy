@@ -33,6 +33,7 @@ builder.Services.AddHttpClient<IPlaceSearch, GeoapifyPlaceSearch>(c => c.Timeout
 builder.Services.AddHttpClient<IMapTiles, GeoapifyMapTiles>(c => c.Timeout = TimeSpan.FromSeconds(15));
 builder.Services.AddHttpClient<INbpRates, NbpRates>(c => c.Timeout = TimeSpan.FromSeconds(10));
 builder.Services.AddHttpClient<IWikipedia, WikipediaClient>(c => c.Timeout = TimeSpan.FromSeconds(8));
+builder.Services.AddHttpClient<IWeather, OpenMeteoWeather>(c => c.Timeout = TimeSpan.FromSeconds(10));
 
 // Logowanie organizatora: ciasteczko (90 dni, przedłużane), bez logowania tylko panel uczestnika, mapa i /api/auth.
 builder.Services.AddDataProtection().PersistKeysToDbContext<Db>().SetApplicationName("wyjazdy");
@@ -128,6 +129,7 @@ app.MapPanelEndpoints();
 app.MapCheckInEndpoints();
 app.MapGuestEndpoints();
 app.MapNearbyEndpoints();
+app.MapWeatherEndpoints();
 app.MapMapEndpoints();
 app.MapFallbackToFile("{*path:regex(^(?!api/).*$)}", "index.html").AllowAnonymous();
 

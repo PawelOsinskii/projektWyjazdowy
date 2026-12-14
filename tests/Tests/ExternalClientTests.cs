@@ -183,4 +183,18 @@ public class NbpParseTests
         using var bad = System.Text.Json.JsonDocument.Parse("""{ "extract": "x", "thumbnail": { "source": "https://evil.example/x.jpg" } }""");
         Assert.Null(WikipediaClient.ParseSummary(bad.RootElement, a)!.ImageUrl);
     }
+
+    [Fact]
+    public void Open_meteo_parsing()
+    {
+        using var doc = JsonDocument.Parse("""
+            { "daily": { "time": ["2027-06-16", "2027-06-17"], "weather_code": [0, 61], "temperature_2m_max": [30.1, null],
+              "temperature_2m_min": [18.4, 15], "precipitation_probability_max": [5, 70] } }
+            """);
+        var d = OpenMeteoWeather.Parse(doc.RootElement);
+        Assert.Equal(new Domain.DailyWeather(new(2027, 6, 16), 30.1, 18.4, null, 0, 5), d[0]);
+        Assert.Equal(new Domain.DailyWeather(new(2027, 6, 17), null, 15, null, 61, 70), d[1]);
+        using var empty = JsonDocument.Parse("{}");
+        Assert.Empty(OpenMeteoWeather.Parse(empty.RootElement));
+    }
 }

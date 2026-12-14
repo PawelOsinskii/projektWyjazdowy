@@ -99,3 +99,23 @@ public class FakeNbpRates : INbpRates
         };
     }
 }
+
+/// <summary>Pogoda bez internetu: archiwum – 2 lata po 2 dni, prognoza – słońce, licznik zapytań.</summary>
+public class FakeWeather : global::Api.External.IWeather
+{
+    public int Calls;
+    public Task<IReadOnlyList<Domain.DailyWeather>?> Archive(double lat, double lon, DateOnly from, DateOnly to, CancellationToken ct = default)
+    {
+        Calls++;
+        var y = to.Year;
+        IReadOnlyList<Domain.DailyWeather> days = [new(new(y, to.Month, to.Day), 30, 18, 0), new(new(y - 1, to.Month, to.Day), 26, 14, 3)];
+        return Task.FromResult<IReadOnlyList<Domain.DailyWeather>?>(days);
+    }
+
+    public Task<IReadOnlyList<Domain.DailyWeather>?> Forecast(double lat, double lon, DateOnly from, DateOnly to, CancellationToken ct = default)
+    {
+        Calls++;
+        IReadOnlyList<Domain.DailyWeather> days = [new(from, 24.4, 12.6, null, 0, 10)];
+        return Task.FromResult<IReadOnlyList<Domain.DailyWeather>?>(days);
+    }
+}

@@ -454,3 +454,9 @@ a.trip-card:hover { transform: translateY(-2px); box-shadow: 0 6px 22px rgb(15 2
 .calendar-card { display: grid; gap: 0.5rem; }
 .calendar-card h2 { margin: 0; }
 .calendar-card p { margin: 0; }
+
+.weather-card { display: grid; gap: 0.5rem; margin-bottom: 0.75rem; }
+.weather-card h3, .weather-card p { margin: 0; }
+.weather-days { list-style: none; margin: 0; padding: 0; display: flex; gap: 0.4rem; overflow-x: auto; }
+.weather-days li { display: grid; justify-items: center; gap: 0.1rem; min-width: 4.4rem; padding: 0.4rem; border-radius: 10px; background: var(--badge); }
+.weather-icon { font-size: 1.5rem; line-height: 1.2; }

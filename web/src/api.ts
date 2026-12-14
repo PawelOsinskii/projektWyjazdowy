@@ -3,7 +3,7 @@ import { fetchHttp, LazyStore } from './offline/http'
 import { problem } from './offline/problem'
 import type { Request } from './offline/ops'
 import { uuid } from './offline/uuid'
-import type { Category, CostInput, FlightFields, HotelFields, Place, PlanItemFields, TripDetails, TripInput, NearbySetup, NearbyResult, ImportDone, ImportPreview, Insurance, BookingInput, Person, PersonInput, PersonSecret, Panel, Organizer, MessageItem, PricePreview, GuestPage, GuestInfoInput, TripImport, ImportChoice, ImportRef, WikiSummary } from './types'
+import type { Category, CostInput, FlightFields, HotelFields, Place, PlanItemFields, TripDetails, TripInput, NearbySetup, NearbyResult, ImportDone, ImportPreview, Insurance, BookingInput, Person, PersonInput, PersonSecret, Panel, Organizer, MessageItem, PricePreview, GuestPage, GuestInfoInput, TripImport, ImportChoice, ImportRef, WikiSummary, WeatherInfo } from './types'
 
 /** Błąd do pokazania użytkownikowi: komunikat ogólny + błędy przy konkretnych polach. */
 export class ApiError extends Error {
@@ -315,6 +315,9 @@ export const api = {
   /** Lista „do opłacenia” do skopiowania (tylko z internetem – terminy liczy serwer na dziś). */
   toPayText: (tripId: string) => online<{ text: string }>({ method: 'GET', url: `/api/trips/${tripId}/to-pay/text` }),
   toPayCsvUrl: (tripId: string) => `/api/trips/${tripId}/to-pay.csv`,
+  tripWeather: (tripId: string) => online<WeatherInfo>({ method: 'GET', url: `/api/trips/${tripId}/weather` }, 'Pogoda wymaga internetu.'),
+  panelWeather: (token: string, tripId: string) =>
+    online<WeatherInfo>({ method: 'GET', url: `/api/panel/${encodeURIComponent(token)}/trips/${tripId}/weather` }, 'Pogoda wymaga internetu.'),
   tripCalendarUrl: (tripId: string) => `/api/trips/${tripId}/calendar.ics`,
   panelCalendarUrl: (token: string) => `/api/panel/${encodeURIComponent(token)}/calendar.ics`,
 

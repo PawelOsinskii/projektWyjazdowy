@@ -1,6 +1,7 @@
 import { lazy, Suspense, useState } from 'react'
 import { CheckInChecklist } from './CheckIns'
 import { api, ApiError } from './api'
+import { WeatherCard } from './Weather'
 import { amountText, copyText, dateValue, formatDate, money, timeText, timeValue } from './format'
 import { ClaudePlan } from './ClaudePlan'
 import { ClaudeImport } from './ClaudeImport'
@@ -41,6 +42,7 @@ export function Plan({ trip, categories, onTrip }: Props & { categories: Categor
           ? <ClaudePlan trip={trip} onTrip={onTrip} onShowMap={() => setSection('map')} onClose={() => setClaude(false)} />
           : <button className="wide" onClick={() => setClaude(true)}>🤖 Plan od Claude (prompt i import)</button>}
       </div>
+      {section === 'days' && <WeatherCard tripId={trip.id} />}
       {section === 'days' && <Days trip={trip} categories={categories} onTrip={onTrip} view={view} onView={setView} />}
       {section === 'map' && <Suspense fallback={<p className="muted small">Wczytywanie mapy…</p>}><MapView trip={trip} day={view} onDay={setView} /></Suspense>}
     </>

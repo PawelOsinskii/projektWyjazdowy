@@ -1,5 +1,6 @@
 import { createContext, lazy, Suspense, useContext, useEffect, useState } from 'react'
 import { api } from './api'
+import { WeatherCard } from './Weather'
 import { copyText, formatDate, money, timeText } from './format'
 import { GuestTripCard } from './GuestView'
 import { Scene } from './Scene'
@@ -97,6 +98,7 @@ function Home({ panel, token, offline, home }: { panel: Panel; token: string; of
 
 /** Jeden wyjazd: karta z wylotem i „bądź na lotnisku”, zakładki, powrót na stronę główną. */
 function TripPage({ trip, home, nearest }: { trip: PanelTrip; home: string; nearest: boolean }) {
+  const ctx = useContext(PanelCtx)
   const [tab, setTab] = useState<Tab>((sessionStorage.getItem('wyjazdy.panel.tab') as Tab) || 'flights')
   const current = tabs.some(([k]) => k === tab) ? tab : 'flights'
   useEffect(() => { document.title = trip.name }, [trip.name])
@@ -114,7 +116,7 @@ function TripPage({ trip, home, nearest }: { trip: PanelTrip; home: string; near
     </nav>
     {current === 'flights' && <FlightsSection trip={trip} />}
     {current === 'hotels' && <HotelsSection trip={trip} />}
-    {current === 'plan' && <PlanSection trip={trip} />}
+    {current === 'plan' && <><WeatherCard tripId={trip.id} token={ctx.token} /><PlanSection trip={trip} /></>}
     {current === 'info' && <InfoSection trip={trip} />}
   </>
 }

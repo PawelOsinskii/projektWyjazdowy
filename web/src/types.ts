@@ -185,6 +185,10 @@ export type Place = { name: string; address: string; city: string; latitude: num
 
 export type NearbyOrigin = { label: string; latitude: number; longitude: number; source: 'hotel' | 'plan' }
 export type NearbySetup = { origins: NearbyOrigin[]; kinds: { key: string; label: string }[]; radiusesKm: number[] }
+export type ForecastDay = { date: string; day: string; icon: string; text: string; max: number | null; min: number | null; rainChance: number | null }
+export type WeatherPlace = { name: string; from: string; to: string; mode: 'forecast' | 'climate' | 'none'; climateText: string | null; days: ForecastDay[] }
+export type WeatherInfo = { places: WeatherPlace[] }
+
 export type WikiSummary = { title: string; extract: string; imageUrl: string | null; url: string }
 
 export type NearbyResult = {

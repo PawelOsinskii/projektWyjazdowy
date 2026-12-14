@@ -123,4 +123,29 @@ public class PanelApiTests(ApiFactory api)
         Assert.Equal(HttpStatusCode.NotFound, (await anon.GetAsync("/api/panel/xxxxxxxxxxxxxxxxxxxxxxxxxxxx/calendar.ics")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await anon.GetAsync($"/api/trips/{t.Id}/calendar.ics")).StatusCode);
     }
+
+    [Fact]
+    public async Task Weather_climate_for_far_trip_forecast_for_near_and_panel_only_own_trips()
+    {
+        var far = await c.CreateTrip(price: 0);
+        await c.PostAsJsonAsync($"/api/trips/{far.Id}/hotels", new HotelInput("Nobel", "Višegradska 23", "Belgrad", new(2027, 6, 16), new(2027, 6, 17), 44.8, 20.46, null)).Ok<TripDetails>();
+        var w = await c.GetFromJsonAsync<WeatherDto>($"/api/trips/{far.Id}/weather");
+        var p = Assert.Single(w!.Places);
+        Assert.Equal(("Belgrad", "climate"), (p.Name, p.Mode));
+        Assert.Contains("w dzień ok. 28°C", p.ClimateText);
+
+        var near = await c.CreateTrip(price: 0);   // „dziś” w testach: 10.01.2027
+        await c.PostAsJsonAsync($"/api/trips/{near.Id}/hotels", new HotelInput("Hotel", "", "Werona", new(2027, 1, 12), new(2027, 1, 14), 45.44, 10.99, null)).Ok<TripDetails>();
+        var n = Assert.Single((await c.GetFromJsonAsync<WeatherDto>($"/api/trips/{near.Id}/weather"))!.Places);
+        Assert.Equal("forecast", n.Mode);
+        Assert.Equal(new ForecastDayDto(new(2027, 1, 12), n.Days[0].Day, "☀️", "słonecznie", 24, 13, 10), n.Days[0]);
+
+        var last = Unique("Pogoda");
+        var me = (await c.PostAsJsonAsync("/api/people", new PersonInput("Ola", last, null, null, "", "", [])).Ok<List<PersonDto>>()).Single(x => x.LastName == last);
+        await c.PostAsJsonAsync($"/api/trips/{far.Id}/participants", new ParticipantInput(null, null, PersonId: me.Id)).Ok<TripDetails>();
+        var token = (await c.GetFromJsonAsync<LinkDto>($"/api/people/{me.Id}/link"))!.Token;
+        var anon = api.CreateAnonymousClient();
+        Assert.Equal("climate", (await anon.GetFromJsonAsync<WeatherDto>($"/api/panel/{token}/trips/{far.Id}/weather"))!.Places[0].Mode);
+        Assert.Equal(HttpStatusCode.NotFound, (await anon.GetAsync($"/api/panel/{token}/trips/{near.Id}/weather")).StatusCode);
+    }
 }

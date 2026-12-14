@@ -147,6 +147,11 @@ Używana na komputerze i w przeglądarce telefonu, często w podróży przy sła
 - Godziny lotów to czas lokalny lotniska: strefy z tabeli `AirportZones` (nieznane lotnisko – godzina bez strefy).
   Odprawa i „następny wylot” liczone w czasie polskim po przeliczeniu ze strefy lotniska.
 
+## Pogoda
+- Open-Meteo (darmowe, bez klucza), liczy Domain (`TripWeather`). Miejsca: hotele z pinezką i datami (bez nich – pierwszy punkt planu z pinezką).
+  Do 15 dni przed pobytem – prognoza dzienna; wcześniej – typowa pogoda z 10 lat w te same dni (średnio w dzień / w nocy,
+  dni z opadem ≥ 1 mm na 10, rekordy). Karta w zakładce Plan i w planie panelu uczestnika; wyniki w pamięci API (prognoza 3 h, archiwum 7 dni).
+
 ## Później
-automatyczne układanie atrakcji w dni (wg odległości), pogoda, godziny otwarcia,
+automatyczne układanie atrakcji w dni (wg odległości), godziny otwarcia,
 PDF generowany na serwerze, eksport do Google My Maps (KML).
