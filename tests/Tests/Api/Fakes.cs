@@ -40,10 +40,31 @@ public class FakePlaceSearch : IPlaceSearch
         return Task.FromResult<IReadOnlyList<Domain.NearbyPlace>>([
             new("Castel San Pietro", "Via Fontana del Ferro, Werona", 45.4475, 11.0005, ["tourism.attraction.viewpoint"]),
             new("Arena di Verona", "Via Anfiteatro, 37121 Werona", 45.439021, 10.9949316, ["tourism.sights.archaeological_site"],
-                "https://www.arena.it", "Tu-Su 09:00-19:00"),
-            new("Stadio Marcantonio Bentegodi", "Piazzale Olimpia, Werona", 45.4353, 10.9686, ["sport.stadium"]),
+                "https://www.arena.it", "Tu-Su 09:00-19:00", "Q641556", "it:Arena di Verona"),
+            new("Stadio Marcantonio Bentegodi", "Piazzale Olimpia, Werona", 45.4353, 10.9686, ["sport.stadium"],
+                Wikipedia: "it:Stadio Marcantonio Bentegodi"),
         ]);
     }
+}
+
+/// <summary>Wikipedia: Arena ma polski artykuł i opis; reszta – brak.</summary>
+public class FakeWikipedia : IWikipedia
+{
+    public int EntityCalls;
+
+    public Task<IReadOnlyDictionary<string, (string? Description, IReadOnlyDictionary<string, string> Sitelinks)>> Entities(
+        IReadOnlyCollection<string> ids, CancellationToken ct = default)
+    {
+        Interlocked.Increment(ref EntityCalls);
+        var r = new Dictionary<string, (string?, IReadOnlyDictionary<string, string>)>();
+        if (ids.Contains("Q641556")) r["Q641556"] = ("amfiteatr rzymski w Weronie", new Dictionary<string, string> { ["pl"] = "Arena w Weronie" });
+        return Task.FromResult<IReadOnlyDictionary<string, (string? Description, IReadOnlyDictionary<string, string> Sitelinks)>>(r);
+    }
+
+    public Task<WikiSummary?> Summary(Domain.WikiArticle a, CancellationToken ct = default) =>
+        Task.FromResult(a.Title == "Arena w Weronie"
+            ? new WikiSummary("Arena w Weronie", "Rzymski amfiteatr z I wieku.", "https://upload.wikimedia.org/x.jpg", a.Url)
+            : null);
 }
 
 /// <summary>Zegar z ustaloną datą (południe czasu lokalnego).</summary>

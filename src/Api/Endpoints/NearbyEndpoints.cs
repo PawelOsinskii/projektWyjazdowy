@@ -22,7 +22,7 @@ public static class NearbyEndpoints
                     Nearby.RadiusesKm))
                 : Validation.NotFound("wyjazd"));
 
-        nearby.MapPost("/", async (Guid tripId, NearbyInput n, Db db, IPlaceSearch places, IMemoryCache cache, CancellationToken ct) =>
+        nearby.MapPost("/", async (Guid tripId, NearbyInput n, Db db, IPlaceSearch places, IWikipedia wiki, IMemoryCache cache, CancellationToken ct) =>
         {
             if (await db.LoadTrip(tripId) is not { } t) return Validation.NotFound("wyjazd");
             var v = new Validation();
@@ -50,11 +50,59 @@ public static class NearbyEndpoints
             try { found = (await Task.WhenAll(kinds.Distinct().Select(ForKind))).SelectMany(x => x).ToList(); }
             catch (ExternalServiceException e) { return e.ToProblem(); }
 
-            return Results.Ok(Nearby.Results(t, lat, lon, km, kinds, found).Select(r => new NearbyResultDto(
-                r.Place.Name, r.Place.Address, r.Place.Latitude, r.Place.Longitude, Key(r.Kind), Nearby.Label(r.Kind),
-                TripDetails.CamelName(Nearby.PlanKind(r.Kind)), Math.Round(r.DistanceKm, 2), Nearby.DistanceText(r.DistanceKm), r.InPlan,
-                r.Place.Website, r.Place.OpeningHours,
-                TripPlan.MapsLink(new Hotel { Latitude = r.Place.Latitude, Longitude = r.Place.Longitude }))));
+            var results = Nearby.Results(t, lat, lon, km, kinds, found);
+            var info = await WikiInfos(results.Select(r => r.Place), wiki, cache, ct);
+            return Results.Ok(results.Select(r =>
+            {
+                var w = info.GetValueOrDefault(r.Place.Wikidata ?? "");
+                var article = w?.Article ?? Wiki.Parse(r.Place.Wikipedia);
+                return new NearbyResultDto(
+                    r.Place.Name, r.Place.Address, r.Place.Latitude, r.Place.Longitude, Key(r.Kind), Nearby.Label(r.Kind),
+                    TripDetails.CamelName(Nearby.PlanKind(r.Kind)), Math.Round(r.DistanceKm, 2), Nearby.DistanceText(r.DistanceKm), r.InPlan,
+                    r.Place.Website, r.Place.OpeningHours,
+                    TripPlan.MapsLink(new Hotel { Latitude = r.Place.Latitude, Longitude = r.Place.Longitude }),
+                    w?.Description, article?.Lang, article?.Title);
+            }));
         });
+
+        // Pełniejszy opis atrakcji (wstęp artykułu i zdjęcie) – na żądanie, z pamięci przez tydzień.
+        app.MapGet("/api/wiki/summary", async (string? lang, string? title, IWikipedia wiki, IMemoryCache cache, CancellationToken ct) =>
+        {
+            if (Wiki.Parse($"{lang}:{title}") is not { } article || article.Title.Length > 300)
+                return new Validation().Error("title", "Nieznany artykuł.").Problem();
+            var s = await cache.GetOrCreateAsync($"wiki:{article.Lang}:{article.Title}", async e =>
+            {
+                e.AbsoluteExpirationRelativeToNow = TimeSpan.FromDays(7);
+                return await wiki.Summary(article, ct);
+            });
+            return s is null ? Results.Problem(statusCode: 404, title: "Wikipedia nie ma opisu tego miejsca.")
+                : Results.Ok(new WikiSummaryDto(s.Title, s.Extract, s.ImageUrl, s.Url));
+        });
+    }
+
+    /// <summary>Krótkie opisy i artykuły z Wikidanych (jedno zapytanie na 50 miejsc, w pamięci przez tydzień); błąd – bez opisów.</summary>
+    static async Task<Dictionary<string, WikiInfo>> WikiInfos(IEnumerable<NearbyPlace> places, IWikipedia wiki, IMemoryCache cache, CancellationToken ct)
+    {
+        var byId = places.Where(p => Wiki.IsWikidataId(p.Wikidata)).GroupBy(p => p.Wikidata!).ToDictionary(g => g.Key, g => g.First());
+        var result = new Dictionary<string, WikiInfo>();
+        var missing = new List<string>();
+        foreach (var id in byId.Keys)
+            if (cache.TryGetValue($"wikidata:{id}", out WikiInfo? cached) && cached is not null) result[id] = cached;
+            else missing.Add(id);
+        if (missing.Count == 0) return result;
+        try
+        {
+            var entities = await wiki.Entities(missing, ct);
+            foreach (var id in missing)
+            {
+                var info = entities.TryGetValue(id, out var e)
+                    ? new WikiInfo(e.Description, Wiki.Pick(e.Sitelinks, byId[id].Wikipedia))
+                    : new WikiInfo(null, Wiki.Parse(byId[id].Wikipedia));
+                cache.Set($"wikidata:{id}", info, TimeSpan.FromDays(7));
+                result[id] = info;
+            }
+        }
+        catch (Exception) { /* opisy są dodatkiem – wyszukiwanie działa bez nich */ }
+        return result;
     }
 }

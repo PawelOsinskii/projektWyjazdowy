@@ -91,7 +91,9 @@ public class GeoapifyPlaceSearch(HttpClient http, IOptions<GeoapifyOptions> opti
             var line1 = p.Str("address_line1") ?? "";
             var address = line1 == name ? p.Str("address_line2") ?? "" : p.Str("formatted") ?? line1;
             var website = p.Str("website") is { } w && (w.StartsWith("http://") || w.StartsWith("https://")) ? w : null;
-            list.Add(new NearbyPlace(name, address, lat.GetDouble(), lon.GetDouble(), categories, website, p.Str("opening_hours")));
+            var wiki = p.Get("wiki_and_media") is { ValueKind: JsonValueKind.Object } wm ? wm : (JsonElement?)null;
+            list.Add(new NearbyPlace(name, address, lat.GetDouble(), lon.GetDouble(), categories, website, p.Str("opening_hours"),
+                wiki?.Str("wikidata"), wiki?.Str("wikipedia")));
         }
         return list;
     }

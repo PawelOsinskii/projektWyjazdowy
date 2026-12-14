@@ -185,11 +185,15 @@ export type Place = { name: string; address: string; city: string; latitude: num
 
 export type NearbyOrigin = { label: string; latitude: number; longitude: number; source: 'hotel' | 'plan' }
 export type NearbySetup = { origins: NearbyOrigin[]; kinds: { key: string; label: string }[]; radiusesKm: number[] }
+export type WikiSummary = { title: string; extract: string; imageUrl: string | null; url: string }
+
 export type NearbyResult = {
   name: string; address: string; latitude: number; longitude: number
   kind: string; kindLabel: string; planKind: PlanItemKind
   distanceKm: number; distanceText: string; inPlan: boolean
   website: string | null; openingHours: string | null; mapsLink: string
+  /** Krótki opis z Wikidanych (np. „amfiteatr rzymski w Weronie”) i artykuł w Wikipedii (pl, en albo w języku miejsca). */
+  description?: string | null; wikiLang?: string | null; wikiTitle?: string | null
 }
 
 export type TripDetails = {

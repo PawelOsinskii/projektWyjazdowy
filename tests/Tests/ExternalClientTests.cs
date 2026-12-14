@@ -162,4 +162,25 @@ public class NbpParseTests
         Assert.Equal(new Api.External.NbpRate("DKK", 0.5992m, new DateOnly(2026, 12, 11)), r);
         Assert.Throws<Api.External.ExternalServiceException>(() => Api.External.NbpRates.Parse("x", "{}"));
     }
+
+    [Fact]
+    public void Wikipedia_parsing()
+    {
+        using var e = System.Text.Json.JsonDocument.Parse("""
+            { "descriptions": { "en": { "language": "en", "value": "Roman amphitheatre" }, "pl": { "language": "pl", "value": "amfiteatr" } },
+              "sitelinks": { "plwiki": { "site": "plwiki", "title": "Arena w Weronie" } } }
+            """);
+        var (d, links) = WikipediaClient.ParseEntity(e.RootElement);
+        Assert.Equal(("amfiteatr", "Arena w Weronie"), (d!, links["pl"]));
+
+        var a = new Domain.WikiArticle("pl", "Arena w Weronie");
+        using var s = System.Text.Json.JsonDocument.Parse("""
+            { "type": "standard", "title": "Arena w Weronie", "extract": "Amfiteatr.", "thumbnail": { "source": "https://upload.wikimedia.org/a.jpg" } }
+            """);
+        Assert.Equal(new WikiSummary("Arena w Weronie", "Amfiteatr.", "https://upload.wikimedia.org/a.jpg", a.Url), WikipediaClient.ParseSummary(s.RootElement, a));
+        using var dis = System.Text.Json.JsonDocument.Parse("""{ "type": "disambiguation", "extract": "x" }""");
+        Assert.Null(WikipediaClient.ParseSummary(dis.RootElement, a));
+        using var bad = System.Text.Json.JsonDocument.Parse("""{ "extract": "x", "thumbnail": { "source": "https://evil.example/x.jpg" } }""");
+        Assert.Null(WikipediaClient.ParseSummary(bad.RootElement, a)!.ImageUrl);
+    }
 }

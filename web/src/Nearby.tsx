@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from './api'
 import { dayOption } from './Days'
-import type { NearbyResult, NearbySetup, Place, TripDetails } from './types'
+import type { NearbyResult, NearbySetup, Place, TripDetails, WikiSummary } from './types'
 import { Field, FormError, Segmented, useSubmit } from './ui'
 
 const PREFS = 'wyjazdy.nearby'
@@ -60,12 +60,22 @@ export function NearbyPanel({ trip, day, onTrip, onClose }: {
   })
 
   const key = (r: NearbyResult) => `${r.name}|${r.latitude}|${r.longitude}`
+  const [wiki, setWiki] = useState<Record<string, WikiSummary | 'none' | 'loading'>>({})
+  const loadWiki = async (r: NearbyResult) => {
+    if (!r.wikiLang || !r.wikiTitle) return
+    setWiki(w => ({ ...w, [key(r)]: 'loading' }))
+    try { const s = await api.wikiSummary(r.wikiLang, r.wikiTitle); setWiki(w => ({ ...w, [key(r)]: s })) }
+    catch { setWiki(w => ({ ...w, [key(r)]: 'none' })) }
+  }
+  const wikiUrl = (r: NearbyResult) => (r.wikiLang && r.wikiTitle ? `https://${r.wikiLang}.wikipedia.org/wiki/${encodeURIComponent(r.wikiTitle.replace(/ /g, '_'))}` : null)
   const addToPlan = (r: NearbyResult) => add.run(async () => {
+    const w = wiki[key(r)]
+    const about = typeof w === 'object' ? w.extract : r.description ?? ''
     onTrip(await api.savePlanItem(trip.id, undefined, {
       date: target || null, time: null, title: r.name,
-      description: r.openingHours ? `Godziny otwarcia: ${r.openingHours}` : '',
+      description: [about, r.openingHours ? `Godziny otwarcia: ${r.openingHours}` : ''].filter(Boolean).join('\n\n'),
       kind: r.planKind, durationMinutes: null, placeName: r.name, address: r.address,
-      latitude: r.latitude, longitude: r.longitude, link: r.website,
+      latitude: r.latitude, longitude: r.longitude, link: r.website ?? wikiUrl(r),
     }))
     setAdded(new Set(added).add(key(r)))
   })
@@ -165,9 +175,13 @@ export function NearbyPanel({ trip, day, onTrip, onClose }: {
                       ? <span className="positive small nowrap">w planie ✓</span>
                       : <button type="button" className="small-button" disabled={add.busy} onClick={() => addToPlan(r)}>+ Do planu</button>}
                   </div>
-                  {r.address && <span className="small block">{r.address}</span>}
+                  {r.description && <span className="wiki-short block">ℹ️ {r.description}</span>}
+                  {r.address && <span className="small block muted">{r.address}</span>}
                   {r.openingHours && <span className="muted small block">🕒 {r.openingHours}</span>}
+                  <WikiBox state={wiki[key(r)]} />
                   <span className="small links">
+                    {r.wikiTitle && wiki[key(r)] === undefined &&
+                      <button type="button" className="link-button" onClick={() => void loadWiki(r)}>📖 Co to jest?</button>}
                     <a href={r.mapsLink} target="_blank" rel="noreferrer">Mapy Google (opinie) ↗</a>
                     {r.website && <a href={r.website} target="_blank" rel="noreferrer">Strona ↗</a>}
                   </span>
@@ -182,9 +196,23 @@ export function NearbyPanel({ trip, day, onTrip, onClose }: {
           )}
           </div>
           ))}
-          <p className="muted small">Dane: OpenStreetMap (Geoapify). Opinie i zdjęcia zobaczysz w Mapach Google.</p>
+          <p className="muted small">Dane: OpenStreetMap (Geoapify), opisy: Wikipedia (CC BY-SA). Opinie zobaczysz w Mapach Google.</p>
         </>
       )}
+    </div>
+  )
+}
+
+/** Opis z Wikipedii po kliknięciu „Co to jest?”: zdjęcie, wstęp artykułu i link. */
+function WikiBox({ state }: { state: WikiSummary | 'none' | 'loading' | undefined }) {
+  if (state === undefined) return null
+  if (state === 'loading') return <p className="muted small">Wczytywanie opisu…</p>
+  if (state === 'none') return <p className="muted small">Wikipedia nie ma opisu tego miejsca.</p>
+  return (
+    <div className="wiki-box">
+      {state.imageUrl && <img src={state.imageUrl} alt="" loading="lazy" referrerPolicy="no-referrer" />}
+      <p className="small">{state.extract}</p>
+      <a className="small" href={state.url} target="_blank" rel="noreferrer">Czytaj w Wikipedii ↗</a>
     </div>
   )
 }

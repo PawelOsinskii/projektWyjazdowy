@@ -262,7 +262,11 @@ public record NearbySetupDto(IEnumerable<NearbyOriginDto> Origins, IEnumerable<N
 public record NearbyInput(double? Latitude, double? Longitude, int? RadiusKm, string[]? Kinds);
 
 public record NearbyResultDto(string Name, string Address, double Latitude, double Longitude, string Kind, string KindLabel,
-    string PlanKind, double DistanceKm, string DistanceText, bool InPlan, string? Website, string? OpeningHours, string MapsLink);
+    string PlanKind, double DistanceKm, string DistanceText, bool InPlan, string? Website, string? OpeningHours, string MapsLink,
+    string? Description = null, string? WikiLang = null, string? WikiTitle = null);
+
+/// <summary>Opis z Wikipedii (wstęp artykułu, miniaturka, link).</summary>
+public record WikiSummaryDto(string Title, string Extract, string? ImageUrl, string Url);
 
 public record PlanItemDto(Guid Id, DateOnly? Date, TimeOnly? Time, int Order, string Title, string Description, string Kind,
     int? DurationMinutes, string PlaceName, string Address, double? Latitude, double? Longitude, string? Link, string? MapsLink)

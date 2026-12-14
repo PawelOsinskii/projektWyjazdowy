@@ -13,7 +13,8 @@ public record NearbyOrigin(string Label, double Latitude, double Longitude, stri
 
 /// <summary>Miejsce znalezione w pobliżu (z usługi zewnętrznej).</summary>
 public record NearbyPlace(string Name, string Address, double Latitude, double Longitude,
-    IReadOnlyList<string> Categories, string? Website = null, string? OpeningHours = null);
+    IReadOnlyList<string> Categories, string? Website = null, string? OpeningHours = null,
+    string? Wikidata = null, string? Wikipedia = null);
 
 public static class Nearby
 {

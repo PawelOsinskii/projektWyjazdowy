@@ -32,6 +32,7 @@ builder.Services.AddHttpClient<IFlightLookup, AeroDataBoxFlightLookup>(c => c.Ti
 builder.Services.AddHttpClient<IPlaceSearch, GeoapifyPlaceSearch>(c => c.Timeout = TimeSpan.FromSeconds(15));
 builder.Services.AddHttpClient<IMapTiles, GeoapifyMapTiles>(c => c.Timeout = TimeSpan.FromSeconds(15));
 builder.Services.AddHttpClient<INbpRates, NbpRates>(c => c.Timeout = TimeSpan.FromSeconds(10));
+builder.Services.AddHttpClient<IWikipedia, WikipediaClient>(c => c.Timeout = TimeSpan.FromSeconds(8));
 
 // Logowanie organizatora: ciasteczko (90 dni, przedłużane), bez logowania tylko panel uczestnika, mapa i /api/auth.
 builder.Services.AddDataProtection().PersistKeysToDbContext<Db>().SetApplicationName("wyjazdy");

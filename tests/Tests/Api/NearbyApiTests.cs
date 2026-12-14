@@ -51,6 +51,11 @@ public class NearbyApiTests(ApiFactory api)
         Assert.Equal(("stadiums", "Stadiony", "activity"), (r[2].Kind, r[2].KindLabel, r[2].PlanKind));
         Assert.False(r[1].InPlan);
 
+        // Opisy z Wikipedii: Arena – polski opis i artykuł z Wikidanych; stadion – tylko artykuł z OpenStreetMap; zamek – nic.
+        Assert.Equal(("amfiteatr rzymski w Weronie", "pl", "Arena w Weronie"), (arena.Description!, arena.WikiLang!, arena.WikiTitle!));
+        Assert.Equal((null, "it", "Stadio Marcantonio Bentegodi"), (r[2].Description, r[2].WikiLang!, r[2].WikiTitle!));
+        Assert.Null(r[1].WikiTitle);
+
         // Jedno zapytanie na rodzaj; powtórka bierze wyniki z pamięci.
         Assert.Equal(before + 3, fake.NearbyCalls);
         await c.PostAsJsonAsync($"/api/trips/{t.Id}/nearby", input).Ok<NearbyResultDto[]>();
@@ -74,5 +79,15 @@ public class NearbyApiTests(ApiFactory api)
         var e = await c.PostAsJsonAsync(url, new NearbyInput(-89, Lon, 5, ["sights"])).Fails(HttpStatusCode.BadGateway);
         Assert.Contains("limit", e);
         await c.GetAsync($"/api/trips/{Guid.NewGuid()}/nearby").Fails(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task Wiki_summary_returns_extract_or_404()
+    {
+        var s = await c.GetFromJsonAsync<WikiSummaryDto>("/api/wiki/summary?lang=pl&title=Arena%20w%20Weronie");
+        Assert.Equal(("Rzymski amfiteatr z I wieku.", "https://pl.wikipedia.org/wiki/Arena_w_Weronie"), (s!.Extract, s.Url));
+        Assert.Equal(HttpStatusCode.NotFound, (await c.GetAsync("/api/wiki/summary?lang=pl&title=Nic")).StatusCode);
+        await c.GetAsync("/api/wiki/summary?lang=&title=x").Invalid("title");
+        Assert.Equal(HttpStatusCode.Unauthorized, (await api.CreateAnonymousClient().GetAsync("/api/wiki/summary?lang=pl&title=x")).StatusCode);
     }
 }

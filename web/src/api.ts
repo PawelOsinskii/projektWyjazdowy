@@ -3,7 +3,7 @@ import { fetchHttp, LazyStore } from './offline/http'
 import { problem } from './offline/problem'
 import type { Request } from './offline/ops'
 import { uuid } from './offline/uuid'
-import type { Category, CostInput, FlightFields, HotelFields, Place, PlanItemFields, TripDetails, TripInput, NearbySetup, NearbyResult, ImportDone, ImportPreview, Insurance, BookingInput, Person, PersonInput, PersonSecret, Panel, Organizer, MessageItem, PricePreview, GuestPage, GuestInfoInput, TripImport, ImportChoice, ImportRef } from './types'
+import type { Category, CostInput, FlightFields, HotelFields, Place, PlanItemFields, TripDetails, TripInput, NearbySetup, NearbyResult, ImportDone, ImportPreview, Insurance, BookingInput, Person, PersonInput, PersonSecret, Panel, Organizer, MessageItem, PricePreview, GuestPage, GuestInfoInput, TripImport, ImportChoice, ImportRef, WikiSummary } from './types'
 
 /** Błąd do pokazania użytkownikowi: komunikat ogólny + błędy przy konkretnych polach. */
 export class ApiError extends Error {
@@ -199,6 +199,9 @@ export const api = {
     return view
   },
 
+  wikiSummary: (lang: string, title: string) =>
+    online<WikiSummary>({ method: 'GET', url: `/api/wiki/summary?lang=${encodeURIComponent(lang)}&title=${encodeURIComponent(title)}` },
+      'Opis z Wikipedii wymaga internetu.'),
   planPrompt: (tripId: string, wishes: string) =>
     online<{ text: string }>({ method: 'POST', url: `/api/trips/${tripId}/plan/prompt`, body: { wishes } }, 'Przygotowanie promptu wymaga internetu.'),
   importPreview: (tripId: string, text: string) =>
