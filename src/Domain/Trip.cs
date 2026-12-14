@@ -46,6 +46,8 @@ public class Trip
     public DateOnly? MeetingDate { get; set; }
     public TimeOnly? MeetingTime { get; set; }
     public string MeetingNote { get; set; } = "";
+    /// <summary>„Co zabrać” – jedna pozycja w linii (uczestnik odhacza u siebie w telefonie).</summary>
+    public string PackingText { get; set; } = "";
     /// <summary>Ogłoszenia organizatora dla uczestników.</summary>
     public List<Announcement> Announcements { get; set; } = [];
     /// <summary>„Co w cenie” dla gości – jedna pozycja w linii.</summary>

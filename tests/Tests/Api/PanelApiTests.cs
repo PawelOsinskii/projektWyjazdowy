@@ -173,6 +173,13 @@ public class PanelApiTests(ApiFactory api)
         Assert.Contains("Lotnisko Chopina", trip.Meeting!.Text);
         Assert.Equal("Kolacja o 20:00", Assert.Single(trip.Announcements!).Text);
 
+        d = await c.PutAsJsonAsync($"/api/trips/{t.Id}/packing", new PackingInput("- Szalik\n\n Bilet ")).Ok<TripDetails>();
+        Assert.Equal("Szalik\nBilet", d.Packing);
+        Assert.DoesNotContain("Leki", d.Packing);
+        Assert.Contains("Leki", d.PackingSuggestions!);
+        p = (await api.CreateAnonymousClient().GetFromJsonAsync<PanelDto>($"/api/panel/{token}"))!;
+        Assert.Equal(["Szalik", "Bilet"], new[] { p.Nearest }.Concat(p.Upcoming).Concat(p.History).Single(x => x is not null && x.Id == t.Id)!.Packing!);
+
         d = await c.DeleteAsync($"/api/trips/{t.Id}/announcements/{id}").Ok<TripDetails>();
         Assert.Empty(d.Announcements!);
     }

@@ -11,7 +11,7 @@ export type Kind =
   | 'savePlanItem' | 'deletePlanItem' | 'movePlanItem'
   | 'setRate' | 'deleteRate' | 'setInsurance' | 'saveBooking' | 'deleteBooking'
   | 'markCheckIn' | 'undoCheckIn' | 'markAllCheckIns' | 'setPrice' | 'setGuests' | 'setTheme'
-  | 'setMeeting' | 'addAnnouncement' | 'deleteAnnouncement'
+  | 'setMeeting' | 'addAnnouncement' | 'deleteAnnouncement' | 'setPacking'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export type Op = {
@@ -78,6 +78,7 @@ export function request(op: Op): Request {
     case 'setGuests': return { method: 'PUT', url: `${t}/guests`, body: op.body }
     case 'setTheme': return { method: 'PUT', url: `${t}/theme`, body: op.body }
     case 'setMeeting': return { method: 'PUT', url: `${t}/meeting`, body: op.body }
+    case 'setPacking': return { method: 'PUT', url: `${t}/packing`, body: op.body }
     case 'addAnnouncement': return { method: 'POST', url: `${t}/announcements`, body: withId }
     case 'deleteAnnouncement': return { method: 'DELETE', url: `${t}/announcements/${op.targetId}` }
     case 'addCategory': return { method: 'POST', url: '/api/cost-categories', body: withId }
@@ -177,6 +178,7 @@ export function applyToTrip(d: TripDetails, op: Op, categories: Category[]): Tri
       return { ...d, checkIns }
     }
     case 'setTheme': return { ...d, theme: { theme: op.body.theme ?? d.theme.theme, chosen: op.body.theme } }
+    case 'setPacking': return { ...d, packing: op.body.text }
     case 'setMeeting': return { ...d, meeting: { ...op.body, text: d.meeting?.text ?? null, mapsLink: d.meeting?.mapsLink ?? null } }
     case 'addAnnouncement':
       return { ...d, announcements: [{ id: op.targetId, text: op.body.text, createdAt: op.createdAt, whatsApp: op.body.text, pending: true },

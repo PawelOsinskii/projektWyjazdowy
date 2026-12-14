@@ -480,3 +480,7 @@ a.trip-card:hover { transform: translateY(-2px); box-shadow: 0 6px 22px rgb(15 2
 .banner-chip.inline { position: static; display: inline-block; margin: 0.25rem 0; }
 .for-participants h3 { margin: 0.5rem 0 0; }
 .link-button.danger { color: var(--danger); }
+
+.packing ul { list-style: none; margin: 0.25rem 0; padding: 0; display: grid; gap: 0.15rem; }
+.packing h3, .packing p { margin: 0; }
+.packed { text-decoration: line-through; color: var(--muted); }

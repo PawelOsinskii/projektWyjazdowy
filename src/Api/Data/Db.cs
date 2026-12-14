@@ -125,6 +125,7 @@ public class Db(DbContextOptions<Db> options, TimeProvider? clock = null) : DbCo
             e.HasMany(x => x.Announcements).WithOne().HasForeignKey("TripId").IsRequired().OnDelete(DeleteBehavior.Cascade);
             e.Property(x => x.MeetingPlace).HasMaxLength(300);
             e.Property(x => x.MeetingNote).HasMaxLength(1000);
+            e.Property(x => x.PackingText).HasMaxLength(Packing.MaxLength);
         });
         b.Entity<Announcement>(e =>
         {

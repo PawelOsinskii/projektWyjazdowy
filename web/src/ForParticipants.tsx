@@ -16,6 +16,9 @@ export function ForParticipants({ trip, onTrip }: { trip: TripDetails; onTrip: (
   const [note, setNote] = useState(m?.note ?? '')
   const [text, setText] = useState('')
   const [copied, setCopied] = useState<string | null>(null)
+  const [packing, setPacking] = useState(trip.packing ?? '')
+  const pack = useSubmit()
+  const [packSaved, setPackSaved] = useState(false)
   const meet = useSubmit()
   const post = useSubmit()
   const list = trip.announcements ?? []
@@ -53,6 +56,28 @@ export function ForParticipants({ trip, onTrip }: { trip: TripDetails; onTrip: (
               <button type="button" onClick={() => setEditing(false)}>Anuluj</button>
             </div>
           </form>}
+
+      <h3>🎒 Co zabrać</h3>
+      <form onSubmit={e => {
+        e.preventDefault()
+        setPackSaved(false)
+        pack.run(async () => { onTrip(await api.setPacking(trip.id, packing)); setPackSaved(true) })
+      }}>
+        <Field label="Lista" error={pack.field('text')} hint="jedna rzecz w linii – uczestnik odhacza u siebie w telefonie">
+          <textarea rows={5} value={packing} onChange={e => { setPacking(e.target.value); setPackSaved(false) }} />
+        </Field>
+        <FormError error={pack.error} />
+        {packSaved && !pack.error && <p className="positive small" role="status">Zapisano.</p>}
+        <div className="actions">
+          <button className="primary" disabled={pack.busy || packing === (trip.packing ?? '')}>Zapisz listę</button>
+          {(trip.packingSuggestions ?? []).length > 0 &&
+            <button type="button" onClick={() => {
+              const have = new Set(packing.split('\n').map(x => x.trim().toLowerCase()))
+              const add = (trip.packingSuggestions ?? []).filter(x => !have.has(x.toLowerCase()))
+              setPacking([packing.trim(), ...add].filter(Boolean).join('\n'))
+            }}>💡 Podpowiedz</button>}
+        </div>
+      </form>
 
       <h3>Ogłoszenia</h3>
       <form onSubmit={e => {

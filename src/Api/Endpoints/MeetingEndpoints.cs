@@ -23,6 +23,16 @@ public static class MeetingEndpoints
             return Results.Ok(await db.Details(t));
         });
 
+        app.MapPut("/api/trips/{tripId:guid}/packing", async (Guid tripId, PackingInput n, Db db) =>
+        {
+            if (await db.LoadTrip(tripId) is not { } t) return Validation.NotFound("wyjazd");
+            var text = string.Join("\n", Guests.Lines(n.Text));
+            if (text.Length > Packing.MaxLength) return new Validation().Error("text", $"Najwyżej {Packing.MaxLength} znaków.").Problem();
+            t.PackingText = text;
+            await db.SaveChangesAsync();
+            return Results.Ok(await db.Details(t));
+        });
+
         app.MapPost("/api/trips/{tripId:guid}/announcements", async (Guid tripId, AnnouncementInput n, Db db, TimeProvider clock) =>
         {
             if (await db.LoadTrip(tripId) is not { } t) return Validation.NotFound("wyjazd");

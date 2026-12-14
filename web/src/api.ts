@@ -310,6 +310,8 @@ export const api = {
     tripChange(tripId, { kind: 'setTheme', targetId: tripId, body: { theme }, label: 'Motyw wyjazdu' }),
   setMeeting: (tripId: string, b: { place: string; date: string | null; time: string | null; note: string }) =>
     tripChange(tripId, { kind: 'setMeeting', targetId: tripId, body: b, label: 'Zbiórka' }),
+  setPacking: (tripId: string, text: string) =>
+    tripChange(tripId, { kind: 'setPacking', targetId: tripId, body: { text }, label: 'Co zabrać' }),
   addAnnouncement: (tripId: string, text: string) =>
     tripChange(tripId, { kind: 'addAnnouncement', targetId: uuid(), body: { text }, label: 'Ogłoszenie' }),
   deleteAnnouncement: (tripId: string, id: string) =>

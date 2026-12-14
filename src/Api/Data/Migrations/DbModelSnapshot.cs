@@ -801,6 +801,11 @@ namespace Api.Data.Migrations
                     b.Property<int>("Organizers")
                         .HasColumnType("integer");
 
+                    b.Property<string>("PackingText")
+                        .IsRequired()
+                        .HasMaxLength(3000)
+                        .HasColumnType("character varying(3000)");
+
                     b.Property<int>("PlannedPayers")
                         .HasColumnType("integer");
 

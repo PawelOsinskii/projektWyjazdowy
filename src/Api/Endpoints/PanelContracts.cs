@@ -37,7 +37,7 @@ public record PanelTripDto(Guid Id, string Name, PeriodDto Period, IEnumerable<P
     IEnumerable<string> Companions, InsuranceDto? Insurance, string OwnPolicy,
     IEnumerable<DateOnly> Days, IEnumerable<PlanItemDto> PlanItems, IEnumerable<DayRouteDto> DayRoutes,
     int? DaysUntil, Guid? NextDepartureId, PanelToPayDto? ToPay, string Theme, string? DepositText = null,
-    MeetingDto? Meeting = null, IEnumerable<PanelAnnouncementDto>? Announcements = null);
+    MeetingDto? Meeting = null, IEnumerable<PanelAnnouncementDto>? Announcements = null, IEnumerable<string>? Packing = null);
 
 public record PanelAnnouncementDto(Guid Id, string Text, DateTimeOffset CreatedAt);
 
@@ -104,6 +104,7 @@ public static class PanelMap
             Guests.Payment(x.Me, t) is { } pay ? new PanelToPayDto(pay.Confirmed, pay.Remaining, pay.Paid) : null,
             ThemeDto.Name(TripThemes.For(t)), x.Me.Organizer ? null : Guests.DepositText(t),
             Meetings.Has(t) ? MeetingDto.From(t) : null,
-            Meetings.Sorted(t).Take(20).Select(a => new PanelAnnouncementDto(a.Id, a.Text, a.CreatedAt)));
+            Meetings.Sorted(t).Take(20).Select(a => new PanelAnnouncementDto(a.Id, a.Text, a.CreatedAt)),
+            Packing.Items(t));
     }
 }

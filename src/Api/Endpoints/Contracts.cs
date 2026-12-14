@@ -133,7 +133,8 @@ public record TripDetails(Guid Id, string Name, bool Organized, int PlannedPayer
     IEnumerable<FlightCheckInsDto> CheckIns, IEnumerable<CheckInReminderDto> CheckInReminders,
     GuestInfoDto Guests,
     ThemeDto Theme,
-    MeetingDto? Meeting = null, IEnumerable<AnnouncementDto>? Announcements = null)
+    MeetingDto? Meeting = null, IEnumerable<AnnouncementDto>? Announcements = null,
+    string Packing = "", IEnumerable<string>? PackingSuggestions = null)
 {
     public static TripDetails From(Trip t, IReadOnlyCollection<CostCategory> categories, DateOnly today, DateTime now) => new(
         t.Id, t.Name, t.Organized, t.PlannedPayers, t.Organizers, t.PricePerPerson, t.TargetProfit,
@@ -197,7 +198,8 @@ public record TripDetails(Guid Id, string Name, bool Organized, int PlannedPayer
             t.IncludedText, t.ExcludedText, DocumentNames.Name(t.RequiredDocument), t.SignupDeadline, t.Deposit, t.DepositDue),
         ThemeDto.From(t),
         MeetingDto.From(t),
-        Meetings.Sorted(t).Select(a => new AnnouncementDto(a.Id, a.Text, a.CreatedAt, Meetings.WhatsApp(t, a))));
+        Meetings.Sorted(t).Select(a => new AnnouncementDto(a.Id, a.Text, a.CreatedAt, Meetings.WhatsApp(t, a))),
+        t.PackingText, Domain.Packing.Suggestions(t));
 
     static string Camel<T>(T e) where T : Enum { var s = e.ToString(); return char.ToLowerInvariant(s[0]) + s[1..]; }
     internal static string CamelName<T>(T e) where T : Enum => Camel(e);
@@ -333,3 +335,4 @@ public record MeetingDto(string Place, DateOnly? Date, TimeOnly? Time, string No
 public record MeetingInput(string? Place, DateOnly? Date, TimeOnly? Time, string? Note);
 public record AnnouncementDto(Guid Id, string Text, DateTimeOffset CreatedAt, string WhatsApp);
 public record AnnouncementInput(string? Text, Guid? Id = null);
+public record PackingInput(string? Text);

@@ -16,8 +16,8 @@ const docName = { idCard: 'Dowód osobisty', passport: 'Paszport' } as const
 const PanelCtx = createContext<{ token: string; setPanel: (p: Panel) => void }>({ token: '', setPanel: () => {} })
 
 /** Panel uczestnika (osobisty link): tylko do odczytu, bez kwot i danych wrażliwych – dane przygotowuje serwer. */
-type Tab = 'flights' | 'hotels' | 'plan' | 'info'
-const tabs: [Tab, string][] = [['flights', '✈️ Loty'], ['hotels', '🏨 Nocleg'], ['plan', '🗓️ Plan'], ['info', 'ℹ️ Info']]
+type Tab = 'flights' | 'hotels' | 'plan' | 'packing' | 'info'
+const allTabs: [Tab, string][] = [['flights', '✈️ Loty'], ['hotels', '🏨 Nocleg'], ['plan', '🗓️ Plan'], ['packing', '🎒 Co zabrać'], ['info', 'ℹ️ Info']]
 
 /** Panel uczestnika: strona główna z listą wyjazdów (#/u/{kod}) albo jeden wyjazd (#/u/{kod}/t/{id}). */
 export function ParticipantPanel({ token, tripId, otherId }: { token: string; tripId?: string; otherId?: string }) {
@@ -101,6 +101,7 @@ function Home({ panel, token, offline, home }: { panel: Panel; token: string; of
 function TripPage({ trip, home, nearest }: { trip: PanelTrip; home: string; nearest: boolean }) {
   const ctx = useContext(PanelCtx)
   const [tab, setTab] = useState<Tab>((sessionStorage.getItem('wyjazdy.panel.tab') as Tab) || 'flights')
+  const tabs = allTabs.filter(([k]) => k !== 'packing' || (trip.packing ?? []).length > 0)
   const current = tabs.some(([k]) => k === tab) ? tab : 'flights'
   useEffect(() => { document.title = trip.name }, [trip.name])
   return <>
@@ -119,6 +120,7 @@ function TripPage({ trip, home, nearest }: { trip: PanelTrip; home: string; near
     {current === 'flights' && <FlightsSection trip={trip} />}
     {current === 'hotels' && <HotelsSection trip={trip} />}
     {current === 'plan' && <><WeatherCard tripId={trip.id} token={ctx.token} /><PlanSection trip={trip} /></>}
+    {current === 'packing' && <PackingList trip={trip} />}
     {current === 'info' && <InfoSection trip={trip} />}
   </>
 }
@@ -505,6 +507,31 @@ function MeetingAndNews({ trip }: { trip: PanelTrip }) {
           ))}
         </ul>
       </>}
+    </section>
+  )
+}
+
+/** „Co zabrać” od organizatora – odhaczanie zapisuje się tylko w tym telefonie. */
+function PackingList({ trip }: { trip: PanelTrip }) {
+  const key = `wyjazdy.panel.packed.${trip.id}`
+  const [done, setDone] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem(key) ?? '[]') } catch { return [] } })
+  const items = trip.packing ?? []
+  const toggle = (x: string) => {
+    const next = done.includes(x) ? done.filter(d => d !== x) : [...done, x]
+    setDone(next)
+    localStorage.setItem(key, JSON.stringify(next))
+  }
+  const count = items.filter(x => done.includes(x)).length
+  return (
+    <section className="card packing">
+      <h3>🎒 Co zabrać <span className="muted small">({count}/{items.length})</span></h3>
+      <ul>
+        {items.map(x => (
+          <li key={x}><label className="check"><input type="checkbox" checked={done.includes(x)} onChange={() => toggle(x)} />
+            <span className={done.includes(x) ? 'packed' : ''}>{x}</span></label></li>
+        ))}
+      </ul>
+      <p className="small muted">{count === items.length && items.length > 0 ? 'Wszystko spakowane ✓' : 'Zaznaczenia widzisz tylko Ty, w tym telefonie.'}</p>
     </section>
   )
 }

@@ -109,6 +109,8 @@ Używana na komputerze i w przeglądarce telefonu, często w podróży przy sła
   (później z: ostatni przylot, koniec ostatniego dnia) – po tym terminie niedostępne od razu, fizycznie kasowane co godzinę.
 - Zbiórka (miejsce, dzień, godzina, opis) i ogłoszenia organizatora: zakładka Uczestnicy → „Dla uczestników”; w panelu na karcie
   najbliższego wyjazdu i na górze wyjazdu, nowe od ostatniej wizyty wyróżnione (pamięć telefonu). Ogłoszenie można skopiować na WhatsAppa.
+- „Co zabrać”: lista organizatora (jedna rzecz w linii, „Podpowiedz” – pozycje do motywu, lotu i wyjazdu za granicę liczy Domain);
+  w panelu zakładka „🎒 Co zabrać”, odhaczanie tylko w telefonie uczestnika (organizator go nie widzi).
 - Wiadomości z panelu do organizatora (limit 20 na dobę na osobę; usunięcie osoby usuwa jej wiadomości); kontakt organizatora (imię, telefon → WhatsApp).
 - Dopóki aplikacja nie jest na serwerze, link działa tylko w sieci domowej.
 
