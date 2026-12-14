@@ -44,6 +44,8 @@ Używana na komputerze i w przeglądarce telefonu, często w podróży przy sła
 - Do zapłaty = max(0, kwota do zapłaty − suma wpłat).
 - Zysk na dziś = suma wpłat − koszty. Zysk po pełnych wpłatach = suma kwot do zapłaty − koszty.
 - Sugerowana cena = (koszty + zakładany zysk) / płacący, zaokrąglona w górę do 10 zł.
+- „Sprawdź cenę”: podsumowanie przy innej cenie od osoby liczy Domain (nic nie zapisuje); „Ustaw dla wszystkich” zapisuje cenę,
+  opcjonalnie także zamiast kwot indywidualnych.
 - Koszt może mieć kilka wpłat (kwota w walucie kosztu, data). Zostało do zapłaty = max(0, kwota kosztu × osoby (przy „za osobę”) − suma wpłat).
   „Opłacone w całości” = wpłata na całą resztę z podaną datą. Wpłata na koszt w obcej walucie wymaga kwoty faktycznie
   zapłaconej w zł (ile pobrało z karty) – bez niej nie da się oznaczyć opłacenia. Koszt w budżecie = suma zapłaconych zł
@@ -76,8 +78,19 @@ Używana na komputerze i w przeglądarce telefonu, często w podróży przy sła
 
 ## Panel uczestnika
 - Link `#/u/{kod}`: kod 24 losowe bajty; w bazie skrót SHA-256 (wyszukiwanie) + kod zaszyfrowany (ponowne wysłanie). „Nowy link” unieważnia stary.
-- API `/api/panel/{kod}` zwraca osobny, okrojony DTO (PanelContracts) – test pilnuje, że nie ma w nim kwot, PESEL-u, numerów dokumentów
-  ani cudzych rezerwacji. Wybór danych (najbliższy wyjazd, loty osoby, pokój, ostrzeżenia dokumentów, strona odprawy linii) liczy Domain.
+- API `/api/panel/{kod}` zwraca osobny, okrojony DTO (PanelContracts) – test pilnuje, że nie ma w nim kosztów, ceny wyjazdu, cudzych kwot,
+  PESEL-u, numerów dokumentów ani cudzych rezerwacji. Wybór danych (najbliższy wyjazd, loty osoby, pokój, ostrzeżenia dokumentów,
+  strona odprawy linii) liczy Domain.
+- Własna dopłata w panelu: dopiero gdy wyjazd ma „Budżet potwierdzony” (domyślnie nie) – kwota do zapłaty − wpłaty (nie mniej niż 0)
+  i suma wpłat; wcześniej „Do dopłaty: do potwierdzenia”. Organizator / rodzina organizatora – bez tej linii.
+- „Inne wyjazdy” w panelu: to samo co strona gościa, bez wyjazdów osoby, z czerwonym „Nie jesteś zapisany”.
+
+## Strona gościa
+- Jeden wspólny link `#/g/{kod}` (jak link uczestnika: skrót SHA-256 + kod zaszyfrowany, „Nowy link” unieważnia stary).
+- Widać wyjazdy organizowane z „Pokaż gościom” (domyślnie włączone przy organizowanych), nadchodzące i trwające: nazwa, daty,
+  miasta i nazwy hoteli, cena dla gości, „zapisanych 8/20” (uczestnicy bez organizatorów / limit miejsc, domyślnie 20).
+  Cena dla gości to tylko informacja – nie wchodzi do budżetu ani zysku. Nigdy imion, lotów, kosztów ani budżetu.
+- Zapisów przez stronę nie ma – „Chcę jechać” otwiera WhatsAppa do organizatora.
 - Strona główna panelu: lista wyjazdów, wyróżniony najbliższy (licznik dni, wylot, „bądź na lotnisku”).
 - Odprawa online otwiera się wg linii (liczy Domain `CheckIns`): Ryanair (FR, RK) 72 h, Wizz Air (W6, W4, W9) 24 h, pozostałe 36 h przed wylotem;
   otwarta do wylotu. Status odprawy osobno dla każdej osoby i lotu. Uczestnik: link do linii + „Zaznacz: odprawa zrobiona”

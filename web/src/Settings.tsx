@@ -87,6 +87,8 @@ export function Settings({ trip, categories, onTrip, onCategories }: Props) {
         <button className="primary wide" disabled={s.busy}>{s.busy ? 'Zapisywanie…' : 'Zapisz'}</button>
       </form>
 
+      {trip.organized && <SharingCard key={JSON.stringify(trip.guests)} trip={trip} onTrip={onTrip} />}
+
       <RatesCard trip={trip} onTrip={onTrip} />
 
       <div className="card">
@@ -119,6 +121,55 @@ export function Settings({ trip, categories, onTrip, onCategories }: Props) {
         <FormError error={del.error} />
       </div>
     </section>
+  )
+}
+
+/**
+ * Udostępnianie: strona gościa (limit miejsc, cena dla gości – tylko informacja, „Pokaż gościom”)
+ * i „Budżet potwierdzony” – dopiero wtedy uczestnik widzi w panelu swoją kwotę do dopłaty.
+ */
+function SharingCard({ trip, onTrip }: { trip: TripDetails; onTrip: (t: TripDetails) => void }) {
+  const g = trip.guests
+  const [max, setMax] = useState(String(g.maxPeople))
+  const [price, setPrice] = useState(amountText(g.guestPrice))
+  const [show, setShow] = useState(g.showToGuests)
+  const [confirmed, setConfirmed] = useState(g.budgetConfirmed)
+  const [saved, setSaved] = useState(false)
+  const s = useSubmit()
+  return (
+    <form className="card form" onSubmit={e => {
+      e.preventDefault()
+      setSaved(false)
+      s.run(async () => {
+        onTrip(await api.setGuestInfo(trip.id, {
+          maxPeople: readCount('maxPeople', max), guestPrice: readAmount('guestPrice', price, false),
+          showToGuests: show, budgetConfirmed: confirmed,
+        }))
+        setSaved(true)
+      })
+    }}>
+      <h2>Udostępnianie</h2>
+      <p className="muted small">Zapisanych: <strong>{g.signed}/{g.maxPeople}</strong> (bez organizatorów).</p>
+      <div className="grid2">
+        <Field label="Limit miejsc" error={s.field('maxPeople')} hint="bez organizatorów">
+          <input inputMode="numeric" value={max} onChange={e => setMax(e.target.value)} />
+        </Field>
+        <Field label="Cena dla gości (zł)" error={s.field('guestPrice')} hint="tylko informacja – nie liczy się do budżetu">
+          <input {...amountProps} placeholder="bez ceny" value={price} onChange={e => setPrice(e.target.value)} />
+        </Field>
+      </div>
+      <label className="check">
+        <input type="checkbox" checked={show} onChange={e => setShow(e.target.checked)} />
+        <span>Pokaż gościom<span className="muted small block">wyjazd na stronie gościa: nazwa, daty, hotele, cena dla gości i „zapisanych {g.signed}/{max || g.maxPeople}”</span></span>
+      </label>
+      <label className="check">
+        <input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />
+        <span>Budżet potwierdzony<span className="muted small block">uczestnicy widzą w panelu, ile mają dopłacić; bez tego – „do potwierdzenia”</span></span>
+      </label>
+      <FormError error={s.error} />
+      {saved && !s.error && <p className="positive small" role="status">Zapisano.</p>}
+      <button className="primary wide" disabled={s.busy}>{s.busy ? 'Zapisywanie…' : 'Zapisz udostępnianie'}</button>
+    </form>
   )
 }
 

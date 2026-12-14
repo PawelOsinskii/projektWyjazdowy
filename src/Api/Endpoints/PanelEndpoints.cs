@@ -117,7 +117,10 @@ public static class PanelEndpoints
         var trips = await db.Trips.AsNoTracking().WithEverything()
             .Where(t => t.Participants.Any(p => p.PersonId == person.Id)).ToListAsync();
         var list = ParticipantPanel.Trips(person, trips, db.Today, db.Now);
-        return PanelMap.From(person, list, await db.Organizer.FindAsync(OrganizerProfile.SingleId), db.Today);
+        // Inne wyjazdy: te same, co widzi gość – bez tych, na które osoba jest zapisana.
+        var visible = await db.Trips.AsNoTracking().Include(t => t.Participants).Include(t => t.Hotels)
+            .Where(t => t.Organized && t.ShowToGuests && !t.Participants.Any(p => p.PersonId == person.Id)).ToListAsync();
+        return PanelMap.From(person, list, await db.Organizer.FindAsync(OrganizerProfile.SingleId), db.Today, Guests.Trips(visible, db.Today));
     }
 
     static IResult LinkInactive() =>

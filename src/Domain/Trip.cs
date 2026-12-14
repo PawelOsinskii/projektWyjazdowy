@@ -34,6 +34,15 @@ public class Trip
     public Insurance Insurance { get; set; } = new();
     /// <summary>Rezerwacje lotów (numer PNR z osobami i lotami).</summary>
     public List<Booking> Bookings { get; set; } = [];
+
+    /// <summary>Limit miejsc (płacących, bez organizatorów) – „zapisanych 8/20” dla gości.</summary>
+    public int MaxPeople { get; set; } = Guests.DefaultMaxPeople;
+    /// <summary>Cena pokazywana gościom – tylko informacja, nie wchodzi do budżetu ani zysku.</summary>
+    public decimal? GuestPrice { get; set; }
+    /// <summary>Wyjazd widoczny na stronie gościa (tylko organizowany).</summary>
+    public bool ShowToGuests { get; set; }
+    /// <summary>Budżet potwierdzony: uczestnik widzi w panelu swoją kwotę do dopłaty (wcześniej „do potwierdzenia”).</summary>
+    public bool BudgetConfirmed { get; set; }
 }
 
 /// <summary>Polisa wyjazdu: ubezpieczyciel, numer polisy, telefon alarmowy (centrum pomocy).</summary>

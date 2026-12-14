@@ -35,8 +35,16 @@ public class PanelApiTests(ApiFactory api)
 
         var token = (await c.GetFromJsonAsync<LinkDto>($"/api/people/{me.Id}/link"))!.Token;
         var raw = await c.GetStringAsync($"/api/panel/{token}");
-        foreach (var secret in new[] { "44051401359", "EA7777777", "OTHER22", "3987", "4321", "1234", "7654", "5555", "2222", "amount", "price", "payment", "pesel" })
+        foreach (var secret in new[] { "44051401359", "EA7777777", "OTHER22", "3987", "4321", "1234", "3087", "7654", "5555", "2222", "amount", "payment", "pesel" })
             Assert.DoesNotContain(secret, raw, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(new PanelToPayDto(false, null, null), (await c.GetFromJsonAsync<PanelDto>($"/api/panel/{token}"))!.Nearest!.ToPay);
+
+        // Budżet potwierdzony: tylko własna dopłata (4321 − 1234) i własne wpłaty – nadal bez kosztów, ceny i cudzych kwot.
+        await c.PutAsJsonAsync($"/api/trips/{t.Id}/guests", new GuestInfoInput(20, null, false, true)).Ok<TripDetails>();
+        raw = await c.GetStringAsync($"/api/panel/{token}");
+        foreach (var secret in new[] { "44051401359", "EA7777777", "OTHER22", "3987", "7654", "5555", "2222", "amount", "payment", "pesel" })
+            Assert.DoesNotContain(secret, raw, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(new PanelToPayDto(true, 3087, 1234), (await c.GetFromJsonAsync<PanelDto>($"/api/panel/{token}"))!.Nearest!.ToPay);
 
         var p = (await c.GetFromJsonAsync<PanelDto>($"/api/panel/{token}"))!;
         Assert.Equal("Mariusz", p.FirstName);

@@ -77,6 +77,7 @@ function TripItems({ trips }: { trips: TripListItem[] }) {
             {t.organized && (
               <div className="small">
                 Wpłacono {money(t.summary.paid)} · zysk po wpłatach <Signed value={t.summary.profitAtFullPayment} />
+                {t.signed != null && t.maxPeople != null && <span className="signed-tag"> · 👥 {t.signed}/{t.maxPeople}</span>}
               </div>
             )}
           </a>

@@ -1,6 +1,7 @@
 import { createContext, lazy, Suspense, useContext, useEffect, useState } from 'react'
 import { api } from './api'
-import { copyText, formatDate, timeText } from './format'
+import { copyText, formatDate, money, timeText } from './format'
+import { GuestTripCard } from './GuestView'
 import { ALL, DaySelect, dayLabel, dayOption, durationText, kinds } from './Days'
 import type { Panel, PanelFlight, PanelTrip, TripDetails } from './types'
 import { FormError, useSubmit } from './ui'
@@ -75,6 +76,10 @@ function Home({ panel, token, offline, home }: { panel: Panel; token: string; of
         {showPast && <ul className="list">{panel.history.map(t => card(t))}</ul>}
       </section>
     )}
+    {(panel.otherTrips ?? []).length > 0 && <>
+      <h2>Inne wyjazdy</h2>
+      <ul className="list">{panel.otherTrips.map(t => <GuestTripCard key={t.id} trip={t} organizer={panel.organizer} notSigned />)}</ul>
+    </>}
     <Documents panel={panel} />
     {writing
       ? <Contact panel={panel} token={token} offline={offline} onClose={() => setWriting(false)} />
@@ -90,6 +95,7 @@ function TripPage({ trip, home, nearest }: { trip: PanelTrip; home: string; near
   return <>
     <a className="back" href={home}>‹ Moje wyjazdy</a>
     <NextUp trip={trip} nearest={nearest} />
+    <ToPayLine trip={trip} />
     <nav className="tabs" role="tablist">
       {tabs.map(([key, label]) => (
         <button key={key} role="tab" aria-selected={current === key}
@@ -103,6 +109,19 @@ function TripPage({ trip, home, nearest }: { trip: PanelTrip; home: string; near
     {current === 'plan' && <PlanSection trip={trip} />}
     {current === 'info' && <InfoSection trip={trip} />}
   </>
+}
+
+/** Własna dopłata: po „Budżet potwierdzony” kwota (i wpłacone), wcześniej „do potwierdzenia”; organizator – nic. */
+function ToPayLine({ trip }: { trip: PanelTrip }) {
+  const p = trip.toPay
+  if (!p) return null
+  if (!p.confirmed) return <p className="to-pay">💳 Do dopłaty: <strong>do potwierdzenia</strong></p>
+  return (
+    <p className="to-pay">
+      💳 Do dopłaty: <strong className={p.remaining ? '' : 'positive'}>{p.remaining ? money(p.remaining) : 'nic – wszystko opłacone ✓'}</strong>
+      {p.paid ? <span className="muted small"> (wpłacono {money(p.paid)})</span> : null}
+    </p>
+  )
 }
 
 /** „dziś”, „jutro”, „za 12 dni”. */
@@ -134,6 +153,7 @@ function NearestCard({ trip, href }: { trip: PanelTrip; href: string }) {
         </>}
         <span className="small block open-hint">Kliknij, aby zobaczyć szczegóły ›</span>
       </a>
+      <ToPayLine trip={trip} />
       {f && <CheckInButton tripId={trip.id} f={f} />}
     </div>
   )

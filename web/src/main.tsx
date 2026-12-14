@@ -7,6 +7,7 @@ import { PrintView } from './Print'
 import { PeopleView } from './PeopleView'
 import { MessagesView } from './MessagesView'
 import { ParticipantPanel } from './ParticipantPanel'
+import { GuestView } from './GuestView'
 import { AccountView } from './AccountView'
 import { Login } from './Login'
 import { checkAuth, useAuth } from './auth'
@@ -37,6 +38,9 @@ function App() {
   // Panel uczestnika: osobny widok bez kolejki zmian organizatora.
   const panel = hash.match(/^#\/u\/([A-Za-z0-9_-]{20,64})(?:\/t\/([0-9a-f-]{36}))?$/i)
   if (panel) return <ParticipantPanel token={panel[1]} tripId={panel[2]} />
+  // Strona gościa: wspólny link z listą wyjazdów (bez logowania).
+  const guest = hash.match(/^#\/g\/([A-Za-z0-9_-]{20,64})$/)
+  if (guest) return <GuestView token={guest[1]} />
   return <Organizer hash={hash} trip={trip} />
 }
 

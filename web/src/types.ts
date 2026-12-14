@@ -22,6 +22,8 @@ export type Summary = {
 /** pending – zmiana czeka w kolejce na wysłanie (dane z serwera jeszcze jej nie uwzględniają). */
 export type Period = { start: string | null; end: string | null; status: 'upcoming' | 'ongoing' | 'past' | 'noDates' }
 export type TripListItem = { id: string; name: string; organized: boolean; summary: Summary; period: Period; pending?: boolean
+  /** Zapisani (bez organizatorów) i limit miejsc – tylko organizowany. */
+  signed?: number | null; maxPeople?: number | null
   /** Najpilniejsze przypomnienie o odprawie (open – odprawa już otwarta). */
   checkIn?: { text: string; open: boolean } | null
   /** Ile dni do wyjazdu (tylko nadchodzące; 0 – dziś). */
@@ -223,6 +225,8 @@ export type TripDetails = {
   /** Checklista odpraw (każdy lot z lecącymi) i przypomnienia. */
   checkIns: FlightCheckIns[]
   checkInReminders: CheckInReminder[]
+  /** Udostępnianie: strona gościa i „Budżet potwierdzony” w panelu. */
+  guests: GuestInfo
   /** Liczba zmian w kolejce – podsumowanie jest wtedy nieaktualne. */
   pendingChanges?: number
   /** Kiedy pobrano dane z serwera. */
@@ -286,12 +290,24 @@ export type PanelTrip = {
   id: string; name: string; period: Period; flights: PanelFlight[]; hotels: PanelHotel[]; companions: string[]
   insurance: Insurance | null; ownPolicy: string; days: string[]; planItems: PlanItem[]; dayRoutes: DayRoute[]
   daysUntil: number | null; nextDepartureId: string | null
+  /** Własna dopłata: confirmed=false – „do potwierdzenia”; null – organizator. */
+  toPay: { confirmed: boolean; remaining: number | null; paid: number | null } | null
 }
 export type Panel = {
   firstName: string; fullName: string; organizer: Organizer
   documents: { kind: DocumentKind; expiresOn: string | null; warning: string | null }[]
   nearest: PanelTrip | null; upcoming: PanelTrip[]; history: PanelTrip[]
+  /** Wyjazdy, na które osoba nie jest zapisana (to samo, co widzi gość). */
+  otherTrips: GuestTrip[]
 }
+
+/** Udostępnianie wyjazdu; signed – zapisani bez organizatorów. */
+export type GuestInfo = { maxPeople: number; guestPrice: number | null; showToGuests: boolean; budgetConfirmed: boolean; signed: number }
+export type GuestInfoInput = Omit<GuestInfo, 'signed'>
+/** Wyjazd na stronie gościa – bez imion, lotów i kosztów. */
+export type GuestTrip = { id: string; name: string; period: Period; daysUntil: number | null; cities: string[]; hotels: string[]
+  guestPrice: number | null; signed: number; maxPeople: number; full: boolean }
+export type GuestPage = { organizer: Organizer; trips: GuestTrip[] }
 export type MessageItem = { id: string; personId: string; personName: string; tripId: string | null; tripName: string | null
   text: string; createdAt: string; read: boolean }
 

@@ -359,3 +359,13 @@ a.button.small-button, label.button.small-button { min-height: 36px; background:
 .price-check-input { display: grid; gap: 0.25rem; font-weight: 600; }
 .price-check-quick { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .price-check .stats { margin: 0.25rem 0; }
+
+/* Strona gościa i „Inne wyjazdy” w panelu */
+.guest-trip { display: grid; gap: 0.25rem; }
+.guest-trip .small-button { justify-self: start; margin-top: 0.35rem; }
+.guest-facts { margin-top: 0.2rem; }
+.guest-facts .signed.full { color: var(--danger, #b91c1c); font-weight: 600; }
+.not-signed { color: var(--danger, #b91c1c); font-weight: 700; font-size: 0.9rem; }
+.to-pay { margin: 0.5rem 0; padding: 0.5rem 0.75rem; border-radius: 0.6rem; background: var(--surface-2, rgba(127,127,127,0.08)); }
+.next-up .to-pay { margin: 0.5rem 0 0; }
+.signed-tag { font-weight: 600; }

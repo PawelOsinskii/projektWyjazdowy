@@ -16,7 +16,8 @@ public static class TripEndpoints
             return TripPeriod.Sort(list, x => x.Period, x => x.Trip.Name)
                 .Select(x => new TripListItem(x.Trip.Id, x.Trip.Name, x.Trip.Organized, TripCalculator.Summarize(x.Trip), PeriodDto.From(x.Period),
                     x.Period.Status == TripStatus.Past ? null : CheckInAlertDto.From(x.Trip, db.Now),
-                    ParticipantPanel.DaysUntil(x.Period, db.Today)));
+                    ParticipantPanel.DaysUntil(x.Period, db.Today),
+                    x.Trip.Organized ? Guests.Signed(x.Trip) : null, x.Trip.Organized ? x.Trip.MaxPeople : null));
         });
 
         trips.MapGet("/{id:guid}", async (Guid id, Db db) =>
@@ -27,7 +28,7 @@ public static class TripEndpoints
             if (n.Id is { } id && await db.LoadTrip(id) is { } existing) return Results.Ok(await db.Details(existing));
             var v = Validate(n);
             if (!v.IsValid) return v.Problem();
-            var t = new Trip { Id = n.Id ?? Guid.NewGuid(), Organized = n.Organized };
+            var t = new Trip { Id = n.Id ?? Guid.NewGuid(), Organized = n.Organized, ShowToGuests = n.Organized };
             Apply(t, n);
             db.Add(t);
             await db.SaveChangesAsync();
@@ -72,6 +73,23 @@ public static class TripEndpoints
                 if (value?.Trim().Length > max) v.Error(field, $"Najwyżej {max} znaków.");
             if (!v.IsValid) return v.Problem();
             t.Insurance = new Insurance { Company = n.Company?.Trim() ?? "", Policy = n.Policy?.Trim() ?? "", Phone = n.Phone?.Trim() ?? "" };
+            await db.SaveChangesAsync();
+            return Results.Ok(await db.Details(t));
+        });
+
+        // Udostępnianie: strona gościa (limit, cena informacyjna, widoczność) i „Budżet potwierdzony” w panelu uczestnika.
+        trips.MapPut("/{id:guid}/guests", async (Guid id, GuestInfoInput n, Db db) =>
+        {
+            if (await db.LoadTrip(id) is not { } t) return Validation.NotFound("wyjazd");
+            var v = new Validation();
+            if (!t.Organized) v.Error("showToGuests", "Udostępnianie jest tylko w wyjeździe organizowanym.");
+            if (n.MaxPeople is < 1 or > 500) v.Error("maxPeople", "Limit miejsc: od 1 do 500 osób.");
+            if (n.GuestPrice is < 0) v.Error("guestPrice", "Cena nie może być ujemna.");
+            if (!v.IsValid) return v.Problem();
+            t.MaxPeople = n.MaxPeople;
+            t.GuestPrice = n.GuestPrice is > 0 ? n.GuestPrice : null;
+            t.ShowToGuests = n.ShowToGuests;
+            t.BudgetConfirmed = n.BudgetConfirmed;
             await db.SaveChangesAsync();
             return Results.Ok(await db.Details(t));
         });

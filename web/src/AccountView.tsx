@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from './api'
 import { auth, AuthError, useAuth } from './auth'
+import { GuestLinkCard } from './GuestView'
 import { MainNav } from './PeopleView'
 import { Field, FormError, useSubmit } from './ui'
 
@@ -12,6 +13,7 @@ export function AccountView() {
       <header className="bar"><h1>Konto</h1></header>
       <MainNav current="account" />
       <OrganizerCard />
+      <GuestLinkCard />
       <PasswordCard />
       <section className="card">
         <p className="small muted">Zalogowano jako <strong>{email ?? '…'}</strong></p>

@@ -125,6 +125,7 @@ app.MapBookingEndpoints();
 app.MapPeopleEndpoints();
 app.MapPanelEndpoints();
 app.MapCheckInEndpoints();
+app.MapGuestEndpoints();
 app.MapNearbyEndpoints();
 app.MapMapEndpoints();
 app.MapFallbackToFile("{*path:regex(^(?!api/).*$)}", "index.html").AllowAnonymous();

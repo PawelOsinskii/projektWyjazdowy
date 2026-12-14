@@ -19,6 +19,9 @@ public class OrganizerProfile
     public int Id { get; set; } = SingleId;
     public string Name { get; set; } = "";
     public string Phone { get; set; } = "";
+    /// <summary>Wspólny link gościa (lista wyjazdów): kod zaszyfrowany (ponowne wysłanie) i skrót SHA-256 (wyszukiwanie).</summary>
+    public string GuestToken { get; set; } = "";
+    public string? GuestTokenHash { get; set; }
 
     /// <summary>Numer do linku wa.me: same cyfry, bez „+”; polski numer bez kierunkowego dostaje 48.</summary>
     public static string WhatsAppNumber(string phone)

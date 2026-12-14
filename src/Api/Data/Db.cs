@@ -71,6 +71,10 @@ public class Db(DbContextOptions<Db> options, TimeProvider? clock = null) : DbCo
         });
         b.Entity<OrganizerProfile>(e =>
         {
+            e.Property(x => x.GuestTokenHash).HasMaxLength(64);
+            e.HasIndex(x => x.GuestTokenHash).IsUnique();
+            e.Property(x => x.GuestToken).HasMaxLength(200).HasDefaultValue("")
+                .HasConversion(v => FieldCipher.Enc(v), v => FieldCipher.Dec(v));
             e.ToTable("Organizer");
             e.Property(x => x.Id).ValueGeneratedNever();
             e.Property(x => x.Name).HasMaxLength(100);
@@ -86,6 +90,8 @@ public class Db(DbContextOptions<Db> options, TimeProvider? clock = null) : DbCo
         });
         b.Entity<Trip>(e =>
         {
+            e.Property(x => x.GuestPrice).HasColumnType("numeric(12,2)");
+            e.Property(x => x.MaxPeople).HasDefaultValue(Guests.DefaultMaxPeople);
             e.Property(x => x.Name).HasMaxLength(200);
             e.Ignore(x => x.EurRate);
             e.OwnsMany(x => x.Rates, r =>

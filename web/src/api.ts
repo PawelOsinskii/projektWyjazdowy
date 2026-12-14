@@ -3,7 +3,7 @@ import { fetchHttp, LazyStore } from './offline/http'
 import { problem } from './offline/problem'
 import type { Request } from './offline/ops'
 import { uuid } from './offline/uuid'
-import type { Category, CostInput, FlightFields, HotelFields, Place, PlanItemFields, TripDetails, TripInput, NearbySetup, NearbyResult, ImportDone, ImportPreview, Insurance, BookingInput, Person, PersonInput, PersonSecret, Panel, Organizer, MessageItem, PricePreview } from './types'
+import type { Category, CostInput, FlightFields, HotelFields, Place, PlanItemFields, TripDetails, TripInput, NearbySetup, NearbyResult, ImportDone, ImportPreview, Insurance, BookingInput, Person, PersonInput, PersonSecret, Panel, Organizer, MessageItem, PricePreview, GuestPage, GuestInfoInput } from './types'
 
 /** Błąd do pokazania użytkownikowi: komunikat ogólny + błędy przy konkretnych polach. */
 export class ApiError extends Error {
@@ -245,6 +245,11 @@ export const api = {
   sendPanelMessage: (token: string, text: string, tripId: string | null) =>
     online<void>({ method: 'POST', url: `/api/panel/${token}/messages`, body: { text, tripId } }, 'Wysłanie wiadomości wymaga internetu.'),
   organizer: () => online<Organizer>({ method: 'GET', url: '/api/organizer' }),
+  guestLink: (renew = false) =>
+    online<{ token: string }>({ method: renew ? 'POST' : 'GET', url: '/api/guest-link' }, 'Link gościa wymaga internetu.'),
+  guestPage: (token: string) => online<GuestPage>({ method: 'GET', url: `/api/guest/${token}` }, 'Brak internetu – spróbuj za chwilę.'),
+  setGuestInfo: (tripId: string, b: GuestInfoInput) =>
+    tripChange(tripId, { kind: 'setGuests', targetId: tripId, body: b, label: 'Udostępnianie' }),
   saveOrganizer: (b: { name: string; phone: string }) =>
     online<Organizer>({ method: 'PUT', url: '/api/organizer', body: b }, 'Zapis wymaga internetu.'),
   messages: () => online<MessageItem[]>({ method: 'GET', url: '/api/messages' }, 'Wiadomości wymagają internetu.'),

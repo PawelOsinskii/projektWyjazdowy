@@ -2,16 +2,30 @@ using Domain;
 
 namespace Api.Endpoints;
 
-// Panel uczestnika (osobisty link): osobny, okrojony zestaw danych – nigdy kwot, cen, wpłat, PESEL-u, numerów dokumentów
-// ani numerów rezerwacji innych osób.
+// Panel uczestnika (osobisty link): osobny, okrojony zestaw danych – nigdy kosztów, zysku, cudzych kwot, PESEL-u,
+// numerów dokumentów ani numerów rezerwacji innych osób. Własna dopłata tylko po „Budżet potwierdzony” (ToPay).
+// OtherTrips – wyjazdy, na które osoba się nie zapisała (to samo co widzi gość).
 
 public record PanelDto(string FirstName, string FullName, OrganizerDto Organizer, IEnumerable<PanelDocumentDto> Documents,
-    PanelTripDto? Nearest, IEnumerable<PanelTripDto> Upcoming, IEnumerable<PanelTripDto> History);
+    PanelTripDto? Nearest, IEnumerable<PanelTripDto> Upcoming, IEnumerable<PanelTripDto> History, IEnumerable<GuestTripDto> OtherTrips);
+
+/// <summary>Własna dopłata: Confirmed=false – „do potwierdzenia” (bez liczb); null – organizator.</summary>
+public record PanelToPayDto(bool Confirmed, decimal? Remaining, decimal? Paid);
+
+/// <summary>Strona gościa: kontakt organizatora i wyjazdy (bez imion, lotów, kosztów i budżetu).</summary>
+public record GuestDto(OrganizerDto Organizer, IEnumerable<GuestTripDto> Trips);
+
+public record GuestTripDto(Guid Id, string Name, PeriodDto Period, int? DaysUntil, IEnumerable<string> Cities, IEnumerable<string> Hotels,
+    decimal? GuestPrice, int Signed, int MaxPeople, bool Full)
+{
+    public static GuestTripDto From(GuestTrip g) => new(g.Trip.Id, g.Trip.Name, PeriodDto.From(g.Period), g.DaysUntil, g.Cities, g.Hotels,
+        g.Price, g.Signed, g.MaxPeople, g.Full);
+}
 
 public record PanelTripDto(Guid Id, string Name, PeriodDto Period, IEnumerable<PanelFlightDto> Flights, IEnumerable<PanelHotelDto> Hotels,
     IEnumerable<string> Companions, InsuranceDto? Insurance, string OwnPolicy,
     IEnumerable<DateOnly> Days, IEnumerable<PlanItemDto> PlanItems, IEnumerable<DayRouteDto> DayRoutes,
-    int? DaysUntil, Guid? NextDepartureId);
+    int? DaysUntil, Guid? NextDepartureId, PanelToPayDto? ToPay);
 
 public record PanelFlightDto(Guid Id, string Number, string Airline, string FromCode, string FromCity, string ToCode, string ToCity,
     DateOnly DepartureDate, TimeOnly? DepartureTime, DateOnly? ArrivalDate, TimeOnly? ArrivalTime, string TimeText, string RouteText,
@@ -35,7 +49,8 @@ public static class PanelMap
     public static OrganizerDto Organizer(OrganizerProfile? o) =>
         o is null ? new("", "", "") : new(o.Name, o.Phone, o.Phone.Length > 0 ? OrganizerProfile.WhatsAppNumber(o.Phone) : "");
 
-    public static PanelDto From(Person person, IReadOnlyList<PanelTrip> trips, OrganizerProfile? organizer, DateOnly today)
+    public static PanelDto From(Person person, IReadOnlyList<PanelTrip> trips, OrganizerProfile? organizer, DateOnly today,
+        IEnumerable<GuestTrip> others)
     {
         var nearest = ParticipantPanel.Nearest(trips);
         return new(person.FirstName, person.FullName, Organizer(organizer),
@@ -43,7 +58,8 @@ public static class PanelMap
                 .Select(d => new PanelDocumentDto(d.Kind == DocumentKind.Passport ? "passport" : "idCard", d.ExpiresOn, d.Warning)),
             nearest is null ? null : Trip(nearest),
             trips.Where(x => x != nearest && x.Period.Status != TripStatus.Past).Select(Trip),
-            trips.Where(x => x.Period.Status == TripStatus.Past).Select(Trip));
+            trips.Where(x => x.Period.Status == TripStatus.Past).Select(Trip),
+            others.Select(GuestTripDto.From));
     }
 
     static PanelTripDto Trip(PanelTrip x)
@@ -70,6 +86,7 @@ public static class PanelMap
             t.PlanItems.Where(i => i.Date is not null).OrderBy(i => i.Date).ThenBy(i => i.Order).Select(PlanItemDto.From),
             Itinerary.Days(t).Select(d => DayRoute.For(t, d)).Where(r => r.Link is not null)
                 .Select(r => new DayRouteDto(r.Date, r.Link!, r.Stops.Count, r.Skipped)),
-            x.DaysUntil, x.NextDeparture?.Flight.Id);
+            x.DaysUntil, x.NextDeparture?.Flight.Id,
+            Guests.Payment(x.Me, t) is { } pay ? new PanelToPayDto(pay.Confirmed, pay.Remaining, pay.Paid) : null);
     }
 }
