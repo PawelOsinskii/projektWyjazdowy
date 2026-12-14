@@ -2,10 +2,10 @@ import { createContext, lazy, Suspense, useContext, useEffect, useState } from '
 import { api } from './api'
 import { WeatherCard } from './Weather'
 import { copyText, formatDate, money, timeText } from './format'
-import { GuestTripCard } from './GuestView'
+import { GuestTripCard, GuestTripPage } from './GuestView'
 import { Scene } from './Scene'
 import { ALL, DaySelect, dayLabel, dayOption, durationText, kinds } from './Days'
-import type { Panel, PanelFlight, PanelTrip, TripDetails } from './types'
+import type { GuestTripDetails, Panel, PanelFlight, PanelTrip, TripDetails } from './types'
 import { FormError, useSubmit } from './ui'
 
 const MapView = lazy(() => import('./MapView'))
@@ -20,7 +20,7 @@ type Tab = 'flights' | 'hotels' | 'plan' | 'info'
 const tabs: [Tab, string][] = [['flights', '✈️ Loty'], ['hotels', '🏨 Nocleg'], ['plan', '🗓️ Plan'], ['info', 'ℹ️ Info']]
 
 /** Panel uczestnika: strona główna z listą wyjazdów (#/u/{kod}) albo jeden wyjazd (#/u/{kod}/t/{id}). */
-export function ParticipantPanel({ token, tripId }: { token: string; tripId?: string }) {
+export function ParticipantPanel({ token, tripId, otherId }: { token: string; tripId?: string; otherId?: string }) {
   const [panel, setPanel] = useState<Panel | null>(null)
   const [offline, setOffline] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -41,7 +41,8 @@ export function ParticipantPanel({ token, tripId }: { token: string; tripId?: st
     <PanelCtx.Provider value={{ token, setPanel: p => { setPanel(p); setOffline(false) } }}>
       <main className="panel">
         {offline && <p className="small muted">Bez internetu – pokazuję ostatnio pobrane informacje.</p>}
-        {trip ? <TripPage trip={trip} home={home} nearest={trip === panel.nearest} />
+        {otherId ? <OtherTrip token={token} tripId={otherId} panel={panel} home={home} />
+          : trip ? <TripPage trip={trip} home={home} nearest={trip === panel.nearest} />
           : <Home panel={panel} token={token} offline={offline} home={home} />}
       </main>
     </PanelCtx.Provider>
@@ -86,7 +87,7 @@ function Home({ panel, token, offline, home }: { panel: Panel; token: string; of
     )}
     {(panel.otherTrips ?? []).length > 0 && <>
       <h2>Inne wyjazdy</h2>
-      <ul className="list">{panel.otherTrips.map(t => <GuestTripCard key={t.id} trip={t} organizer={panel.organizer} notSigned />)}</ul>
+      <ul className="list">{panel.otherTrips.map(t => <GuestTripCard key={t.id} trip={t} organizer={panel.organizer} href={`${home}/o/${t.id}`} notSigned />)}</ul>
     </>}
     <Documents panel={panel} />
     {(panel.nearest || panel.upcoming.length > 0) && <CalendarCard token={token} />}
@@ -125,13 +126,30 @@ function TripPage({ trip, home, nearest }: { trip: PanelTrip; home: string; near
 function ToPayLine({ trip }: { trip: PanelTrip }) {
   const p = trip.toPay
   if (!p) return null
-  if (!p.confirmed) return <p className="to-pay">💳 Do dopłaty: <strong>do potwierdzenia</strong></p>
+  const deposit = trip.depositText ? <span className="small block muted">{trip.depositText}</span> : null
+  if (!p.confirmed) return <p className="to-pay">💳 Do dopłaty: <strong>do potwierdzenia</strong>{deposit}</p>
   return (
     <p className="to-pay">
       💳 Do dopłaty: <strong className={p.remaining ? '' : 'positive'}>{p.remaining ? money(p.remaining) : 'nic – wszystko opłacone ✓'}</strong>
       {p.paid ? <span className="muted small"> (wpłacono {money(p.paid)})</span> : null}
+      {p.remaining ? deposit : null}
     </p>
   )
+}
+
+/** „Inne wyjazdy”: ta sama strona wyjazdu co dla gościa, z czerwonym „Nie jesteś zapisany”. */
+function OtherTrip({ token, tripId, panel, home }: { token: string; tripId: string; panel: Panel; home: string }) {
+  const [details, setDetails] = useState<GuestTripDetails | null>(null)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    setDetails(null)
+    api.panelOtherTrip(token, tripId).then(setDetails, e => setError(e instanceof Error ? e.message : 'Nie udało się wczytać.'))
+    scrollTo(0, 0)
+  }, [token, tripId])
+  if (error) return <><a className="back-link" href={home}>‹ Moje wyjazdy</a><p className="error card">{error}</p></>
+  if (!details) return <p className="muted">Wczytywanie…</p>
+  return <GuestTripPage details={details} organizer={panel.organizer} back={home} backLabel="Moje wyjazdy"
+    weather={{ tripId, token }} notSigned />
 }
 
 /** „dziś”, „jutro”, „za 12 dni”. */

@@ -27,13 +27,14 @@ public static class WeatherEndpoints
         {
             if (await PanelEndpoints.Find(db, token) is not { } person
                 || await db.Trips.AsNoTracking().Include(t => t.Hotels).Include(t => t.PlanItems)
-                    .FirstOrDefaultAsync(t => t.Id == tripId && t.Participants.Any(p => p.PersonId == person.Id)) is not { } t)
+                    .FirstOrDefaultAsync(t => t.Id == tripId && (t.Participants.Any(p => p.PersonId == person.Id)
+                        || (t.Organized && t.ShowToGuests))) is not { } t)
                 return Results.Problem(statusCode: 404, title: "Nie znaleziono wyjazdu.");
             return Results.Ok(await For(t, db.Today, weather, cache));
         }).AllowAnonymous();   // panel uczestnika – wejście z osobistego linku, bez logowania
     }
 
-    static async Task<WeatherDto> For(Trip t, DateOnly today, IWeather weather, IMemoryCache cache)
+    internal static async Task<WeatherDto> For(Trip t, DateOnly today, IWeather weather, IMemoryCache cache)
     {
         var list = new List<WeatherPlaceDto>();
         foreach (var p in TripWeather.Places(t).Where(p => !TripWeather.IsPast(p, today)))

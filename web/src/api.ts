@@ -3,7 +3,7 @@ import { fetchHttp, LazyStore } from './offline/http'
 import { problem } from './offline/problem'
 import type { Request } from './offline/ops'
 import { uuid } from './offline/uuid'
-import type { Category, CostInput, FlightFields, HotelFields, Place, PlanItemFields, TripDetails, TripInput, NearbySetup, NearbyResult, ImportDone, ImportPreview, Insurance, BookingInput, Person, PersonInput, PersonSecret, Panel, Organizer, MessageItem, PricePreview, GuestPage, GuestInfoInput, TripImport, ImportChoice, ImportRef, WikiSummary, WeatherInfo } from './types'
+import type { Category, CostInput, FlightFields, HotelFields, Place, PlanItemFields, TripDetails, TripInput, NearbySetup, NearbyResult, ImportDone, ImportPreview, Insurance, BookingInput, Person, PersonInput, PersonSecret, Panel, Organizer, MessageItem, PricePreview, GuestPage, GuestInfoInput, TripImport, ImportChoice, ImportRef, WikiSummary, WeatherInfo, GuestTripDetails } from './types'
 
 /** Błąd do pokazania użytkownikowi: komunikat ogólny + błędy przy konkretnych polach. */
 export class ApiError extends Error {
@@ -300,6 +300,12 @@ export const api = {
   guestLink: (renew = false) =>
     online<{ token: string }>({ method: renew ? 'POST' : 'GET', url: '/api/guest-link' }, 'Link gościa wymaga internetu.'),
   guestPage: (token: string) => online<GuestPage>({ method: 'GET', url: `/api/guest/${token}` }, 'Brak internetu – spróbuj za chwilę.'),
+  guestTrip: (token: string, tripId: string) =>
+    online<GuestTripDetails>({ method: 'GET', url: `/api/guest/${token}/trips/${tripId}` }, 'Brak internetu – spróbuj za chwilę.'),
+  guestWeather: (token: string, tripId: string) =>
+    online<WeatherInfo>({ method: 'GET', url: `/api/guest/${token}/trips/${tripId}/weather` }, 'Pogoda wymaga internetu.'),
+  panelOtherTrip: (token: string, tripId: string) =>
+    online<GuestTripDetails>({ method: 'GET', url: `/api/panel/${token}/other/${tripId}` }, 'Brak internetu – spróbuj za chwilę.'),
   setTheme: (tripId: string, theme: string | null) =>
     tripChange(tripId, { kind: 'setTheme', targetId: tripId, body: { theme }, label: 'Motyw wyjazdu' }),
   setGuestInfo: (tripId: string, b: GuestInfoInput) =>

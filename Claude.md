@@ -95,6 +95,10 @@ Używana na komputerze i w przeglądarce telefonu, często w podróży przy sła
   miasta i nazwy hoteli, cena dla gości, „zapisanych 8/20” (uczestnicy bez organizatorów / limit miejsc, domyślnie 20).
   Cena dla gości to tylko informacja – nie wchodzi do budżetu ani zysku. Nigdy imion, lotów, kosztów ani budżetu.
 - Zapisów przez stronę nie ma – „Chcę jechać” otwiera WhatsAppa do organizatora.
+- Strona jednego wyjazdu (`#/g/{kod}/t/{id}`, „Udostępnij”; w panelu „Inne wyjazdy” – `#/u/{kod}/o/{id}`): co w cenie, poza ceną,
+  dokument (dowód / paszport), zapisy do, zaliczka (tylko informacja), typowa pogoda, program (godzina + tytuł punktu, bez opisów).
+  Wolne miejsca liczy Domain: najwyżej 3 – „Zostały 2 miejsca” na czerwono; pełny – „Brak miejsc – lista rezerwowa”; po terminie – „Zapisy zakończone”.
+  Uczestnik widzi zaliczkę przy swojej dopłacie.
 - Strona główna panelu: lista wyjazdów, wyróżniony najbliższy (licznik dni, wylot, „bądź na lotnisku”).
 - Odprawa online otwiera się wg linii (liczy Domain `CheckIns`): Ryanair (FR, RK) 72 h, Wizz Air (W6, W4, W9) 24 h, pozostałe 36 h przed wylotem;
   otwarta do wylotu. Status odprawy osobno dla każdej osoby i lotu. Uczestnik: link do linii + „Zaznacz: odprawa zrobiona”

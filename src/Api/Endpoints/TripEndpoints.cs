@@ -97,7 +97,17 @@ public static class TripEndpoints
             if (!t.Organized) v.Error("showToGuests", "Udostępnianie jest tylko w wyjeździe organizowanym.");
             if (n.MaxPeople is < 1 or > 500) v.Error("maxPeople", "Limit miejsc: od 1 do 500 osób.");
             if (n.GuestPrice is < 0) v.Error("guestPrice", "Cena nie może być ujemna.");
+            if (n.Deposit is < 0) v.Error("deposit", "Zaliczka nie może być ujemna.");
+            if (n.Document is not null and not "" && DocumentNames.Parse(n.Document) is null) v.Error("document", "Nieznany dokument.");
+            if ((n.Included ?? "").Length > 2000) v.Error("included", "Najwyżej 2000 znaków.");
+            if ((n.Excluded ?? "").Length > 2000) v.Error("excluded", "Najwyżej 2000 znaków.");
             if (!v.IsValid) return v.Problem();
+            if (n.Included is not null) t.IncludedText = n.Included.Trim();
+            if (n.Excluded is not null) t.ExcludedText = n.Excluded.Trim();
+            if (n.Document is not null) t.RequiredDocument = DocumentNames.Parse(n.Document);
+            t.SignupDeadline = n.SignupDeadline;
+            t.Deposit = n.Deposit is > 0 ? n.Deposit : null;
+            t.DepositDue = t.Deposit is null ? null : n.DepositDue;
             t.MaxPeople = n.MaxPeople;
             t.GuestPrice = n.GuestPrice is > 0 ? n.GuestPrice : null;
             t.ShowToGuests = n.ShowToGuests;

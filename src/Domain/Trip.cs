@@ -41,6 +41,17 @@ public class Trip
     public decimal? GuestPrice { get; set; }
     /// <summary>Wyjazd widoczny na stronie gościa (tylko organizowany).</summary>
     public bool ShowToGuests { get; set; }
+    /// <summary>„Co w cenie” dla gości – jedna pozycja w linii.</summary>
+    public string IncludedText { get; set; } = "";
+    /// <summary>„Poza ceną” dla gości – jedna pozycja w linii.</summary>
+    public string ExcludedText { get; set; } = "";
+    /// <summary>Wymagany dokument (dowód czy paszport); null – nie podano.</summary>
+    public TravelDocument? RequiredDocument { get; set; }
+    /// <summary>Zapisy do (włącznie).</summary>
+    public DateOnly? SignupDeadline { get; set; }
+    /// <summary>Zaliczka (zł) – informacja dla gości i uczestników, nie liczy się do budżetu.</summary>
+    public decimal? Deposit { get; set; }
+    public DateOnly? DepositDue { get; set; }
     /// <summary>Budżet potwierdzony: uczestnik widzi w panelu swoją kwotę do dopłaty (wcześniej „do potwierdzenia”).</summary>
     public bool BudgetConfirmed { get; set; }
     /// <summary>Motyw ilustracji wybrany ręcznie; null – dobierany sam (<see cref="TripThemes.Detect"/>).</summary>
@@ -126,3 +137,6 @@ public class Payment
     public decimal Amount { get; set; }
     public DateOnly PaidOn { get; set; }
 }
+
+/// <summary>Dokument potrzebny na wyjazd (informacja dla gości).</summary>
+public enum TravelDocument { IdCard, Passport }

@@ -96,7 +96,7 @@ export function tripFromCreate(op: Op): TripDetails {
     pricePerPerson: b.pricePerPerson ?? 0, targetProfit: b.targetProfit ?? 0, rates: [], missingRates: [], currencies: [], insurance: { company: '', policy: '', phone: '' }, bookings: [],
     summary: emptySummary, costs: [], participants: [], flights: [], hotels: [],
     startDate: b.startDate ?? null, endDate: b.endDate ?? null, suggestedStart: null, suggestedEnd: null, days: [], planItems: [], toPay: { items: [], autoPln: 0, manualPln: 0, totalPln: 0 }, dayRoutes: [], period: noPeriod, checkIns: [], checkInReminders: [],
-    guests: { maxPeople: 20, guestPrice: null, showToGuests: !!b.organized, budgetConfirmed: false, signed: 0 },
+    guests: { maxPeople: 20, guestPrice: null, showToGuests: !!b.organized, budgetConfirmed: false, signed: 0, included: '', excluded: '', document: null, signupDeadline: null, deposit: null, depositDue: null },
     theme: { theme: 'city', chosen: null },
   }
 }

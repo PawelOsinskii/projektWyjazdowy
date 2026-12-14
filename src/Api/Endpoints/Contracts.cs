@@ -75,8 +75,10 @@ public record MoveInput(int Delta);
 /// <summary>PaidOn = null – dzisiaj.</summary>
 /// <summary>Wpłata; AmountPln – tylko wpłata na koszt w obcej walucie: ile faktycznie zapłacono w zł (wymagane).</summary>
 /// <summary>Udostępnianie wyjazdu: limit miejsc, cena dla gości (tylko informacja), „Pokaż gościom”, „Budżet potwierdzony”; Signed – zapisani bez organizatorów.</summary>
-public record GuestInfoDto(int MaxPeople, decimal? GuestPrice, bool ShowToGuests, bool BudgetConfirmed, int Signed);
-public record GuestInfoInput(int MaxPeople, decimal? GuestPrice, bool ShowToGuests, bool BudgetConfirmed);
+public record GuestInfoDto(int MaxPeople, decimal? GuestPrice, bool ShowToGuests, bool BudgetConfirmed, int Signed,
+    string Included = "", string Excluded = "", string? Document = null, DateOnly? SignupDeadline = null, decimal? Deposit = null, DateOnly? DepositDue = null);
+public record GuestInfoInput(int MaxPeople, decimal? GuestPrice, bool ShowToGuests, bool BudgetConfirmed,
+    string? Included = null, string? Excluded = null, string? Document = null, DateOnly? SignupDeadline = null, decimal? Deposit = null, DateOnly? DepositDue = null);
 
 /// <summary>Motyw ilustracji: Theme – używany (ręczny albo dobrany), Chosen – wybrany ręcznie (null = sam).</summary>
 public record ThemeDto(string Theme, string? Chosen)
@@ -190,7 +192,8 @@ public record TripDetails(Guid Id, string Name, bool Organized, int PlannedPayer
             x.People.Select(p => new CheckInPersonDto(p.Participant.Id, p.Participant.FullName, p.CheckIn is not null,
                 p.CheckIn is { } c ? Camel(c.DoneBy) : null, p.CheckIn?.DoneAt, p.PassAvailable)))),
         Domain.CheckIns.Reminders(t, now).Select(r => new CheckInReminderDto(r.Flight.Flight.Id, r.Text, r.Flight.State == CheckInState.Open)),
-        new GuestInfoDto(t.MaxPeople, t.GuestPrice, t.ShowToGuests, t.BudgetConfirmed, Domain.Guests.Signed(t)),
+        new GuestInfoDto(t.MaxPeople, t.GuestPrice, t.ShowToGuests, t.BudgetConfirmed, Domain.Guests.Signed(t),
+            t.IncludedText, t.ExcludedText, DocumentNames.Name(t.RequiredDocument), t.SignupDeadline, t.Deposit, t.DepositDue),
         ThemeDto.From(t));
 
     static string Camel<T>(T e) where T : Enum { var s = e.ToString(); return char.ToLowerInvariant(s[0]) + s[1..]; }
@@ -311,3 +314,9 @@ public record RateInput(decimal? Rate);
 /// <summary>Kurs waluty w wyjeździe; NbpDate null – wpisany ręcznie; InUse – waluta użyta w kosztach.</summary>
 public record RateDto(string Code, string Name, string Symbol, decimal Rate, DateOnly? NbpDate, bool InUse);
 public record CurrencyDto(string Code, string Name, string Symbol, bool Popular);
+
+public static class DocumentNames
+{
+    public static string? Name(Domain.TravelDocument? d) => d switch { Domain.TravelDocument.IdCard => "idCard", Domain.TravelDocument.Passport => "passport", _ => null };
+    public static Domain.TravelDocument? Parse(string? s) => s switch { "idCard" => Domain.TravelDocument.IdCard, "passport" => Domain.TravelDocument.Passport, _ => null };
+}

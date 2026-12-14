@@ -16,16 +16,27 @@ public record PanelToPayDto(bool Confirmed, decimal? Remaining, decimal? Paid);
 public record GuestDto(OrganizerDto Organizer, IEnumerable<GuestTripDto> Trips);
 
 public record GuestTripDto(Guid Id, string Name, PeriodDto Period, int? DaysUntil, IEnumerable<string> Cities, IEnumerable<string> Hotels,
-    decimal? GuestPrice, int Signed, int MaxPeople, bool Full, string Theme)
+    decimal? GuestPrice, int Signed, int MaxPeople, bool Full, string Theme,
+    string? Availability = null, bool Urgent = false, string? DeadlineText = null, string? DepositText = null)
 {
     public static GuestTripDto From(GuestTrip g) => new(g.Trip.Id, g.Trip.Name, PeriodDto.From(g.Period), g.DaysUntil, g.Cities, g.Hotels,
-        g.Price, g.Signed, g.MaxPeople, g.Full, ThemeDto.Name(TripThemes.For(g.Trip)));
+        g.Price, g.Signed, g.MaxPeople, g.Full, ThemeDto.Name(TripThemes.For(g.Trip)), g.Availability, g.Urgent, g.DeadlineText, g.DepositText);
+}
+
+public record GuestDayDto(DateOnly Date, IEnumerable<string> Items);
+
+/// <summary>Strona jednego wyjazdu dla gościa: „co w cenie”, „poza ceną”, dokument, program dni (bez lotów, imion i kosztów).</summary>
+public record GuestTripDetailsDto(GuestTripDto Trip, IEnumerable<string> Included, IEnumerable<string> Excluded, string? Document,
+    IEnumerable<GuestDayDto> Program)
+{
+    public static GuestTripDetailsDto From(GuestTrip g) => new(GuestTripDto.From(g), Guests.Lines(g.Trip.IncludedText),
+        Guests.Lines(g.Trip.ExcludedText), Guests.DocumentText(g.Trip), Guests.Program(g.Trip).Select(d => new GuestDayDto(d.Date, d.Items)));
 }
 
 public record PanelTripDto(Guid Id, string Name, PeriodDto Period, IEnumerable<PanelFlightDto> Flights, IEnumerable<PanelHotelDto> Hotels,
     IEnumerable<string> Companions, InsuranceDto? Insurance, string OwnPolicy,
     IEnumerable<DateOnly> Days, IEnumerable<PlanItemDto> PlanItems, IEnumerable<DayRouteDto> DayRoutes,
-    int? DaysUntil, Guid? NextDepartureId, PanelToPayDto? ToPay, string Theme);
+    int? DaysUntil, Guid? NextDepartureId, PanelToPayDto? ToPay, string Theme, string? DepositText = null);
 
 public record PanelFlightDto(Guid Id, string Number, string Airline, string FromCode, string FromCity, string ToCode, string ToCity,
     DateOnly DepartureDate, TimeOnly? DepartureTime, DateOnly? ArrivalDate, TimeOnly? ArrivalTime, string TimeText, string RouteText,
@@ -88,6 +99,6 @@ public static class PanelMap
                 .Select(r => new DayRouteDto(r.Date, r.Link!, r.Stops.Count, r.Skipped)),
             x.DaysUntil, x.NextDeparture?.Flight.Id,
             Guests.Payment(x.Me, t) is { } pay ? new PanelToPayDto(pay.Confirmed, pay.Remaining, pay.Paid) : null,
-            ThemeDto.Name(TripThemes.For(t)));
+            ThemeDto.Name(TripThemes.For(t)), x.Me.Organizer ? null : Guests.DepositText(t));
     }
 }

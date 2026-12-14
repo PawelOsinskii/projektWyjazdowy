@@ -326,6 +326,8 @@ export type PanelTrip = {
   /** Własna dopłata: confirmed=false – „do potwierdzenia”; null – organizator. */
   toPay: { confirmed: boolean; remaining: number | null; paid: number | null } | null
   theme: string
+  /** „Zaliczka 500 zł do 20.03.2027” (organizator – brak). */
+  depositText?: string | null
 }
 export type Panel = {
   firstName: string; fullName: string; organizer: Organizer
@@ -336,11 +338,17 @@ export type Panel = {
 }
 
 /** Udostępnianie wyjazdu; signed – zapisani bez organizatorów. */
-export type GuestInfo = { maxPeople: number; guestPrice: number | null; showToGuests: boolean; budgetConfirmed: boolean; signed: number }
+export type GuestInfo = { maxPeople: number; guestPrice: number | null; showToGuests: boolean; budgetConfirmed: boolean; signed: number
+  included: string; excluded: string; document: 'idCard' | 'passport' | null; signupDeadline: string | null
+  deposit: number | null; depositDue: string | null }
 export type GuestInfoInput = Omit<GuestInfo, 'signed'>
 /** Wyjazd na stronie gościa – bez imion, lotów i kosztów. */
 export type GuestTrip = { id: string; name: string; period: Period; daysUntil: number | null; cities: string[]; hotels: string[]
-  guestPrice: number | null; signed: number; maxPeople: number; full: boolean; theme: string }
+  guestPrice: number | null; signed: number; maxPeople: number; full: boolean; theme: string
+  /** „Zostały 2 miejsca”, „Brak miejsc – lista rezerwowa”, „Zapisy zakończone” (urgent – na czerwono). */
+  availability?: string | null; urgent?: boolean; deadlineText?: string | null; depositText?: string | null }
+export type GuestTripDetails = { trip: GuestTrip; included: string[]; excluded: string[]; document: string | null
+  program: { date: string; items: string[] }[] }
 export type GuestPage = { organizer: Organizer; trips: GuestTrip[] }
 export type MessageItem = { id: string; personId: string; personName: string; tripId: string | null; tripName: string | null
   text: string; createdAt: string; read: boolean }

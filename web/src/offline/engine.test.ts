@@ -10,7 +10,7 @@ const summary = { payers: 8, people: 10, totalCost: 100, costPerPayer: 12.5, exp
 const trip = (patch: Partial<TripDetails> = {}): TripDetails => ({
   id: 't1', name: 'Narty', organized: true, plannedPayers: 8, organizers: 2, pricePerPerson: 700,
   targetProfit: 0, summary, costs: [], participants: [], flights: [], hotels: [],
-  guests: { maxPeople: 20, guestPrice: null, showToGuests: true, budgetConfirmed: false, signed: 0 },
+  guests: { maxPeople: 20, guestPrice: null, showToGuests: true, budgetConfirmed: false, signed: 0, included: '', excluded: '', document: null, signupDeadline: null, deposit: null, depositDue: null },
   theme: { theme: 'city', chosen: null },
   startDate: null, endDate: null, suggestedStart: null, suggestedEnd: null, days: [], planItems: [], toPay: { items: [], autoPln: 0, manualPln: 0, totalPln: 0 }, dayRoutes: [],
   period: { start: null, end: null, status: 'noDates' }, rates: [], missingRates: [], currencies: [], insurance: { company: '', policy: '', phone: '' }, bookings: [], checkIns: [], checkInReminders: [], ...patch,

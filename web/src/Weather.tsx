@@ -6,14 +6,15 @@ import type { WeatherInfo } from './types'
  * Pogoda pobytu: prognoza na dni (do 15 dni przed wyjazdem) albo typowa pogoda z 10 lat w te same dni.
  * Liczy serwer (Domain + Open-Meteo); bez internetu karta się nie pokazuje.
  */
-export function WeatherCard({ tripId, token }: { tripId: string; token?: string }) {
+export function WeatherCard({ tripId, token, guestToken }: { tripId: string; token?: string; guestToken?: string }) {
   const [data, setData] = useState<WeatherInfo | null>(null)
   useEffect(() => {
     let live = true
     setData(null)
-    ;(token ? api.panelWeather(token, tripId) : api.tripWeather(tripId)).then(d => { if (live) setData(d) }, () => {})
+    const load = guestToken ? api.guestWeather(guestToken, tripId) : token ? api.panelWeather(token, tripId) : api.tripWeather(tripId)
+    load.then(d => { if (live) setData(d) }, () => {})
     return () => { live = false }
-  }, [tripId, token])
+  }, [tripId, token, guestToken])
   const places = (data?.places ?? []).filter(p => p.mode !== 'none')
   if (places.length === 0) return null
   const range = (from: string, to: string) =>

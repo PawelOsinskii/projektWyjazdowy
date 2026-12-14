@@ -722,12 +722,29 @@ namespace Api.Data.Migrations
                     b.Property<bool>("BudgetConfirmed")
                         .HasColumnType("boolean");
 
+                    b.Property<decimal?>("Deposit")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<DateOnly?>("DepositDue")
+                        .HasColumnType("date");
+
                     b.Property<DateOnly?>("EndDate")
                         .HasColumnType("date");
+
+                    b.Property<string>("ExcludedText")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
 
                     b.Property<decimal?>("GuestPrice")
                         .HasPrecision(12, 2)
                         .HasColumnType("numeric(12,2)");
+
+                    b.Property<string>("IncludedText")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
 
                     b.Property<int>("MaxPeople")
                         .ValueGeneratedOnAdd()
@@ -752,8 +769,15 @@ namespace Api.Data.Migrations
                         .HasPrecision(12, 2)
                         .HasColumnType("numeric(12,2)");
 
+                    b.Property<string>("RequiredDocument")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<bool>("ShowToGuests")
                         .HasColumnType("boolean");
+
+                    b.Property<DateOnly?>("SignupDeadline")
+                        .HasColumnType("date");
 
                     b.Property<DateOnly?>("StartDate")
                         .HasColumnType("date");

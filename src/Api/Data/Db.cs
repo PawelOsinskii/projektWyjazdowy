@@ -91,6 +91,10 @@ public class Db(DbContextOptions<Db> options, TimeProvider? clock = null) : DbCo
         b.Entity<Trip>(e =>
         {
             e.Property(x => x.GuestPrice).HasColumnType("numeric(12,2)");
+            e.Property(x => x.Deposit).HasColumnType("numeric(12,2)");
+            e.Property(x => x.IncludedText).HasMaxLength(2000);
+            e.Property(x => x.ExcludedText).HasMaxLength(2000);
+            e.Property(x => x.RequiredDocument).HasConversion<string>().HasMaxLength(20);
             e.Property(x => x.Theme).HasConversion<string>().HasMaxLength(20);
             e.Property(x => x.MaxPeople).HasDefaultValue(Guests.DefaultMaxPeople);
             e.Property(x => x.Name).HasMaxLength(200);

@@ -3,7 +3,7 @@ import { api } from './api'
 import { amountText, dateValue, formatDate } from './format'
 import { CurrencySelect } from './Currency'
 import { Scene, themes } from './Scene'
-import type { Category, Rate, TripDetails } from './types'
+import type { Category, Rate, TripDetails, GuestInfoInput } from './types'
 import { Field, FormError, readAmount, readCount, amountProps, useSubmit } from './ui'
 
 type Props = {
@@ -160,6 +160,12 @@ function SharingCard({ trip, onTrip }: { trip: TripDetails; onTrip: (t: TripDeta
   const [price, setPrice] = useState(amountText(g.guestPrice))
   const [show, setShow] = useState(g.showToGuests)
   const [confirmed, setConfirmed] = useState(g.budgetConfirmed)
+  const [included, setIncluded] = useState(g.included ?? '')
+  const [excluded, setExcluded] = useState(g.excluded ?? '')
+  const [doc, setDoc] = useState<string>(g.document ?? '')
+  const [deadline, setDeadline] = useState(g.signupDeadline ?? '')
+  const [deposit, setDeposit] = useState(amountText(g.deposit))
+  const [depositDue, setDepositDue] = useState(g.depositDue ?? '')
   const [saved, setSaved] = useState(false)
   const s = useSubmit()
   return (
@@ -170,6 +176,8 @@ function SharingCard({ trip, onTrip }: { trip: TripDetails; onTrip: (t: TripDeta
         onTrip(await api.setGuestInfo(trip.id, {
           maxPeople: readCount('maxPeople', max), guestPrice: readAmount('guestPrice', price, false),
           showToGuests: show, budgetConfirmed: confirmed,
+          included, excluded, document: (doc || null) as GuestInfoInput['document'], signupDeadline: deadline || null,
+          deposit: readAmount('deposit', deposit, false), depositDue: depositDue || null,
         }))
         setSaved(true)
       })
@@ -188,6 +196,31 @@ function SharingCard({ trip, onTrip }: { trip: TripDetails; onTrip: (t: TripDeta
         <input type="checkbox" checked={show} onChange={e => setShow(e.target.checked)} />
         <span>Pokaż gościom<span className="muted small block">wyjazd na stronie gościa: nazwa, daty, hotele, cena dla gości i „zapisanych {g.signed}/{max || g.maxPeople}”</span></span>
       </label>
+      <h3>Strona wyjazdu dla gości</h3>
+      <Field label="Co w cenie" error={s.field('included')} hint="jedna pozycja w linii, np. lot z bagażem podręcznym">
+        <textarea rows={4} value={included} onChange={e => setIncluded(e.target.value)} />
+      </Field>
+      <Field label="Poza ceną" error={s.field('excluded')} hint="jedna pozycja w linii, np. jedzenie, podatek miejski">
+        <textarea rows={3} value={excluded} onChange={e => setExcluded(e.target.value)} />
+      </Field>
+      <div className="grid2">
+        <Field label="Dokument" error={s.field('document')}>
+          <select value={doc} onChange={e => setDoc(e.target.value)}>
+            <option value="">nie podawaj</option>
+            <option value="idCard">wystarczy dowód osobisty</option>
+            <option value="passport">potrzebny paszport</option>
+          </select>
+        </Field>
+        <Field label="Zapisy do" error={s.field('signupDeadline')}>
+          <input type="date" value={deadline} onChange={e => setDeadline(e.target.value)} />
+        </Field>
+        <Field label="Zaliczka (zł)" error={s.field('deposit')} hint="tylko informacja – nie liczy się do budżetu">
+          <input {...amountProps} placeholder="bez zaliczki" value={deposit} onChange={e => setDeposit(e.target.value)} />
+        </Field>
+        <Field label="Zaliczka do" error={s.field('depositDue')}>
+          <input type="date" value={depositDue} onChange={e => setDepositDue(e.target.value)} />
+        </Field>
+      </div>
       <label className="check">
         <input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />
         <span>Budżet potwierdzony<span className="muted small block">uczestnicy widzą w panelu, ile mają dopłacić; bez tego – „do potwierdzenia”</span></span>

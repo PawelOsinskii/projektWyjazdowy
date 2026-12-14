@@ -36,11 +36,11 @@ function App() {
   const hash = useHash()
   const trip = hash.match(/^#\/trip\/([0-9a-f-]{36})(?:\/(\w+))?$/i)
   // Panel uczestnika: osobny widok bez kolejki zmian organizatora.
-  const panel = hash.match(/^#\/u\/([A-Za-z0-9_-]{20,64})(?:\/t\/([0-9a-f-]{36}))?$/i)
-  if (panel) return <ParticipantPanel token={panel[1]} tripId={panel[2]} />
+  const panel = hash.match(/^#\/u\/([A-Za-z0-9_-]{20,64})(?:\/(t|o)\/([0-9a-f-]{36}))?$/i)
+  if (panel) return <ParticipantPanel token={panel[1]} tripId={panel[2] === 't' ? panel[3] : undefined} otherId={panel[2] === 'o' ? panel[3] : undefined} />
   // Strona gościa: wspólny link z listą wyjazdów (bez logowania).
-  const guest = hash.match(/^#\/g\/([A-Za-z0-9_-]{20,64})$/)
-  if (guest) return <GuestView token={guest[1]} />
+  const guest = hash.match(/^#\/g\/([A-Za-z0-9_-]{20,64})(?:\/t\/([0-9a-f-]{36}))?$/i)
+  if (guest) return <GuestView token={guest[1]} tripId={guest[2]} />
   return <Organizer hash={hash} trip={trip} />
 }
 

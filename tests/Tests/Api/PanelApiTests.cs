@@ -146,6 +146,8 @@ public class PanelApiTests(ApiFactory api)
         var token = (await c.GetFromJsonAsync<LinkDto>($"/api/people/{me.Id}/link"))!.Token;
         var anon = api.CreateAnonymousClient();
         Assert.Equal("climate", (await anon.GetFromJsonAsync<WeatherDto>($"/api/panel/{token}/trips/{far.Id}/weather"))!.Places[0].Mode);
+        Assert.Equal(HttpStatusCode.OK, (await anon.GetAsync($"/api/panel/{token}/trips/{near.Id}/weather")).StatusCode);   // widoczny dla gości
+        await c.PutAsJsonAsync($"/api/trips/{near.Id}/guests", new GuestInfoInput(20, null, false, false)).Ok<TripDetails>();
         Assert.Equal(HttpStatusCode.NotFound, (await anon.GetAsync($"/api/panel/{token}/trips/{near.Id}/weather")).StatusCode);
     }
 }
