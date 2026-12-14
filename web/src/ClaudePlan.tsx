@@ -128,7 +128,7 @@ export function ClaudePlan({ trip, onTrip, onShowMap, onClose }:
   )
 }
 
-function Warnings({ list }: { list: string[] }) {
+export function Warnings({ list }: { list: string[] }) {
   if (list.length === 0) return null
   return <ul className="import-warnings">{list.map((w, n) => <li key={n}>{w}</li>)}</ul>
 }

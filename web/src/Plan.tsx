@@ -3,6 +3,7 @@ import { CheckInChecklist } from './CheckIns'
 import { api, ApiError } from './api'
 import { amountText, copyText, dateValue, formatDate, money, timeText, timeValue } from './format'
 import { ClaudePlan } from './ClaudePlan'
+import { ClaudeImport } from './ClaudeImport'
 import { ALL, Days, IDEAS } from './Days'
 import type { Booking, Category, Flight, FlightFields, Hotel, HotelFields, Place, RoomFields, TripDetails } from './types'
 import { amountProps, Field, FormError, readAmount, Segmented, useSubmit } from './ui'
@@ -49,9 +50,13 @@ export function Plan({ trip, categories, onTrip }: Props & { categories: Categor
 export function Travel({ trip, onTrip }: Props) {
   const [editingFlight, setEditingFlight] = useState<string | null>(null) // id albo 'new'
   const [editingHotel, setEditingHotel] = useState<string | null>(null)
+  const [importing, setImporting] = useState(false)
 
   return (
     <section>
+      {importing
+        ? <ClaudeImport trip={trip} onTrip={onTrip} onClose={() => setImporting(false)} />
+        : <button className="wide" onClick={() => setImporting(true)}>🤖 Import z Claude (loty, noclegi, uczestnicy, koszty)</button>}
 
       <CheckInChecklist trip={trip} onTrip={onTrip} />
 

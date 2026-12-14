@@ -272,6 +272,14 @@ public record CategoryDto(Guid Id, string Name, bool BuiltIn, bool InUse);
 
 public record PlanPromptInput(string? Wishes);
 public record PlanImportInput(string? Text, bool Replace = false, bool Pins = true);
+
+/// <summary>Import lotów, uczestników, hoteli i kosztów z odpowiedzi Claude – podgląd; zapis robi aplikacja zwykłymi zmianami.</summary>
+public record TripImportInput(string? Text);
+public record TripImportDto(IEnumerable<ImportFlight> Flights, IEnumerable<ImportParticipant> Participants,
+    IEnumerable<ImportHotel> Hotels, IEnumerable<ImportCost> Costs, IEnumerable<string> Warnings)
+{
+    public static TripImportDto From(TripImportResult r) => new(r.Flights, r.Participants, r.Hotels, r.Costs, r.Warnings);
+}
 public record ImportedItemDto(DateOnly? Date, TimeOnly? Time, string Title, string Kind, int? DurationMinutes,
     string PlaceName, string Address, string Description, string? Link)
 {

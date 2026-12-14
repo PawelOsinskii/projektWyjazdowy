@@ -259,6 +259,27 @@ export type ImportedItem = {
   placeName: string; address: string; description: string; link: string | null
 }
 export type ImportPreview = { items: ImportedItem[]; warnings: string[] }
+/** Import lotów, uczestników, hoteli i kosztów z Claude (podgląd z serwera). Ref: istniejący (existingId) albo z importu (index). */
+export type ImportRef = { existingId: string | null; index: number | null }
+export type ImportPayment = { amount: number; paidOn: string | null; amountPln: number | null }
+export type ImportFlight = FlightFields & { exists: boolean }
+export type ImportParticipant = {
+  fullName: string; organizer: boolean; amountDue: number | null; bookingCode: string | null; flights: ImportRef[]
+  payments: ImportPayment[]; existingParticipantId: string | null; personId: string | null
+}
+export type ImportRoom = { name: string; beds: number; description: string; price: number | null; people: ImportRef[]; peopleNames: string[] }
+export type ImportHotel = {
+  name: string; address: string; city: string; checkIn: string | null; checkOut: string | null; price: number | null; currency: string
+  rooms: ImportRoom[]; exists: boolean
+}
+export type ImportCost = {
+  categoryId: string; categoryName: string; name: string; amount: number; currency: string; perPerson: boolean
+  dueDate: string | null; payments: ImportPayment[]; exists: boolean
+}
+export type TripImport = { flights: ImportFlight[]; participants: ImportParticipant[]; hotels: ImportHotel[]; costs: ImportCost[]; warnings: string[] }
+/** Co zaznaczono do importu – indeksy w sekcjach. */
+export type ImportChoice = { flights: number[]; participants: number[]; hotels: number[]; costs: number[] }
+
 export type ImportDone = { trip: TripDetails; added: number; pinned: number; warnings: string[] }
 
 // --- Baza osób (bez PESEL-u i numerów dokumentów – te tylko przez „Pokaż”) ---

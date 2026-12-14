@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Api.Data;
 using Api.External;
 using Domain;
@@ -55,6 +56,19 @@ public static class ItineraryEndpoints
             if (await db.LoadTrip(tripId) is not { } t) return Validation.NotFound("wyjazd");
             if (n.Wishes?.Length > 2000) return new Validation().Error("wishes", "Najwyżej 2000 znaków.").Problem();
             return Results.Ok(new MessageDto(PlanImport.Prompt(t, n.Wishes)));
+        });
+
+        // Import lotów, uczestników, hoteli i kosztów: prompt (bez imion i kwot) i podgląd dopasowany do wyjazdu i bazy osób.
+        app.MapPost("/api/trips/{tripId:guid}/import/prompt", async (Guid tripId, Db db) =>
+            await db.LoadTrip(tripId) is { } t ? Results.Ok(new MessageDto(TripImport.Prompt(t))) : Validation.NotFound("wyjazd"));
+
+        app.MapPost("/api/trips/{tripId:guid}/import/preview", async (Guid tripId, TripImportInput n, Db db) =>
+        {
+            if (await db.LoadTrip(tripId) is not { } t) return Validation.NotFound("wyjazd");
+            if (ImportText(new PlanImportInput(n.Text)) is { } bad) return bad;
+            var people = await db.People.AsNoTracking().ToListAsync();
+            var categories = await db.CostCategories.AsNoTracking().ToListAsync();
+            return Results.Ok(TripImportDto.From(TripImport.Parse(t, people, categories, n.Text)));
         });
 
         plan.MapPost("/import/preview", async (Guid tripId, PlanImportInput n, Db db) =>

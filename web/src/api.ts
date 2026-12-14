@@ -3,7 +3,7 @@ import { fetchHttp, LazyStore } from './offline/http'
 import { problem } from './offline/problem'
 import type { Request } from './offline/ops'
 import { uuid } from './offline/uuid'
-import type { Category, CostInput, FlightFields, HotelFields, Place, PlanItemFields, TripDetails, TripInput, NearbySetup, NearbyResult, ImportDone, ImportPreview, Insurance, BookingInput, Person, PersonInput, PersonSecret, Panel, Organizer, MessageItem, PricePreview, GuestPage, GuestInfoInput } from './types'
+import type { Category, CostInput, FlightFields, HotelFields, Place, PlanItemFields, TripDetails, TripInput, NearbySetup, NearbyResult, ImportDone, ImportPreview, Insurance, BookingInput, Person, PersonInput, PersonSecret, Panel, Organizer, MessageItem, PricePreview, GuestPage, GuestInfoInput, TripImport, ImportChoice, ImportRef } from './types'
 
 /** Błąd do pokazania użytkownikowi: komunikat ogólny + błędy przy konkretnych polach. */
 export class ApiError extends Error {
@@ -149,6 +149,55 @@ export const api = {
     online<NearbySetup>({ method: 'GET', url: `/api/trips/${tripId}/nearby${day ? `?day=${day}` : ''}` }, 'Wyszukiwanie atrakcji wymaga internetu.'),
   nearby: (tripId: string, b: { latitude: number; longitude: number; radiusKm: number; kinds: string[] }) =>
     online<NearbyResult[]>({ method: 'POST', url: `/api/trips/${tripId}/nearby`, body: b }, 'Wyszukiwanie atrakcji wymaga internetu.'),
+
+  tripImportPrompt: (tripId: string) =>
+    online<{ text: string }>({ method: 'POST', url: `/api/trips/${tripId}/import/prompt` }, 'Przygotowanie promptu wymaga internetu.'),
+  tripImportPreview: (tripId: string, text: string) =>
+    online<TripImport>({ method: 'POST', url: `/api/trips/${tripId}/import/preview`, body: { text } }, 'Podgląd importu wymaga internetu.'),
+  /**
+   * Zapis zaznaczonych pozycji zwykłymi zmianami z kolejki (po kolei: loty, uczestnicy z wpłatami, hotele z pokojami,
+   * koszty z wpłatami) – Id nadaje przeglądarka, więc uczestnicy i pokoje wskazują na loty i osoby z tego samego importu.
+   */
+  applyTripImport: async (tripId: string, data: TripImport, choice: ImportChoice, paidOn: string) => {
+    const flightIds = new Map<number, string>()
+    const participantIds = new Map<number, string>()
+    const resolve = (refs: ImportRef[], ids: Map<number, string>) =>
+      refs.map(r => r.existingId ?? (r.index !== null ? ids.get(r.index) : undefined)).filter((x): x is string => !!x)
+    for (const i of choice.flights) {
+      const { exists: _, ...f } = data.flights[i]
+      const id = uuid(); flightIds.set(i, id)
+      await mutate({ kind: 'saveFlight', tripId, targetId: id, isNew: true, body: f, label: label('Lot', f.number) })
+    }
+    for (const i of choice.participants) {
+      const p = data.participants[i]
+      const id = uuid(); participantIds.set(i, id)
+      await mutate({ kind: 'saveParticipant', tripId, targetId: id, isNew: true, label: label('Uczestnik', p.fullName),
+        body: { fullName: p.fullName, amountDue: p.organizer ? null : p.amountDue, flightIds: resolve(p.flights, flightIds),
+          personId: p.personId, organizer: p.organizer, bookingCode: p.bookingCode } })
+      for (const pay of p.payments)
+        await mutate({ kind: 'addPayment', tripId, targetId: uuid(), parentId: id, body: { amount: pay.amount, paidOn: pay.paidOn ?? paidOn }, label: 'Wpłata' })
+    }
+    for (const i of choice.hotels) {
+      const h = data.hotels[i]
+      const body: HotelFields = { name: h.name, address: h.address, city: h.city, checkIn: h.checkIn, checkOut: h.checkOut,
+        latitude: null, longitude: null, mapsUrl: null, price: h.rooms.length ? null : h.price, currency: h.currency,
+        rooms: h.rooms.map(r => ({ id: uuid(), name: r.name, beds: r.beds, description: r.description, price: r.price,
+          participantIds: resolve(r.people, participantIds) })) }
+      await mutate({ kind: 'saveHotel', tripId, targetId: uuid(), isNew: true, body, label: label('Hotel', h.name) })
+    }
+    for (const i of choice.costs) {
+      const c = data.costs[i]
+      const id = uuid()
+      await mutate({ kind: 'saveCost', tripId, targetId: id, isNew: true, label: label('Koszt', c.name),
+        body: { categoryId: c.categoryId, name: c.name, amount: c.amount, currency: c.currency, perPerson: c.perPerson, dueDate: c.dueDate, autoPay: false } })
+      for (const pay of c.payments)
+        await mutate({ kind: 'addCostPayment', tripId, targetId: uuid(), parentId: id, label: 'Wpłata na koszt',
+          body: { amount: pay.amount, paidOn: pay.paidOn ?? paidOn, ...(pay.amountPln !== null ? { amountPln: pay.amountPln } : {}) } })
+    }
+    const view = await engine.tripView(tripId)
+    if (!view) throw new ApiError('Nie znaleziono wyjazdu – mógł zostać usunięty.')
+    return view
+  },
 
   planPrompt: (tripId: string, wishes: string) =>
     online<{ text: string }>({ method: 'POST', url: `/api/trips/${tripId}/plan/prompt`, body: { wishes } }, 'Przygotowanie promptu wymaga internetu.'),

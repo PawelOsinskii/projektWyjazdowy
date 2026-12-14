@@ -369,3 +369,8 @@ a.button.small-button, label.button.small-button { min-height: 36px; background:
 .to-pay { margin: 0.5rem 0; padding: 0.5rem 0.75rem; border-radius: 0.6rem; background: var(--surface-2, rgba(127,127,127,0.08)); }
 .next-up .to-pay { margin: 0.5rem 0 0; }
 .signed-tag { font-weight: 600; }
+
+.import-pick { list-style: none; margin: 0; padding: 0; }
+.import-pick li { padding: 0.35rem 0; border-bottom: 1px solid var(--border); }
+.import-pick li:last-child { border-bottom: 0; }
+.import-pick .check { align-items: flex-start; }

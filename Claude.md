@@ -121,6 +121,8 @@ Używana na komputerze i w przeglądarce telefonu, często w podróży przy sła
    d) ✅ WhatsApp z planem dni (cały wyjazd / dzień / loty i noclegi), widok do druku / PDF (koszty tylko opcjonalnie),
       prompt dla Claude (bez imion i kwot) + import odpowiedzi JSON z podglądem, „dodaj / zastąp” i pinezkami z Geoapify
       (odrzucane dalej niż 150 km od hoteli i punktów wyjazdu) – bez płatnego API.
+   e) ✅ import z Claude lotów, uczestników (dopasowanie do bazy osób, wpłaty, rezerwacje), hoteli z pokojami i kosztów z wpłatami:
+      prompt bez imion i kwot, podgląd z odznaczaniem (istniejące pozycje pomijane), zapis zwykłymi zmianami z kolejki.
 6. ✅ Wiele walut z kursami NBP (wpłaty w obcej walucie z kwotą w zł z karty); rezerwacje lotów, ubezpieczenie, „o której na lotnisku”.
 7. ✅ Baza osób (imię, nazwisko, data urodzenia, PESEL, telefon, dokumenty z datą ważności – PESEL i numery szyfrowane),
    uczestnicy wybierani z bazy, przeniesienie obecnych uczestników.

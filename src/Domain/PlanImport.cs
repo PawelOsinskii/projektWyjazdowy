@@ -204,14 +204,14 @@ public static class PlanImport
         return close > open ? text[open..(close + 1)] : null;
     }
 
-    static JsonElement? Prop(JsonElement e, string name)
+    internal static JsonElement? Prop(JsonElement e, string name)
     {
         foreach (var p in e.EnumerateObject())
             if (string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase)) return p.Value;
         return null;
     }
 
-    static string Str(JsonElement e, string name) =>
+    internal static string Str(JsonElement e, string name) =>
         Prop(e, name) is { } v ? v.ValueKind switch
         {
             JsonValueKind.String => v.GetString()!.Trim(),
@@ -219,7 +219,7 @@ public static class PlanImport
             _ => "",
         } : "";
 
-    static string Clip(string s, int max) => s.Length <= max ? s : s[..max].TrimEnd();
+    internal static string Clip(string s, int max) => s.Length <= max ? s : s[..max].TrimEnd();
 
     /// <summary>
     /// Dodaje odczytane punkty do planu (replace – najpierw usuwa cały obecny plan, także pomysły). pins[i] – pinezka
