@@ -351,3 +351,4 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 label.button.wide { display: flex; width: 100%; }
 a.button.small-button, label.button.small-button { min-height: 36px; background: var(--accent-soft); color: var(--accent); border: 0; font-weight: 600; }
 .checkin-tag { width: fit-content; }
+.countdown-tag { font-weight: 600; color: var(--accent); }

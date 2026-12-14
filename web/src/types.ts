@@ -20,7 +20,9 @@ export type Summary = {
 export type Period = { start: string | null; end: string | null; status: 'upcoming' | 'ongoing' | 'past' | 'noDates' }
 export type TripListItem = { id: string; name: string; organized: boolean; summary: Summary; period: Period; pending?: boolean
   /** Najpilniejsze przypomnienie o odprawie (open – odprawa już otwarta). */
-  checkIn?: { text: string; open: boolean } | null }
+  checkIn?: { text: string; open: boolean } | null
+  /** Ile dni do wyjazdu (tylko nadchodzące; 0 – dziś). */
+  daysUntil?: number | null }
 
 /** Odprawa osoby na lot (checklista organizatora). */
 export type CheckInPerson = { participantId: string; fullName: string; done: boolean; doneBy: 'organizer' | 'participant' | null

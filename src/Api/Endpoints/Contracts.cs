@@ -80,7 +80,9 @@ public record CategoryInput(string? Name, Guid? Id = null);
 
 // --- Odpowiedzi (wszystkie liczby wyliczone w Domain) ---
 
-public record TripListItem(Guid Id, string Name, bool Organized, Summary Summary, PeriodDto Period, CheckInAlertDto? CheckIn = null);
+/// <summary>DaysUntil – ile dni do wyjazdu (tylko nadchodzące; 0 – dziś), liczy Domain.</summary>
+public record TripListItem(Guid Id, string Name, bool Organized, Summary Summary, PeriodDto Period, CheckInAlertDto? CheckIn = null,
+    int? DaysUntil = null);
 
 /// <summary>Znaczek na liście wyjazdów: najpilniejsze przypomnienie o odprawie (Open – odprawa już otwarta).</summary>
 public record CheckInAlertDto(string Text, bool Open)

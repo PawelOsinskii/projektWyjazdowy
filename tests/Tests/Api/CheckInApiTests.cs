@@ -56,6 +56,7 @@ public class CheckInApiTests(ApiFactory api)
         Assert.Contains("bez odprawy: 2 osoby", reminder.Text);
         var listed = (await c.GetFromJsonAsync<List<TripListItem>>("/api/trips"))!.Single(x => x.Id == t.Id);
         Assert.Equal(new CheckInAlertDto("odprawa otwarta (2 osoby)", true), listed.CheckIn);
+        Assert.Equal(1, listed.DaysUntil);   // wylot 11.01, dziś 10.01
 
         // karta przed odprawą – nie
         await c.PutAsync($"/api/trips/{t.Id}/flights/{lot}/check-ins/{other.Id}/pass", File(Pdf)).Fails(HttpStatusCode.BadRequest);

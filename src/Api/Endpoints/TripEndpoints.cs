@@ -15,7 +15,8 @@ public static class TripEndpoints
             var list = (await db.Trips.AsNoTracking().WithEverything().ToListAsync()).Select(t => (Trip: t, Period: TripPeriod.Of(t, db.Today)));
             return TripPeriod.Sort(list, x => x.Period, x => x.Trip.Name)
                 .Select(x => new TripListItem(x.Trip.Id, x.Trip.Name, x.Trip.Organized, TripCalculator.Summarize(x.Trip), PeriodDto.From(x.Period),
-                    x.Period.Status == TripStatus.Past ? null : CheckInAlertDto.From(x.Trip, db.Now)));
+                    x.Period.Status == TripStatus.Past ? null : CheckInAlertDto.From(x.Trip, db.Now),
+                    ParticipantPanel.DaysUntil(x.Period, db.Today)));
         });
 
         trips.MapGet("/{id:guid}", async (Guid id, Db db) =>

@@ -67,6 +67,7 @@ function TripItems({ trips }: { trips: TripListItem[] }) {
             <div className="small trip-dates">
               📅 {periodText(periodOf(t))}
               {statusText[periodOf(t).status] && <span className="now-tag"> {statusText[periodOf(t).status]}</span>}
+              {t.daysUntil != null && <span className="countdown-tag"> · ⏳ {t.daysUntil <= 0 ? 'dziś' : t.daysUntil === 1 ? 'jutro' : `za ${t.daysUntil} dni`}</span>}
             </div>
             {t.checkIn && <span className={'checkin-tag' + (t.checkIn.open ? ' open' : '')}>🛂 {t.checkIn.text}</span>}
             {t.pending && <span className="pending-tag">czeka na wysłanie</span>}
