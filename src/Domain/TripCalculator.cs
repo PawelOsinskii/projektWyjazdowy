@@ -95,14 +95,20 @@ public static class TripCalculator
         categories.OrderBy(c => c.SortOrder).ThenBy(c => c.Name, Polish);
 
     /// <summary>Uczestnik: kwota indywidualna albo cena od osoby; do zapłaty nigdy poniżej zera.</summary>
-    public static ParticipantBalance Balance(Participant p, Trip t)
+    public static ParticipantBalance Balance(Participant p, Trip t) => Balance(p, t, t.PricePerPerson, false);
+
+    /// <summary>Bilans przy cenie <paramref name="price"/>; overrideIndividual – kwoty indywidualne też zastąpione ceną.</summary>
+    public static ParticipantBalance Balance(Participant p, Trip t, decimal price, bool overrideIndividual)
     {
-        var due = p.Organizer ? 0 : p.AmountDue ?? t.PricePerPerson;
+        var due = p.Organizer ? 0 : (overrideIndividual ? null : p.AmountDue) ?? price;
         var paid = p.Payments.Sum(x => x.Amount);
         return new(due, paid, Math.Max(0, due - paid));
     }
 
-    public static Summary Summarize(Trip t)
+    public static Summary Summarize(Trip t) => Summarize(t, t.PricePerPerson, false);
+
+    /// <summary>Podsumowanie „co by było, gdyby” cena od osoby wynosiła <paramref name="price"/> (niczego nie zmienia).</summary>
+    public static Summary Summarize(Trip t, decimal price, bool overrideIndividual)
     {
         var total = TotalCost(t);
         var payers = Payers(t);
@@ -114,8 +120,8 @@ public static class TripCalculator
             return new(payers, People(t), total, perPayer, 0, 0, 0, 0, 0, 0, costsPaid, costsToPay);
 
         // Miejsca jeszcze bez nazwiska liczone są po cenie od osoby.
-        var unlisted = (payers - ListedPayers(t)) * t.PricePerPerson;
-        var balances = t.Participants.Select(p => Balance(p, t)).ToList();
+        var unlisted = (payers - ListedPayers(t)) * price;
+        var balances = t.Participants.Select(p => Balance(p, t, price, overrideIndividual)).ToList();
         var expected = unlisted + balances.Sum(b => b.Due);
         var paid = balances.Sum(b => b.Paid);
         var outstanding = unlisted + balances.Sum(b => b.Remaining);
@@ -125,6 +131,17 @@ public static class TripCalculator
             SuggestedPrice: SuggestPrice(t, t.TargetProfit),
             CostsPaid: costsPaid,
             CostsToPay: costsToPay);
+    }
+
+    /// <summary>Płacący z własną kwotą do zapłaty (inną niż cena wyjazdu).</summary>
+    public static int IndividualAmounts(Trip t) => t.Participants.Count(p => !p.Organizer && p.AmountDue is not null);
+
+    /// <summary>„Ustaw dla wszystkich”: nowa cena od osoby; overrideIndividual – kwoty indywidualne usuwane (obowiązuje cena).</summary>
+    public static void SetPriceForAll(Trip t, decimal price, bool overrideIndividual)
+    {
+        t.PricePerPerson = price;
+        if (overrideIndividual)
+            foreach (var p in t.Participants.Where(p => !p.Organizer)) p.AmountDue = null;
     }
 
     /// <summary>Sugerowana cena = (koszty + zakładany zysk) / płacący, w górę do 10 zł.</summary>

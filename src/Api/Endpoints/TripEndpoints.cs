@@ -45,6 +45,24 @@ public static class TripEndpoints
             return Results.Ok(await db.Details(t));
         });
 
+        // „Sprawdź cenę”: zysk i wpływy przy innej cenie – liczy Domain, niczego nie zapisuje.
+        trips.MapPost("/{id:guid}/price/preview", async (Guid id, PriceInput n, Db db) =>
+        {
+            if (await db.LoadTrip(id) is not { } t) return Validation.NotFound("wyjazd");
+            if (PriceError(t, n) is { } error) return error;
+            return Results.Ok(new PricePreviewDto(TripCalculator.Summarize(t, n.Price, n.OverrideIndividual), TripCalculator.IndividualAmounts(t)));
+        });
+
+        // „Ustaw dla wszystkich”: cena od osoby (i opcjonalnie zamiast kwot indywidualnych).
+        trips.MapPost("/{id:guid}/price", async (Guid id, PriceInput n, Db db) =>
+        {
+            if (await db.LoadTrip(id) is not { } t) return Validation.NotFound("wyjazd");
+            if (PriceError(t, n) is { } error) return error;
+            TripCalculator.SetPriceForAll(t, n.Price, n.OverrideIndividual);
+            await db.SaveChangesAsync();
+            return Results.Ok(await db.Details(t));
+        });
+
         // Ubezpieczenie grupowe (osobno od ustawień wyjazdu, żeby zapis ustawień go nie czyścił).
         trips.MapPut("/{id:guid}/insurance", async (Guid id, InsuranceInput n, Db db) =>
         {
@@ -62,6 +80,13 @@ public static class TripEndpoints
             await db.Trips.Where(t => t.Id == id).ExecuteDeleteAsync() == 0
                 ? Validation.NotFound("wyjazd")
                 : Results.NoContent());
+    }
+
+    static IResult? PriceError(Trip t, PriceInput n)
+    {
+        if (!t.Organized) return new Validation().Error("price", "Cena od osoby jest tylko w wyjeździe organizowanym.").Problem();
+        if (n.Price < 0) return new Validation().Error("price", "Cena nie może być ujemna.").Problem();
+        return null;
     }
 
     static Validation Validate(TripInput n)

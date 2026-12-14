@@ -74,6 +74,12 @@ public record MoveInput(int Delta);
 
 /// <summary>PaidOn = null – dzisiaj.</summary>
 /// <summary>Wpłata; AmountPln – tylko wpłata na koszt w obcej walucie: ile faktycznie zapłacono w zł (wymagane).</summary>
+/// <summary>„Sprawdź cenę” / „Ustaw dla wszystkich”: cena od osoby; OverrideIndividual – także zamiast kwot indywidualnych.</summary>
+public record PriceInput(decimal Price, bool OverrideIndividual = false);
+
+/// <summary>Podgląd ceny: podsumowanie przy tej cenie (nic nie zapisuje) i ilu płacących ma kwotę indywidualną.</summary>
+public record PricePreviewDto(Summary Summary, int IndividualCount);
+
 public record PaymentInput(decimal Amount, DateOnly? PaidOn, Guid? Id = null, decimal? AmountPln = null);
 
 public record CategoryInput(string? Name, Guid? Id = null);

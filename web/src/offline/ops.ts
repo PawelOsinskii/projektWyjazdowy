@@ -10,7 +10,7 @@ export type Kind =
   | 'addCategory' | 'deleteCategory'
   | 'savePlanItem' | 'deletePlanItem' | 'movePlanItem'
   | 'setRate' | 'deleteRate' | 'setInsurance' | 'saveBooking' | 'deleteBooking'
-  | 'markCheckIn' | 'undoCheckIn' | 'markAllCheckIns'
+  | 'markCheckIn' | 'undoCheckIn' | 'markAllCheckIns' | 'setPrice'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export type Op = {
@@ -73,6 +73,7 @@ export function request(op: Op): Request {
     case 'markCheckIn': return { method: 'POST', url: `${t}/flights/${op.targetId}/check-ins/${op.parentId}` }
     case 'undoCheckIn': return { method: 'DELETE', url: `${t}/flights/${op.targetId}/check-ins/${op.parentId}` }
     case 'markAllCheckIns': return { method: 'POST', url: `${t}/flights/${op.targetId}/check-ins` }
+    case 'setPrice': return { method: 'POST', url: `${t}/price`, body: op.body }
     case 'addCategory': return { method: 'POST', url: '/api/cost-categories', body: withId }
     case 'deleteCategory': return { method: 'DELETE', url: `/api/cost-categories/${op.targetId}` }
   }
@@ -167,6 +168,12 @@ export function applyToTrip(d: TripDetails, op: Op, categories: Category[]): Tri
       })
       return { ...d, checkIns }
     }
+    case 'setPrice':
+      // Podgląd: nowa cena i (opcjonalnie) bez kwot indywidualnych – bilanse przeliczy serwer.
+      return {
+        ...d, pricePerPerson: op.body.price,
+        participants: op.body.overrideIndividual ? d.participants.map(p => (p.organizer ? p : { ...p, amountDue: null })) : d.participants,
+      }
     case 'assignAllFlights':
       return { ...d, participants: d.participants.map(p => ({ ...p, flightIds: d.flights.map(f => f.id) })) }
     case 'deleteParticipant': return { ...d, participants: d.participants.filter(p => p.id !== op.targetId) }

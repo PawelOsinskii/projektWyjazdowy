@@ -102,4 +102,31 @@ public class TripApiTests(ApiFactory api)
         Assert.False(await db.Set<Payment>().AnyAsync(x => EF.Property<Guid>(x, "ParticipantId") == p.Id));
         Assert.Equal(HttpStatusCode.NotFound, (await c.DeleteAsync($"/api/trips/{t.Id}")).StatusCode);
     }
+
+    [Fact]
+    public async Task Price_preview_changes_nothing_and_set_price_for_all_applies_it()
+    {
+        var t = await c.CreateTrip(payers: 2, organizers: 0, price: 700);
+        await c.AddCost(t.Id, 1000);
+        await c.AddParticipant(t.Id, "Jan Kowalski");
+        t = await c.AddParticipant(t.Id, "Anna Nowak", amountDue: 500);
+
+        var preview = await c.PostAsJsonAsync($"/api/trips/{t.Id}/price/preview", new PriceInput(800)).Ok<PricePreviewDto>();
+        Assert.Equal(800 + 500, preview.Summary.ExpectedIncome);
+        Assert.Equal(1, preview.IndividualCount);
+        var all = await c.PostAsJsonAsync($"/api/trips/{t.Id}/price/preview", new PriceInput(800, true)).Ok<PricePreviewDto>();
+        Assert.Equal(1600 - 1000, all.Summary.ProfitAtFullPayment);
+        Assert.Equal(700, (await c.GetFromJsonAsync<TripDetails>($"/api/trips/{t.Id}"))!.PricePerPerson);
+
+        var keep = await c.PostAsJsonAsync($"/api/trips/{t.Id}/price", new PriceInput(800)).Ok<TripDetails>();
+        Assert.Equal(800, keep.PricePerPerson);
+        Assert.Equal(500, keep.Participants.Single(p => p.FullName == "Anna Nowak").AmountDue);
+
+        var d = await c.PostAsJsonAsync($"/api/trips/{t.Id}/price", new PriceInput(900, true)).Ok<TripDetails>();
+        Assert.All(d.Participants, p => { Assert.Null(p.AmountDue); Assert.Equal(900, p.Due); });
+
+        await c.PostAsJsonAsync($"/api/trips/{t.Id}/price", new PriceInput(-1)).Invalid("price");
+        var family = await c.CreateTrip(organized: false);
+        await c.PostAsJsonAsync($"/api/trips/{family.Id}/price/preview", new PriceInput(100)).Invalid("price");
+    }
 }

@@ -3,7 +3,7 @@ import { fetchHttp, LazyStore } from './offline/http'
 import { problem } from './offline/problem'
 import type { Request } from './offline/ops'
 import { uuid } from './offline/uuid'
-import type { Category, CostInput, FlightFields, HotelFields, Place, PlanItemFields, TripDetails, TripInput, NearbySetup, NearbyResult, ImportDone, ImportPreview, Insurance, BookingInput, Person, PersonInput, PersonSecret, Panel, Organizer, MessageItem } from './types'
+import type { Category, CostInput, FlightFields, HotelFields, Place, PlanItemFields, TripDetails, TripInput, NearbySetup, NearbyResult, ImportDone, ImportPreview, Insurance, BookingInput, Person, PersonInput, PersonSecret, Panel, Organizer, MessageItem, PricePreview } from './types'
 
 /** Błąd do pokazania użytkownikowi: komunikat ogólny + błędy przy konkretnych polach. */
 export class ApiError extends Error {
@@ -72,6 +72,12 @@ export const api = {
     await mutate({ kind: 'createTrip', tripId: id, targetId: id, body: b, label: label('Nowy wyjazd', b.name) })
     return (await engine.tripView(id))!
   },
+  /** „Sprawdź cenę” – przelicza serwer, niczego nie zapisuje. */
+  pricePreview: (tripId: string, price: number, overrideIndividual: boolean) =>
+    online<PricePreview>({ method: 'POST', url: `/api/trips/${tripId}/price/preview`, body: { price, overrideIndividual } },
+      'Sprawdzanie ceny wymaga internetu.'),
+  setPriceForAll: (tripId: string, price: number, overrideIndividual: boolean) =>
+    tripChange(tripId, { kind: 'setPrice', targetId: tripId, body: { price, overrideIndividual }, label: 'Cena dla wszystkich' }),
   updateTrip: (id: string, b: TripInput) =>
     tripChange(id, { kind: 'updateTrip', targetId: id, body: b, label: label('Ustawienia wyjazdu', b.name) }),
   deleteTrip: (id: string) => mutate({ kind: 'deleteTrip', tripId: id, targetId: id, label: 'Usunięcie wyjazdu' }),

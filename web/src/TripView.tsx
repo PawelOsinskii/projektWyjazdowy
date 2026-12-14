@@ -6,9 +6,10 @@ import { useCategories, useTrip } from './data'
 import { money, people } from './format'
 import { Participants } from './Participants'
 import { Plan, Travel } from './Plan'
+import { PriceCheck } from './PriceCheck'
 import { Settings } from './Settings'
 import type { TripDetails } from './types'
-import { FormError, Signed, useSubmit } from './ui'
+import { FormError, Signed } from './ui'
 
 type Tab = 'costs' | 'participants' | 'plan' | 'travel' | 'settings'
 
@@ -69,7 +70,6 @@ export function TripView({ id, tab: initialTab }: { id: string; tab?: string }) 
 
 function SummaryCard({ trip, onTrip }: { trip: TripDetails; onTrip: (t: TripDetails) => void }) {
   const s = trip.summary
-  const apply = useSubmit()
   const stale = trip.pendingChanges
     ? <p className="pending-note">Podsumowanie nieaktualne – przeliczy się po wysłaniu zmian ({trip.pendingChanges}).</p>
     : null
@@ -88,7 +88,6 @@ function SummaryCard({ trip, onTrip }: { trip: TripDetails; onTrip: (t: TripDeta
       </section>
     )
 
-  const canApply = s.suggestedPrice > 0 && s.suggestedPrice !== trip.pricePerPerson
   return (
     <section className="card summary">
       <div className="stats">
@@ -108,13 +107,7 @@ function SummaryCard({ trip, onTrip }: { trip: TripDetails; onTrip: (t: TripDeta
         {s.payers} płacących{trip.organizers > 0 && ` + ${trip.organizers} org.`} = {people(s.people)}
       </p>
       {stale}
-      {canApply && (
-        <button className="small-button" disabled={apply.busy}
-          onClick={() => apply.run(async () => onTrip(await api.updateTrip(trip.id, { ...tripInput(trip), pricePerPerson: s.suggestedPrice })))}>
-          Ustaw cenę {money(s.suggestedPrice)}
-        </button>
-      )}
-      <FormError error={apply.error} />
+      <PriceCheck key={trip.id} trip={trip} onTrip={onTrip} />
     </section>
   )
 }

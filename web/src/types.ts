@@ -1,5 +1,8 @@
 // Odpowiedzi API – wszystkie liczby są już wyliczone po stronie serwera (Domain).
 
+/** „Sprawdź cenę”: podsumowanie przy innej cenie i liczba osób z kwotą indywidualną. */
+export type PricePreview = { summary: Summary; individualCount: number }
+
 export type Summary = {
   payers: number
   people: number
