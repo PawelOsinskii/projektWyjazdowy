@@ -32,20 +32,23 @@ docker compose cp db:/tmp/lokalna.dump $backup | Out-Null
 Stop-OnError 'zapis kopii lokalnej bazy'
 Write-Host "  zapisana: $backup"
 
-Write-Host 'Pobieranie bazy z chmury...'
-docker compose exec -T db pg_dump -Fc --no-owner --no-acl -f /tmp/chmura.dump $source
-Stop-OnError 'pobieranie z Neon (sprawdz adres i internet)'
-
-Write-Host 'Zastepowanie lokalnej bazy...'
-# Rozlaczenie lokalnych polaczen (np. dzialajace API), potem baza od nowa z kopii z chmury.
+Write-Host 'Zastepowanie lokalnej bazy danymi z chmury...'
+# Rozlaczenie lokalnych polaczen (np. dzialajace API), baza od nowa.
 docker compose exec -T db psql -U postgres -d postgres -v ON_ERROR_STOP=1 -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '$Database' AND pid <> pg_backend_pid();" | Out-Null
 docker compose exec -T db dropdb -U postgres --if-exists $Database
 Stop-OnError 'usuniecie starej lokalnej bazy'
 docker compose exec -T db createdb -U postgres $Database
 Stop-OnError 'utworzenie lokalnej bazy'
-docker compose exec -T db pg_restore -U postgres --no-owner --no-acl --exit-on-error -d $Database /tmp/chmura.dump
-Stop-OnError "wgrywanie do lokalnej bazy (kopia sprzed zmiany: $backup)"
-docker compose exec -T db rm -f /tmp/chmura.dump /tmp/lokalna.dump | Out-Null
+# Neon ma Postgres 18 – kopia i wgranie narzedziami 18 w tymczasowym kontenerze w sieci lokalnej bazy (host "db").
+$net = docker inspect (docker compose ps -q db) --format '{{range $k, $v := .NetworkSettings.Networks}}{{$k}}{{end}}'
+$env:WYJAZDY_SRC = $source
+$env:WYJAZDY_DB = $Database
+docker run --rm --network $net -e WYJAZDY_SRC -e WYJAZDY_DB -e PGPASSWORD=dev postgres:18 sh -c 'pg_dump -Fc --no-owner --no-acl -f /tmp/chmura.dump "$WYJAZDY_SRC" && pg_restore -h db -U postgres --no-owner --no-acl --exit-on-error -d "$WYJAZDY_DB" /tmp/chmura.dump'
+$code = $LASTEXITCODE
+Remove-Item Env:WYJAZDY_SRC, Env:WYJAZDY_DB
+$global:LASTEXITCODE = $code
+Stop-OnError "pobieranie z Neon i wgrywanie lokalnie (kopia sprzed zmiany: $backup)"
+docker compose exec -T db rm -f /tmp/lokalna.dump | Out-Null
 
 Write-Host 'Sprawdzenie lokalnie...'
 # Zapytanie przez stdin: PowerShell 5.1 gubi cudzyslowy w argumentach programow.

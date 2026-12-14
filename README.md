@@ -75,7 +75,7 @@ Bez logowania działa wyłącznie panel uczestnika (`#/u/{kod}`) i mapa. Zmiana 
 ## Wdrożenie: Google Cloud Run + baza Neon
 Obraz: `Dockerfile` (API + frontend). Sekrety tylko w Google Secret Manager, nigdy w repozytorium.
 
-1. **Baza (Neon, darmowa):** neon.com → projekt w regionie *AWS Europe Central 1 (Frankfurt)*, Postgres 17.
+1. **Baza (Neon, darmowa):** neon.com → projekt w regionie *AWS Europe Central 1 (Frankfurt)* (u nas Postgres 18; skrypty kopii używają narzędzi 18 w osobnym kontenerze).
    Skopiuj dane: załóż konto organizatora lokalnie, potem `.\deploy\copy-db.ps1` (wkleja się adres `postgresql://…?sslmode=require`).
 2. **Projekt Google Cloud** z kontem rozliczeniowym, region `europe-west3` (Frankfurt). W Cloud Shell albo z `gcloud`:
    ```
