@@ -20,8 +20,16 @@ public static class ParticipantPanel
 {
     static readonly StringComparer Polish = StringComparer.Create(new CultureInfo("pl-PL"), ignoreCase: true);
 
-    /// <summary>Data i godzina wylotu (bez godziny – początek dnia).</summary>
-    public static DateTime Departure(Flight f) => f.DepartureDate.ToDateTime(f.DepartureTime ?? TimeOnly.MinValue);
+    /// <summary>
+    /// Data i godzina wylotu w czasie polskim (do porównań z „teraz” i otwarcia odprawy). Godzina w locie to czas lokalny
+    /// lotniska – przeliczana ze strefy lotniska (<see cref="AirportZones"/>); nieznane lotnisko – bez przeliczenia.
+    /// </summary>
+    public static DateTime Departure(Flight f)
+    {
+        var local = f.DepartureDate.ToDateTime(f.DepartureTime ?? TimeOnly.MinValue);
+        if (f.DepartureTime is null || AirportZones.ToUtc(local, AirportZones.Of(f.FromCode)) is not { } utc) return local;
+        return AirportZones.FromUtc(utc, AirportZones.Poland) ?? local;
+    }
 
     /// <summary>Od kiedy odprawa jest dostępna – zależy od linii (zob. <see cref="CheckIns.OpensBeforeHours"/>).</summary>
     public static DateTime CheckInOpensAt(Flight f) => CheckIns.OpensAt(f);

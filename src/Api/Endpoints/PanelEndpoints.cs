@@ -87,6 +87,17 @@ public static class PanelEndpoints
             return Results.Ok(await Panel(db, person));
         }).AllowAnonymous();   // panel uczestnika – wejście z osobistego linku, bez logowania
 
+        // Kalendarz uczestnika (.ics): jego nadchodzące wyjazdy – działa też jako subskrypcja (webcal://), więc telefon sam pobiera zmiany.
+        app.MapGet("/api/panel/{token}/calendar.ics", async (string token, Db db, TimeProvider clock) =>
+        {
+            if (await Find(db, token) is not { } person) return LinkInactive();
+            var trips = await db.Trips.AsNoTracking().WithEverything()
+                .Where(t => t.Participants.Any(p => p.PersonId == person.Id)).ToListAsync();
+            var events = ParticipantPanel.Trips(person, trips, db.Today, db.Now)
+                .Where(x => x.Period.Status != TripStatus.Past).SelectMany(TripCalendar.ForParticipant);
+            return Ics(TripCalendar.Ics("Moje wyjazdy", events, clock.GetUtcNow().UtcDateTime), "moje-wyjazdy.ics");
+        }).AllowAnonymous();   // panel uczestnika – wejście z osobistego linku, bez logowania
+
         app.MapPost("/api/panel/{token}/messages", async (string token, PanelMessageInput n, Db db, TimeProvider clock) =>
         {
             if (await Find(db, token) is not { } person) return LinkInactive();
@@ -122,6 +133,9 @@ public static class PanelEndpoints
             .Where(t => t.Organized && t.ShowToGuests && !t.Participants.Any(p => p.PersonId == person.Id)).ToListAsync();
         return PanelMap.From(person, list, await db.Organizer.FindAsync(OrganizerProfile.SingleId), db.Today, Guests.Trips(visible, db.Today));
     }
+
+    internal static IResult Ics(string ics, string fileName) =>
+        Results.File(System.Text.Encoding.UTF8.GetBytes(ics), "text/calendar; charset=utf-8", fileName);
 
     static IResult LinkInactive() =>
         Results.Problem(statusCode: 404, title: "Ten link jest nieaktywny. Poproś organizatora o nowy link.");

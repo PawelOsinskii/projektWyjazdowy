@@ -450,3 +450,7 @@ a.trip-card:hover { transform: translateY(-2px); box-shadow: 0 6px 22px rgb(15 2
 .wiki-box img { width: 100%; max-height: 180px; object-fit: cover; border-radius: 8px; }
 .wiki-box p { margin: 0; }
 .nearby-result .links { display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; align-items: center; margin-top: 0.2rem; }
+
+.calendar-card { display: grid; gap: 0.5rem; }
+.calendar-card h2 { margin: 0; }
+.calendar-card p { margin: 0; }

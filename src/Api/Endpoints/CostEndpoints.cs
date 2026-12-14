@@ -56,6 +56,14 @@ public static class CostEndpoints
             return Results.File(bytes, "text/csv; charset=utf-8", $"do-oplacenia-{db.Today:yyyy-MM-dd}.csv");
         });
 
+        // Kalendarz organizatora (.ics): loty, noclegi, plan z godzinami i terminy płatności kosztów.
+        app.MapGet("/api/trips/{tripId:guid}/calendar.ics", async (Guid tripId, Db db, TimeProvider clock) =>
+        {
+            if (await db.LoadTrip(tripId) is not { } t) return Validation.NotFound("wyjazd");
+            return PanelEndpoints.Ics(TripCalendar.Ics(t.Name, TripCalendar.ForOrganizer(t, db.Today), clock.GetUtcNow().UtcDateTime),
+                "wyjazd-kalendarz.ics");
+        });
+
         costs.MapDelete("/{costId:guid}", async (Guid tripId, Guid costId, Db db) =>
         {
             if (await db.LoadTrip(tripId) is not { } t) return Validation.NotFound("wyjazd");

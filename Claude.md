@@ -140,6 +140,13 @@ Używana na komputerze i w przeglądarce telefonu, często w podróży przy sła
 11. Historia zmian (kto, co, kiedy) + wykrywanie konfliktów przy edycji offline.
 12. Testy end-to-end frontendu (Playwright).
 
+## Kalendarz (.ics)
+- Liczy Domain (`TripCalendar`). Organizator: plik wyjazdu – loty (z lecącymi), noclegi, punkty planu z godziną, terminy płatności kosztów.
+  Uczestnik: subskrypcja przez osobisty link (`/api/panel/{kod}/calendar.ics`, webcal na iPhone) albo plik – jego loty
+  (przypomnienie 3 h przed, „bądź na lotnisku”, jego rezerwacja), otwarcie odprawy, noclegi, plan; nigdy kwot ani cudzych rezerwacji.
+- Godziny lotów to czas lokalny lotniska: strefy z tabeli `AirportZones` (nieznane lotnisko – godzina bez strefy).
+  Odprawa i „następny wylot” liczone w czasie polskim po przeliczeniu ze strefy lotniska.
+
 ## Później
-Dodawanie do kalendarza (.ics) terminów płatności i punktów planu, automatyczne układanie atrakcji w dni (wg odległości), pogoda, godziny otwarcia,
+automatyczne układanie atrakcji w dni (wg odległości), pogoda, godziny otwarcia,
 PDF generowany na serwerze, eksport do Google My Maps (KML).

@@ -88,6 +88,7 @@ function Home({ panel, token, offline, home }: { panel: Panel; token: string; of
       <ul className="list">{panel.otherTrips.map(t => <GuestTripCard key={t.id} trip={t} organizer={panel.organizer} notSigned />)}</ul>
     </>}
     <Documents panel={panel} />
+    {(panel.nearest || panel.upcoming.length > 0) && <CalendarCard token={token} />}
     {writing
       ? <Contact panel={panel} token={token} offline={offline} onClose={() => setWriting(false)} />
       : <button className="wide" onClick={() => setWriting(true)}>✉️ Napisz do organizatora{panel.organizer.name && ` (${panel.organizer.name})`}</button>}
@@ -417,5 +418,31 @@ function InstallHint() {
       📲 Dodaj tę stronę do ekranu głównego telefonu (menu przeglądarki → „Dodaj do ekranu głównego”) – będziesz mieć wyjazd pod ręką jak aplikację.{' '}
       <button type="button" className="link-button" onClick={() => { localStorage.setItem('wyjazdy.panel.hint', '1'); setHidden(true) }}>OK</button>
     </p>
+  )
+}
+
+/**
+ * Kalendarz telefonu: subskrypcja (webcal – iPhone i Mac same pobierają zmiany) albo jednorazowy plik (Android, Outlook).
+ * W kalendarzu: moje loty z przypomnieniem, otwarcie odprawy, noclegi i plan – bez kwot.
+ */
+function CalendarCard({ token }: { token: string }) {
+  const [copied, setCopied] = useState(false)
+  const path = api.panelCalendarUrl(token)
+  const https = `${location.origin}${path}`
+  const webcal = https.replace(/^https?:/, 'webcal:')
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(https); setCopied(true) } catch { prompt('Skopiuj adres kalendarza:', https) }
+  }
+  return (
+    <section className="card calendar-card">
+      <h2>📅 Dodaj do kalendarza</h2>
+      <p className="small muted">Loty z przypomnieniem, otwarcie odprawy, noclegi i plan dni – w kalendarzu telefonu.</p>
+      <a className="button primary wide" href={webcal}>iPhone / Mac – subskrybuj</a>
+      <a className="button wide" href={path} download="moje-wyjazdy.ics">Android / Outlook – pobierz plik</a>
+      <button type="button" className="link-button small" onClick={() => void copy()}>
+        {copied ? 'Skopiowano ✓' : 'Kopiuj adres (Kalendarz Google: „Dodaj kalendarz → Z adresu URL”)'}
+      </button>
+      <p className="small muted">Subskrypcja sama pobiera zmiany planu. Plik to jednorazowa kopia – po zmianach pobierz go ponownie.</p>
+    </section>
   )
 }

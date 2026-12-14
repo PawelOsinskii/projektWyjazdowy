@@ -315,6 +315,8 @@ export const api = {
   /** Lista „do opłacenia” do skopiowania (tylko z internetem – terminy liczy serwer na dziś). */
   toPayText: (tripId: string) => online<{ text: string }>({ method: 'GET', url: `/api/trips/${tripId}/to-pay/text` }),
   toPayCsvUrl: (tripId: string) => `/api/trips/${tripId}/to-pay.csv`,
+  tripCalendarUrl: (tripId: string) => `/api/trips/${tripId}/calendar.ics`,
+  panelCalendarUrl: (token: string) => `/api/panel/${encodeURIComponent(token)}/calendar.ics`,
 
   /** scope: all – cały wyjazd, day – jeden dzień, travel – loty i noclegi; links – link do mapy przy każdym punkcie. */
   message: async (tripId: string, o: { scope: 'all' | 'day' | 'travel'; day?: string | null; links?: boolean } = { scope: 'travel' }) => {

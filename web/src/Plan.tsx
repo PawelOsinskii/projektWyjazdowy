@@ -36,6 +36,7 @@ export function Plan({ trip, categories, onTrip }: Props & { categories: Categor
       <div className="share-row">
         <ShareCard trip={trip} />
         <a className="button wide" href={`#/trip/${trip.id}/print`}>🖨️ Plan do druku / PDF</a>
+        <a className="button wide" href={api.tripCalendarUrl(trip.id)} download>📅 Do kalendarza (loty, noclegi, plan, płatności)</a>
         {claude
           ? <ClaudePlan trip={trip} onTrip={onTrip} onShowMap={() => setSection('map')} onClose={() => setClaude(false)} />
           : <button className="wide" onClick={() => setClaude(true)}>🤖 Plan od Claude (prompt i import)</button>}

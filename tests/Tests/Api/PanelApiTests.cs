@@ -93,4 +93,34 @@ public class PanelApiTests(ApiFactory api)
         await c.DeleteAsync($"/api/people/{me.Id}").Ok<List<PersonDto>>();
         Assert.DoesNotContain(await c.GetFromJsonAsync<List<MessageItemDto>>("/api/messages") ?? [], x => x.PersonId == me.Id);
     }
+
+    [Fact]
+    public async Task Calendars_for_organizer_and_participant()
+    {
+        var last = Unique("Kalendarz");
+        var me = (await c.PostAsJsonAsync("/api/people", new PersonInput("Ola", last, null, null, "", "", [])).Ok<List<PersonDto>>()).Single(p => p.LastName == last);
+        var t = await c.CreateTrip(price: 2000);
+        await c.PostAsJsonAsync($"/api/trips/{t.Id}/flights",
+            new FlightInput("LO 573", "", "WAW", "Warszawa", "BEG", "Belgrad", Day, new(14, 55), null, new(16, 35))).Ok<TripDetails>();
+        await c.PostAsJsonAsync($"/api/trips/{t.Id}/participants", new ParticipantInput(null, 1777, PersonId: me.Id, BookingCode: "CAL123")).Ok<TripDetails>();
+        await c.PostAsJsonAsync($"/api/trips/{t.Id}/participants", new ParticipantInput(Unique("Obcy "), null, BookingCode: "NOTME9")).Ok<TripDetails>();
+        await c.PostAsync($"/api/trips/{t.Id}/flights/assign-all", null).Ok<TripDetails>();
+
+        var org = await c.GetAsync($"/api/trips/{t.Id}/calendar.ics");
+        Assert.Equal("text/calendar", org.Content.Headers.ContentType!.MediaType);
+        var orgIcs = (await org.Content.ReadAsStringAsync()).Replace("\r\n ", "");
+        Assert.Contains("DTSTART:" + "20270922T125500Z", orgIcs);
+        Assert.Contains("LO 573", orgIcs);
+
+        var token = (await c.GetFromJsonAsync<LinkDto>($"/api/people/{me.Id}/link"))!.Token;
+        var anon = api.CreateAnonymousClient();
+        var ics = (await anon.GetStringAsync($"/api/panel/{token}/calendar.ics")).Replace("\r\n ", "");
+        Assert.Contains("LO 573", ics);
+        Assert.Contains("CAL123", ics);
+        Assert.DoesNotContain("NOTME9", ics);
+        Assert.DoesNotContain("1777", ics);
+        Assert.DoesNotContain("2000", ics);
+        Assert.Equal(HttpStatusCode.NotFound, (await anon.GetAsync("/api/panel/xxxxxxxxxxxxxxxxxxxxxxxxxxxx/calendar.ics")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anon.GetAsync($"/api/trips/{t.Id}/calendar.ics")).StatusCode);
+    }
 }
