@@ -8,7 +8,7 @@ Używana na komputerze i w przeglądarce telefonu, często w podróży przy sła
 - `src/Api` – ASP.NET Core minimal API + EF Core + PostgreSQL (Docker, `docker-compose.yml`)
 - `web` – React + TypeScript + Vite (proxy `/api` → `http://localhost:5000`)
 - `tests/Tests` – xUnit
-- Środowisko: Windows, bez Maca. Uruchamianie opisane w `README.md`.
+- Środowisko: Windows, bez Maca. Uruchamianie opisane w `README.md` i `docs/setup.md`.
 
 ## Zasady pracy
 - Najpierw pokaż plan, potem zmieniaj kod. Małe kroki, po każdym `dotnet test` i `npm run build`.

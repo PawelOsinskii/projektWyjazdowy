@@ -88,7 +88,7 @@ export function GuestTripPage({ details, organizer, back, backLabel, weather, sh
   return (
     <main className="panel guest-page">
       <a className="back-link" href={back}>‹ {backLabel}</a>
-      <header className="trip-hero">
+      <header className="hero">
         <Scene theme={t.theme} className="hero-scene" />
         <div className="hero-text"><h1>{t.name}</h1><p>📅 {periodText(t.period)}{t.daysUntil != null && t.daysUntil > 0 ? ` · ${countdown(t.daysUntil)}` : ''}</p></div>
       </header>
