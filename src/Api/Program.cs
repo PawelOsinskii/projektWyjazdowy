@@ -16,6 +16,7 @@ builder.Services.AddMemoryCache();
 // Kursy NBP odświeżane codziennie od 12:00 (w testach wyłączone).
 if (!builder.Configuration.GetValue<bool>("Nbp:DisableDailyRefresh"))
     builder.Services.AddHostedService<Api.External.NbpDailyRefresh>();
+builder.Services.AddHostedService<Api.Endpoints.BoardingPassCleanup>();
 builder.Services.AddDbContext<Db>(o => o.UseNpgsql(builder.Configuration.GetConnectionString("Db")));
 builder.Services.AddProblemDetails(o => o.CustomizeProblemDetails = c =>
 {
@@ -61,6 +62,10 @@ builder.Services.AddRateLimiter(o =>
     o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(c =>
         RateLimitPartition.GetFixedWindowLimiter(Ip(c), _ => new FixedWindowRateLimiterOptions
             { PermitLimit = builder.Configuration.GetValue("Limits:PerMinute", 600), Window = TimeSpan.FromMinutes(1) }));
+    // Wgrywanie kart pokładowych z panelu (bez logowania): najwyżej 20 plików na godzinę z jednego adresu.
+    o.AddPolicy(CheckInEndpoints.UploadLimit, c =>
+        RateLimitPartition.GetFixedWindowLimiter(Ip(c), _ => new FixedWindowRateLimiterOptions
+            { PermitLimit = builder.Configuration.GetValue("Limits:UploadsPerHour", 20), Window = TimeSpan.FromHours(1) }));
     o.AddPolicy(AuthEndpoints.LoginLimit, c =>
         RateLimitPartition.GetFixedWindowLimiter(Ip(c), _ => new FixedWindowRateLimiterOptions
             { PermitLimit = builder.Configuration.GetValue("Limits:LoginPer15Min", 10), Window = TimeSpan.FromMinutes(15) }));
@@ -119,6 +124,7 @@ app.MapRateEndpoints();
 app.MapBookingEndpoints();
 app.MapPeopleEndpoints();
 app.MapPanelEndpoints();
+app.MapCheckInEndpoints();
 app.MapNearbyEndpoints();
 app.MapMapEndpoints();
 app.MapFallbackToFile("{*path:regex(^(?!api/).*$)}", "index.html").AllowAnonymous();

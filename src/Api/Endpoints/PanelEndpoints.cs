@@ -84,10 +84,7 @@ public static class PanelEndpoints
         app.MapGet("/api/panel/{token}", async (string token, Db db) =>
         {
             if (await Find(db, token) is not { } person) return LinkInactive();
-            var trips = await db.Trips.AsNoTracking().WithEverything()
-                .Where(t => t.Participants.Any(p => p.PersonId == person.Id)).ToListAsync();
-            var list = ParticipantPanel.Trips(person, trips, db.Today, db.Now);
-            return Results.Ok(PanelMap.From(person, list, await db.Organizer.FindAsync(OrganizerProfile.SingleId), db.Today));
+            return Results.Ok(await Panel(db, person));
         }).AllowAnonymous();   // panel uczestnika – wejście z osobistego linku, bez logowania
 
         app.MapPost("/api/panel/{token}/messages", async (string token, PanelMessageInput n, Db db, TimeProvider clock) =>
@@ -107,11 +104,20 @@ public static class PanelEndpoints
         }).AllowAnonymous();   // panel uczestnika – wejście z osobistego linku, bez logowania
     }
 
-    static async Task<Person?> Find(Db db, string token)
+    internal static async Task<Person?> Find(Db db, string token)
     {
         if (token.Length is < 20 or > 64) return null;
         var hash = Hash(token);
         return await db.People.FirstOrDefaultAsync(p => p.AccessTokenHash == hash);
+    }
+
+    /// <summary>Cały panel osoby (po każdej zmianie z panelu – odprawa, karta – wraca świeży stan).</summary>
+    internal static async Task<PanelDto> Panel(Db db, Person person)
+    {
+        var trips = await db.Trips.AsNoTracking().WithEverything()
+            .Where(t => t.Participants.Any(p => p.PersonId == person.Id)).ToListAsync();
+        var list = ParticipantPanel.Trips(person, trips, db.Today, db.Now);
+        return PanelMap.From(person, list, await db.Organizer.FindAsync(OrganizerProfile.SingleId), db.Today);
     }
 
     static IResult LinkInactive() =>

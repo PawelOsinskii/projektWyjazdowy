@@ -94,12 +94,12 @@ public class ParticipantPanelTests
     public void WhatsApp_number(string phone, string digits) => Assert.Equal(digits, OrganizerProfile.WhatsAppNumber(phone));
 
     [Fact]
-    public void Check_in_opens_32_hours_before_departure_and_closes_at_departure()
+    public void Check_in_opens_by_airline_rule_and_closes_at_departure()
     {
-        var f = Fl("LO 481", "WAW", "OSL", new DateOnly(2027, 9, 22), "07:55", "09:55");
-        Assert.Equal(new DateTime(2027, 9, 20, 23, 55, 0), ParticipantPanel.CheckInOpensAt(f));
-        Assert.False(ParticipantPanel.CheckInOpen(f, new DateTime(2027, 9, 20, 23, 54, 0)));
-        Assert.True(ParticipantPanel.CheckInOpen(f, new DateTime(2027, 9, 20, 23, 55, 0)));
+        var f = Fl("LO 481", "WAW", "OSL", new DateOnly(2027, 9, 22), "07:55", "09:55");   // LOT: 36 h
+        Assert.Equal(new DateTime(2027, 9, 20, 19, 55, 0), ParticipantPanel.CheckInOpensAt(f));
+        Assert.False(ParticipantPanel.CheckInOpen(f, new DateTime(2027, 9, 20, 19, 54, 0)));
+        Assert.True(ParticipantPanel.CheckInOpen(f, new DateTime(2027, 9, 20, 19, 55, 0)));
         Assert.True(ParticipantPanel.CheckInOpen(f, new DateTime(2027, 9, 22, 7, 54, 0)));
         Assert.False(ParticipantPanel.CheckInOpen(f, new DateTime(2027, 9, 22, 7, 55, 0)));
     }

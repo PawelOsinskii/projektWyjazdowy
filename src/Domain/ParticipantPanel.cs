@@ -4,7 +4,7 @@ namespace Domain;
 
 /// <summary>Lot w panelu uczestnika: jego „na lotnisku / przesiadka”, jego numery rezerwacji i strona odprawy linii.</summary>
 public record PanelFlight(Flight Flight, AirportInfo Airport, IReadOnlyList<string> BookingCodes, string CheckInUrl, string AirlineName,
-    DateTime CheckInOpensAt, bool CheckInOpen);
+    DateTime CheckInOpensAt, bool CheckInOpen, FlightCheckIn? CheckIn = null, bool PassAvailable = false, bool CanUploadPass = false);
 
 /// <summary>Pokój osoby w hotelu i współlokatorzy.</summary>
 public record PanelRoom(Hotel Hotel, Room Room, IReadOnlyList<string> Roommates);
@@ -20,18 +20,14 @@ public static class ParticipantPanel
 {
     static readonly StringComparer Polish = StringComparer.Create(new CultureInfo("pl-PL"), ignoreCase: true);
 
-    /// <summary>Wyjazdy osoby: trwające, nadchodzące od najbliższego, bez dat, potem przeszłe (historia) od najświeższego.</summary>
-    /// <summary>Odprawa online dostępna od tylu godzin przed wylotem (stała reguła aplikacji).</summary>
-    public static readonly TimeSpan CheckInBefore = TimeSpan.FromHours(32);
-
     /// <summary>Data i godzina wylotu (bez godziny – początek dnia).</summary>
     public static DateTime Departure(Flight f) => f.DepartureDate.ToDateTime(f.DepartureTime ?? TimeOnly.MinValue);
 
-    /// <summary>Od kiedy odprawa jest dostępna: wylot − 32 h.</summary>
-    public static DateTime CheckInOpensAt(Flight f) => Departure(f) - CheckInBefore;
+    /// <summary>Od kiedy odprawa jest dostępna – zależy od linii (zob. <see cref="CheckIns.OpensBeforeHours"/>).</summary>
+    public static DateTime CheckInOpensAt(Flight f) => CheckIns.OpensAt(f);
 
-    /// <summary>Odprawa dostępna: od wylot − 32 h do chwili wylotu.</summary>
-    public static bool CheckInOpen(Flight f, DateTime now) => now >= CheckInOpensAt(f) && now < Departure(f);
+    /// <summary>Odprawa dostępna: od otwarcia (wg linii) do chwili wylotu.</summary>
+    public static bool CheckInOpen(Flight f, DateTime now) => CheckIns.IsOpen(f, now);
 
     /// <summary>Ile dni do początku wyjazdu (0 = dziś); null – wyjazd trwa, minął albo nie ma dat.</summary>
     public static int? DaysUntil(TripPeriod period, DateOnly today) =>
@@ -58,7 +54,8 @@ public static class ParticipantPanel
         var flights = TripPlan.SortedFlights(t).Where(f => mine.Any(x => x.Id == f.Id))
             .Select(f => new PanelFlight(f, Airport.For(f, mine),
                 Bookings.ForParticipant(t, me).Where(b => Bookings.Covers(b, f)).Select(b => b.Code).ToList(),
-                Airlines.CheckInUrl(f), Airlines.Name(f), CheckInOpensAt(f), CheckInOpen(f, at)))
+                Airlines.CheckInUrl(f), Airlines.Name(f), CheckInOpensAt(f), CheckInOpen(f, at),
+                CheckIns.Of(me, f), CheckIns.PassAvailable(t, CheckIns.Of(me, f), at), CheckIns.CanUploadPass(t, CheckIns.Of(me, f), at)))
             .ToList();
         var rooms = TripPlan.SortedHotels(t)
             .SelectMany(h => h.Rooms.Where(r => r.Participants.Any(p => p.Id == me.Id)).Take(1)
@@ -87,7 +84,10 @@ public static class Airlines
     {
         ["LO"] = ("LOT", "https://www.lot.com/pl/pl/odprawa-online"),
         ["FR"] = ("Ryanair", "https://www.ryanair.com/pl/pl/check-in"),
+        ["RK"] = ("Ryanair UK", "https://www.ryanair.com/pl/pl/check-in"),
         ["W6"] = ("Wizz Air", "https://wizzair.com/pl-pl#/check-in"),
+        ["W4"] = ("Wizz Air Malta", "https://wizzair.com/pl-pl#/check-in"),
+        ["W9"] = ("Wizz Air UK", "https://wizzair.com/pl-pl#/check-in"),
         ["RC"] = ("Atlantic Airways", "https://www.atlanticairways.com/en/check-in"),
         ["SK"] = ("SAS", "https://www.flysas.com/en/check-in/"),
         ["LH"] = ("Lufthansa", "https://www.lufthansa.com/pl/pl/online-check-in"),

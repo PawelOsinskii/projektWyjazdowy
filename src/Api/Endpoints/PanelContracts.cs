@@ -15,7 +15,8 @@ public record PanelTripDto(Guid Id, string Name, PeriodDto Period, IEnumerable<P
 
 public record PanelFlightDto(Guid Id, string Number, string Airline, string FromCode, string FromCity, string ToCode, string ToCity,
     DateOnly DepartureDate, TimeOnly? DepartureTime, DateOnly? ArrivalDate, TimeOnly? ArrivalTime, string TimeText, string RouteText,
-    string Link, AirportNoteDto? Airport, IEnumerable<string> BookingCodes, string CheckInUrl, DateTime CheckInOpensAt, bool CheckInOpen);
+    string Link, AirportNoteDto? Airport, IEnumerable<string> BookingCodes, string CheckInUrl, DateTime CheckInOpensAt, bool CheckInOpen,
+    int CheckInOpensBeforeHours, bool CheckInDone, bool HasPass, bool CanUploadPass);
 
 public record PanelHotelDto(Guid Id, string Name, string FullAddress, DateOnly? CheckIn, DateOnly? CheckOut,
     double? Latitude, double? Longitude, string MapsLink, PanelRoomDto? MyRoom);
@@ -53,7 +54,8 @@ public static class PanelMap
                 f.Flight.ToCode, f.Flight.ToCity, f.Flight.DepartureDate, f.Flight.DepartureTime, f.Flight.ArrivalDate, f.Flight.ArrivalTime,
                 TripPlan.FlightTime(f.Flight), TripPlan.Route(f.Flight), TripPlan.FlightLink(f.Flight),
                 f.Airport.Text.Length == 0 ? null : new AirportNoteDto(f.Airport.Text, f.Airport.IsConnection, f.Airport.BeAtDate, f.Airport.BeAt, []),
-                f.BookingCodes, f.CheckInUrl, f.CheckInOpensAt, f.CheckInOpen)),
+                f.BookingCodes, f.CheckInUrl, f.CheckInOpensAt, f.CheckInOpen,
+                CheckIns.OpensBeforeHours(f.Flight), f.CheckIn is not null, f.PassAvailable, f.CanUploadPass)),
             TripPlan.SortedHotels(t).Select(h =>
             {
                 var room = x.Rooms.FirstOrDefault(r => r.Hotel == h);

@@ -153,6 +153,7 @@ public static class ParticipantEndpoints
         if (n.FlightIds is null) return;
         p.Flights.Clear();
         p.Flights.AddRange(t.Flights.Where(f => n.FlightIds.Contains(f.Id)));
+        CheckIns.Prune(p);   // odpięty lot – jego odprawa (i karta pokładowa) znika
     }
 
     static IResult FamilyTrip() =>

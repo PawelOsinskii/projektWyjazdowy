@@ -103,6 +103,8 @@ public class Participant
     public List<Payment> Payments { get; set; } = [];
     /// <summary>Loty wyjazdu, którymi leci uczestnik (może mieć kilka, np. dolot z innego miasta).</summary>
     public List<Flight> Flights { get; set; } = [];
+    /// <summary>Zrobione odprawy na loty (osobno na każdy lot) z ewentualną kartą pokładową.</summary>
+    public List<FlightCheckIn> CheckIns { get; set; } = [];
     /// <summary>Własna polisa uczestnika (gdy nie jest objęty polisą grupową albo ma dodatkową).</summary>
     public string InsurancePolicy { get; set; } = "";
 }

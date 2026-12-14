@@ -14,7 +14,8 @@ public static class TripEndpoints
         {
             var list = (await db.Trips.AsNoTracking().WithEverything().ToListAsync()).Select(t => (Trip: t, Period: TripPeriod.Of(t, db.Today)));
             return TripPeriod.Sort(list, x => x.Period, x => x.Trip.Name)
-                .Select(x => new TripListItem(x.Trip.Id, x.Trip.Name, x.Trip.Organized, TripCalculator.Summarize(x.Trip), PeriodDto.From(x.Period)));
+                .Select(x => new TripListItem(x.Trip.Id, x.Trip.Name, x.Trip.Organized, TripCalculator.Summarize(x.Trip), PeriodDto.From(x.Period),
+                    x.Period.Status == TripStatus.Past ? null : CheckInAlertDto.From(x.Trip, db.Now)));
         });
 
         trips.MapGet("/{id:guid}", async (Guid id, Db db) =>
@@ -98,6 +99,7 @@ public static class TripEndpoints
         q.Include(t => t.Costs).ThenInclude(c => c.Payments)
          .Include(t => t.Participants).ThenInclude(p => p.Payments)
          .Include(t => t.Participants).ThenInclude(p => p.Flights)
+         .Include(t => t.Participants).ThenInclude(p => p.CheckIns)
          .Include(t => t.Participants).ThenInclude(p => p.Person)
          .Include(t => t.Flights)
          .Include(t => t.Hotels).ThenInclude(h => h.Rooms).ThenInclude(r => r.Participants)
@@ -119,5 +121,5 @@ public static class TripEndpoints
     public static Task<Trip?> LoadTrip(this Db db, Guid id) => db.Trips.WithEverything().FirstOrDefaultAsync(t => t.Id == id);
 
     public static async Task<TripDetails> Details(this Db db, Trip t) =>
-        TripDetails.From(t, await db.CostCategories.AsNoTracking().ToListAsync(), db.Today);
+        TripDetails.From(t, await db.CostCategories.AsNoTracking().ToListAsync(), db.Today, db.Now);
 }

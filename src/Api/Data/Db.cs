@@ -18,6 +18,7 @@ public class Db(DbContextOptions<Db> options, TimeProvider? clock = null) : DbCo
     public DbSet<ParticipantMessage> Messages => Set<ParticipantMessage>();
     public DbSet<OrganizerProfile> Organizer => Set<OrganizerProfile>();
     public DbSet<Account> Accounts => Set<Account>();
+    public DbSet<BoardingPassData> BoardingPasses => Set<BoardingPassData>();
     /// <summary>Klucze sesji (Data Protection) – restart serwera nie wylogowuje.</summary>
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
@@ -172,6 +173,22 @@ public class Db(DbContextOptions<Db> options, TimeProvider? clock = null) : DbCo
             e.HasMany(x => x.Payments).WithOne().HasForeignKey("ParticipantId").IsRequired().OnDelete(DeleteBehavior.Cascade);
             // Przypięcie do lotów wyjazdu; usunięcie lotu lub uczestnika usuwa tylko powiązanie.
             e.HasMany(x => x.Flights).WithMany().UsingEntity("ParticipantFlight");
+            e.HasMany(x => x.CheckIns).WithOne().HasForeignKey("ParticipantId").IsRequired().OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<FlightCheckIn>(e =>
+        {
+            e.ToTable("FlightCheckIns");
+            e.Ignore(x => x.HasPass);
+            e.Property(x => x.PassContentType).HasMaxLength(50);
+            e.Property(x => x.DoneBy).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.PassUploadedBy).HasConversion<string>().HasMaxLength(20);
+            // Usunięcie lotu usuwa odprawy na niego; jedna odprawa na osobę i lot.
+            e.HasOne<Flight>().WithMany().HasForeignKey(x => x.FlightId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex("ParticipantId", nameof(FlightCheckIn.FlightId)).IsUnique();
+        });
+        b.Entity<BoardingPassData>(e =>
+        {
+            e.HasOne<FlightCheckIn>().WithOne().HasForeignKey<BoardingPassData>(x => x.Id).OnDelete(DeleteBehavior.Cascade);
         });
 
         // Identyfikatory nadaje aplikacja (Guid.NewGuid), nie baza – dzięki temu EF poprawnie

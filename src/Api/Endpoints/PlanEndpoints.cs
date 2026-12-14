@@ -62,7 +62,7 @@ public static partial class PlanEndpoints
         {
             if (await db.LoadTrip(tripId) is not { } t) return Validation.NotFound("wyjazd");
             if (t.Flights.FirstOrDefault(x => x.Id == flightId) is not { } f) return Validation.NotFound("lot");
-            foreach (var p in t.Participants) p.Flights.Remove(f);
+            foreach (var p in t.Participants) { p.Flights.Remove(f); CheckIns.Prune(p); }
             t.Flights.Remove(f);
             await db.SaveChangesAsync();
             return Results.Ok(await db.Details(t));

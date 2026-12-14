@@ -80,7 +80,20 @@ public record CategoryInput(string? Name, Guid? Id = null);
 
 // --- Odpowiedzi (wszystkie liczby wyliczone w Domain) ---
 
-public record TripListItem(Guid Id, string Name, bool Organized, Summary Summary, PeriodDto Period);
+public record TripListItem(Guid Id, string Name, bool Organized, Summary Summary, PeriodDto Period, CheckInAlertDto? CheckIn = null);
+
+/// <summary>Znaczek na liście wyjazdów: najpilniejsze przypomnienie o odprawie (Open – odprawa już otwarta).</summary>
+public record CheckInAlertDto(string Text, bool Open)
+{
+    public static CheckInAlertDto? From(Trip t, DateTime now) =>
+        CheckIns.Reminders(t, now).FirstOrDefault() is { } r ? new(r.ShortText, r.Flight.State == CheckInState.Open) : null;
+}
+
+/// <summary>Checklista odpraw jednego lotu.</summary>
+public record FlightCheckInsDto(Guid FlightId, string Number, string RouteText, string TimeText, DateTime OpensAt, int OpensBeforeHours,
+    string State, string StatusText, int Pending, IEnumerable<CheckInPersonDto> People);
+public record CheckInPersonDto(Guid ParticipantId, string FullName, bool Done, string? DoneBy, DateTimeOffset? DoneAt, bool HasPass);
+public record CheckInReminderDto(Guid FlightId, string Text, bool Open);
 /// <summary>Daty wyjazdu (ustawione albo z lotów i hoteli) i stan: upcoming, ongoing, past, noDates.</summary>
 public record PeriodDto(DateOnly? Start, DateOnly? End, string Status)
 {
@@ -94,9 +107,10 @@ public record TripDetails(Guid Id, string Name, bool Organized, int PlannedPayer
     DateOnly? StartDate, DateOnly? EndDate, DateOnly? SuggestedStart, DateOnly? SuggestedEnd,
     IEnumerable<DateOnly> Days, IEnumerable<PlanItemDto> PlanItems, ToPayDto ToPay, IEnumerable<DayRouteDto> DayRoutes,
     PeriodDto Period, IEnumerable<RateDto> Rates, IEnumerable<string> MissingRates, IEnumerable<CurrencyDto> Currencies,
-    InsuranceDto Insurance, IEnumerable<BookingDto> Bookings)
+    InsuranceDto Insurance, IEnumerable<BookingDto> Bookings,
+    IEnumerable<FlightCheckInsDto> CheckIns, IEnumerable<CheckInReminderDto> CheckInReminders)
 {
-    public static TripDetails From(Trip t, IReadOnlyCollection<CostCategory> categories, DateOnly today) => new(
+    public static TripDetails From(Trip t, IReadOnlyCollection<CostCategory> categories, DateOnly today, DateTime now) => new(
         t.Id, t.Name, t.Organized, t.PlannedPayers, t.Organizers, t.PricePerPerson, t.TargetProfit,
         TripCalculator.Summarize(t),
         TripCalculator.SortedCosts(t, categories).Select(l =>
@@ -148,7 +162,12 @@ public record TripDetails(Guid Id, string Name, bool Organized, int PlannedPayer
         Domain.Bookings.Sorted(t).Select(b => new BookingDto(b.Id, b.Code, b.Note,
             b.Participants.OrderBy(p => p.FullName).Select(p => p.Id),
             TripPlan.SortedFlights(t).Where(f => b.Flights.Any(x => x.Id == f.Id)).Select(f => f.Id),
-            b.Participants.Select(p => p.FullName).OrderBy(n => n))));
+            b.Participants.Select(p => p.FullName).OrderBy(n => n))),
+        Domain.CheckIns.Checklist(t, now).Select(x => new FlightCheckInsDto(x.Flight.Id, x.Flight.Number, TripPlan.Route(x.Flight),
+            TripPlan.FlightTime(x.Flight), x.OpensAt, x.OpensBeforeHours, Camel(x.State), x.StatusText, x.Pending,
+            x.People.Select(p => new CheckInPersonDto(p.Participant.Id, p.Participant.FullName, p.CheckIn is not null,
+                p.CheckIn is { } c ? Camel(c.DoneBy) : null, p.CheckIn?.DoneAt, p.PassAvailable)))),
+        Domain.CheckIns.Reminders(t, now).Select(r => new CheckInReminderDto(r.Flight.Flight.Id, r.Text, r.Flight.State == CheckInState.Open)));
 
     static string Camel<T>(T e) where T : Enum { var s = e.ToString(); return char.ToLowerInvariant(s[0]) + s[1..]; }
     internal static string CamelName<T>(T e) where T : Enum => Camel(e);

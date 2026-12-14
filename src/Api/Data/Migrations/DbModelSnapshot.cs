@@ -53,6 +53,20 @@ namespace Api.Data.Migrations
                     b.ToTable("Accounts");
                 });
 
+            modelBuilder.Entity("Api.Data.BoardingPassData", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("BoardingPasses");
+                });
+
             modelBuilder.Entity("BookingFlight", b =>
                 {
                     b.Property<Guid>("BookingId")
@@ -321,6 +335,49 @@ namespace Api.Data.Migrations
                     b.HasIndex("TripId");
 
                     b.ToTable("Flight");
+                });
+
+            modelBuilder.Entity("Domain.FlightCheckIn", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("DoneAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DoneBy")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("FlightId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ParticipantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("PassContentType")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<int?>("PassSize")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("PassUploadedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PassUploadedBy")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FlightId");
+
+                    b.HasIndex("ParticipantId", "FlightId")
+                        .IsUnique();
+
+                    b.ToTable("FlightCheckIns", (string)null);
                 });
 
             modelBuilder.Entity("Domain.Hotel", b =>
@@ -727,6 +784,15 @@ namespace Api.Data.Migrations
                     b.ToTable("RoomParticipant");
                 });
 
+            modelBuilder.Entity("Api.Data.BoardingPassData", b =>
+                {
+                    b.HasOne("Domain.FlightCheckIn", null)
+                        .WithOne()
+                        .HasForeignKey("Api.Data.BoardingPassData", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("BookingFlight", b =>
                 {
                     b.HasOne("Domain.Booking", null)
@@ -802,6 +868,21 @@ namespace Api.Data.Migrations
                     b.HasOne("Domain.Trip", null)
                         .WithMany("Flights")
                         .HasForeignKey("TripId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Domain.FlightCheckIn", b =>
+                {
+                    b.HasOne("Domain.Flight", null)
+                        .WithMany()
+                        .HasForeignKey("FlightId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Domain.Participant", null)
+                        .WithMany("CheckIns")
+                        .HasForeignKey("ParticipantId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
@@ -1021,6 +1102,8 @@ namespace Api.Data.Migrations
 
             modelBuilder.Entity("Domain.Participant", b =>
                 {
+                    b.Navigation("CheckIns");
+
                     b.Navigation("Payments");
                 });
 
