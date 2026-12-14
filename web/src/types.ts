@@ -248,6 +248,7 @@ export type TripDetails = {
   /** „Co zabrać” – jedna pozycja w linii; podpowiedzi do motywu (bez tego, co już jest). */
   packing?: string
   packingSuggestions?: string[]
+  tickets?: { id: string; title: string; participantId: string | null; participantName: string | null; contentType: string; size: number; uploadedAt: string }[]
   /** Liczba zmian w kolejce – podsumowanie jest wtedy nieaktualne. */
   pendingChanges?: number
   /** Kiedy pobrano dane z serwera. */
@@ -340,6 +341,7 @@ export type PanelTrip = {
   meeting?: Meeting | null
   announcements?: { id: string; text: string; createdAt: string }[]
   packing?: string[]
+  tickets?: { id: string; title: string; shared: boolean; contentType: string }[]
 }
 export type Panel = {
   firstName: string; fullName: string; organizer: Organizer

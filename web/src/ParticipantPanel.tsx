@@ -108,6 +108,7 @@ function TripPage({ trip, home, nearest }: { trip: PanelTrip; home: string; near
     <a className="back" href={home}>‹ Moje wyjazdy</a>
     <NextUp trip={trip} nearest={nearest} />
     <MeetingAndNews trip={trip} />
+    <MyTickets trip={trip} />
     <ToPayLine trip={trip} />
     <nav className="tabs" role="tablist">
       {tabs.map(([key, label]) => (
@@ -532,6 +533,22 @@ function PackingList({ trip }: { trip: PanelTrip }) {
         ))}
       </ul>
       <p className="small muted">{count === items.length && items.length > 0 ? 'Wszystko spakowane ✓' : 'Zaznaczenia widzisz tylko Ty, w tym telefonie.'}</p>
+    </section>
+  )
+}
+
+/** Bilety i vouchery od organizatora (swoje i wspólne). */
+function MyTickets({ trip }: { trip: PanelTrip }) {
+  const ctx = useContext(PanelCtx)
+  const list = trip.tickets ?? []
+  if (list.length === 0) return null
+  return (
+    <section className="card my-tickets">
+      <h3>🎟️ Bilety i vouchery</h3>
+      <div className="actions">
+        {list.map(k => <a key={k.id} className="button" href={api.panelTicketUrl(ctx.token, trip.id, k.id)} target="_blank" rel="noreferrer">
+          {k.contentType === 'application/pdf' ? '📄' : '🖼️'} {k.title}{k.shared ? '' : ' (Twój)'}</a>)}
+      </div>
     </section>
   )
 }

@@ -134,7 +134,7 @@ public record TripDetails(Guid Id, string Name, bool Organized, int PlannedPayer
     GuestInfoDto Guests,
     ThemeDto Theme,
     MeetingDto? Meeting = null, IEnumerable<AnnouncementDto>? Announcements = null,
-    string Packing = "", IEnumerable<string>? PackingSuggestions = null)
+    string Packing = "", IEnumerable<string>? PackingSuggestions = null, IEnumerable<TicketDto>? Tickets = null)
 {
     public static TripDetails From(Trip t, IReadOnlyCollection<CostCategory> categories, DateOnly today, DateTime now) => new(
         t.Id, t.Name, t.Organized, t.PlannedPayers, t.Organizers, t.PricePerPerson, t.TargetProfit,
@@ -199,7 +199,10 @@ public record TripDetails(Guid Id, string Name, bool Organized, int PlannedPayer
         ThemeDto.From(t),
         MeetingDto.From(t),
         Meetings.Sorted(t).Select(a => new AnnouncementDto(a.Id, a.Text, a.CreatedAt, Meetings.WhatsApp(t, a))),
-        t.PackingText, Domain.Packing.Suggestions(t));
+        t.PackingText, Domain.Packing.Suggestions(t),
+        t.Tickets.OrderBy(x => x.ParticipantId is null ? "" : t.Participants.FirstOrDefault(p => p.Id == x.ParticipantId)?.FullName).ThenBy(x => x.Title)
+            .Select(x => new TicketDto(x.Id, x.Title, x.ParticipantId, x.ParticipantId is null ? null : t.Participants.FirstOrDefault(p => p.Id == x.ParticipantId)?.FullName,
+                x.ContentType, x.Size, x.UploadedAt)));
 
     static string Camel<T>(T e) where T : Enum { var s = e.ToString(); return char.ToLowerInvariant(s[0]) + s[1..]; }
     internal static string CamelName<T>(T e) where T : Enum => Camel(e);
@@ -336,3 +339,5 @@ public record MeetingInput(string? Place, DateOnly? Date, TimeOnly? Time, string
 public record AnnouncementDto(Guid Id, string Text, DateTimeOffset CreatedAt, string WhatsApp);
 public record AnnouncementInput(string? Text, Guid? Id = null);
 public record PackingInput(string? Text);
+/// <summary>Bilet / voucher: dla osoby (ParticipantId) albo dla wszystkich (null).</summary>
+public record TicketDto(Guid Id, string Title, Guid? ParticipantId, string? ParticipantName, string ContentType, int Size, DateTimeOffset UploadedAt);

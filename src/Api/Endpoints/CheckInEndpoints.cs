@@ -220,6 +220,8 @@ public class BoardingPassCleanup(IServiceScopeFactory scopes, TimeProvider clock
                 using var scope = scopes.CreateScope();
                 var n = await CheckInEndpoints.CleanupPasses(scope.ServiceProvider.GetRequiredService<Db>(), stop);
                 if (n > 0) log.LogInformation("Usunięto karty pokładowe po powrocie z wyjazdu: {Count}.", n);
+                var k = await TicketEndpoints.Cleanup(scope.ServiceProvider.GetRequiredService<Db>(), stop);
+                if (k > 0) log.LogInformation("Usunięto bilety po powrocie z wyjazdu: {Count}.", k);
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {

@@ -19,6 +19,7 @@ public class Db(DbContextOptions<Db> options, TimeProvider? clock = null) : DbCo
     public DbSet<OrganizerProfile> Organizer => Set<OrganizerProfile>();
     public DbSet<Account> Accounts => Set<Account>();
     public DbSet<BoardingPassData> BoardingPasses => Set<BoardingPassData>();
+    public DbSet<TicketFileData> TicketFiles => Set<TicketFileData>();
     /// <summary>Klucze sesji (Data Protection) – restart serwera nie wylogowuje.</summary>
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
@@ -123,6 +124,7 @@ public class Db(DbContextOptions<Db> options, TimeProvider? clock = null) : DbCo
             e.HasMany(x => x.Hotels).WithOne().HasForeignKey("TripId").IsRequired().OnDelete(DeleteBehavior.Cascade);
             e.HasMany(x => x.PlanItems).WithOne().HasForeignKey("TripId").IsRequired().OnDelete(DeleteBehavior.Cascade);
             e.HasMany(x => x.Announcements).WithOne().HasForeignKey("TripId").IsRequired().OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(x => x.Tickets).WithOne().HasForeignKey("TripId").IsRequired().OnDelete(DeleteBehavior.Cascade);
             e.Property(x => x.MeetingPlace).HasMaxLength(300);
             e.Property(x => x.MeetingNote).HasMaxLength(1000);
             e.Property(x => x.PackingText).HasMaxLength(Packing.MaxLength);
@@ -206,6 +208,20 @@ public class Db(DbContextOptions<Db> options, TimeProvider? clock = null) : DbCo
             // Usunięcie lotu usuwa odprawy na niego; jedna odprawa na osobę i lot.
             e.HasOne<Flight>().WithMany().HasForeignKey(x => x.FlightId).OnDelete(DeleteBehavior.Cascade);
             e.HasIndex("ParticipantId", nameof(FlightCheckIn.FlightId)).IsUnique();
+        });
+        b.Entity<TripTicket>(e =>
+        {
+            e.ToTable("Tickets");
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.Title).HasMaxLength(Tickets.MaxTitle);
+            e.Property(x => x.ContentType).HasMaxLength(50);
+            // Usunięcie uczestnika usuwa jego bilety.
+            e.HasOne<Participant>().WithMany().HasForeignKey(x => x.ParticipantId).IsRequired(false).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<TicketFileData>(e =>
+        {
+            e.ToTable("TicketFiles");
+            e.HasOne<TripTicket>().WithOne().HasForeignKey<TicketFileData>(x => x.Id).OnDelete(DeleteBehavior.Cascade);
         });
         b.Entity<BoardingPassData>(e =>
         {

@@ -41,13 +41,13 @@ async function online<T>(req: Request, offline = 'Brak internetu – wpisz dane 
 }
 
 /** Wgranie pliku (karta pokładowa) – surowa zawartość w treści żądania; tylko z internetem. */
-async function upload<T>(url: string, file: File): Promise<T> {
+async function upload<T>(url: string, file: File, method: 'PUT' | 'POST' = 'PUT'): Promise<T> {
   if (file.size > 5 * 1024 * 1024) throw new ApiError('Plik jest za duży – najwyżej 5 MB.')
   let r: Response
   try {
-    r = await fetch(url, { method: 'PUT', body: file, headers: { 'Content-Type': file.type || 'application/octet-stream' } })
+    r = await fetch(url, { method, body: file, headers: { 'Content-Type': file.type || 'application/octet-stream' } })
   } catch {
-    throw new ApiError('Wgranie karty wymaga internetu.')
+    throw new ApiError('Wgranie pliku wymaga internetu.')
   }
   const data = await r.json().catch(() => null)
   if (!r.ok) { const p = problem(r.status, data); throw new ApiError(p.message, p.fields) }
@@ -214,6 +214,19 @@ export const api = {
     tripChange(tripId, { kind: 'undoCheckIn', targetId: flightId, parentId: participantId, label: 'Cofnięcie odprawy' }),
   markAllCheckIns: (tripId: string, flightId: string) =>
     tripChange(tripId, { kind: 'markAllCheckIns', targetId: flightId, label: 'Wszyscy odprawieni' }),
+  ticketUrl: (tripId: string, id: string) => `/api/trips/${tripId}/tickets/${id}`,
+  panelTicketUrl: (token: string, tripId: string, id: string) => `/api/panel/${token}/trips/${tripId}/tickets/${id}`,
+  addTicket: async (tripId: string, title: string, participantId: string | null, file: File) => {
+    const q = new URLSearchParams({ title, ...(participantId ? { participantId } : {}) })
+    await upload(`/api/trips/${tripId}/tickets?${q}`, file, 'POST')
+    await engine.refreshTrip(tripId)
+    return (await engine.tripView(tripId))!
+  },
+  deleteTicket: async (tripId: string, id: string) => {
+    await online<TripDetails>({ method: 'DELETE', url: api.ticketUrl(tripId, id) }, 'Usunięcie biletu wymaga internetu.')
+    await engine.refreshTrip(tripId)
+    return (await engine.tripView(tripId))!
+  },
   passUrl: (tripId: string, flightId: string, participantId: string) =>
     `/api/trips/${tripId}/flights/${flightId}/check-ins/${participantId}/pass`,
   uploadPass: async (tripId: string, flightId: string, participantId: string, file: File) => {

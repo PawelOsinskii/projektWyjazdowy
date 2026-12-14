@@ -37,7 +37,10 @@ public record PanelTripDto(Guid Id, string Name, PeriodDto Period, IEnumerable<P
     IEnumerable<string> Companions, InsuranceDto? Insurance, string OwnPolicy,
     IEnumerable<DateOnly> Days, IEnumerable<PlanItemDto> PlanItems, IEnumerable<DayRouteDto> DayRoutes,
     int? DaysUntil, Guid? NextDepartureId, PanelToPayDto? ToPay, string Theme, string? DepositText = null,
-    MeetingDto? Meeting = null, IEnumerable<PanelAnnouncementDto>? Announcements = null, IEnumerable<string>? Packing = null);
+    MeetingDto? Meeting = null, IEnumerable<PanelAnnouncementDto>? Announcements = null, IEnumerable<string>? Packing = null,
+    IEnumerable<PanelTicketDto>? Tickets = null);
+
+public record PanelTicketDto(Guid Id, string Title, bool Shared, string ContentType);
 
 public record PanelAnnouncementDto(Guid Id, string Text, DateTimeOffset CreatedAt);
 
@@ -64,8 +67,9 @@ public static class PanelMap
         o is null ? new("", "", "") : new(o.Name, o.Phone, o.Phone.Length > 0 ? OrganizerProfile.WhatsAppNumber(o.Phone) : "");
 
     public static PanelDto From(Person person, IReadOnlyList<PanelTrip> trips, OrganizerProfile? organizer, DateOnly today,
-        IEnumerable<GuestTrip> others)
+        IEnumerable<GuestTrip> others, DateTime now)
     {
+        PanelTripDto Trip(PanelTrip x) => PanelMap.Trip(x, now);
         var nearest = ParticipantPanel.Nearest(trips);
         return new(person.FirstName, person.FullName, Organizer(organizer),
             ParticipantPanel.Documents(person, nearest, today)
@@ -76,7 +80,7 @@ public static class PanelMap
             others.Select(GuestTripDto.From));
     }
 
-    static PanelTripDto Trip(PanelTrip x)
+    static PanelTripDto Trip(PanelTrip x, DateTime now)
     {
         var t = x.Trip;
         return new(t.Id, t.Name, PeriodDto.From(x.Period),
@@ -105,6 +109,7 @@ public static class PanelMap
             ThemeDto.Name(TripThemes.For(t)), x.Me.Organizer ? null : Guests.DepositText(t),
             Meetings.Has(t) ? MeetingDto.From(t) : null,
             Meetings.Sorted(t).Take(20).Select(a => new PanelAnnouncementDto(a.Id, a.Text, a.CreatedAt)),
-            Packing.Items(t));
+            Packing.Items(t),
+            Tickets.For(t, x.Me, now).Select(k => new PanelTicketDto(k.Id, k.Title, k.ParticipantId is null, k.ContentType)));
     }
 }

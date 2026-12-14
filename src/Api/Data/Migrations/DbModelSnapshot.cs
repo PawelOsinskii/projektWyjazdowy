@@ -67,6 +67,20 @@ namespace Api.Data.Migrations
                     b.ToTable("BoardingPasses");
                 });
 
+            modelBuilder.Entity("Api.Data.TicketFileData", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("TicketFiles", (string)null);
+                });
+
             modelBuilder.Entity("BookingFlight", b =>
                 {
                     b.Property<Guid>("BookingId")
@@ -839,6 +853,42 @@ namespace Api.Data.Migrations
                     b.ToTable("Trips");
                 });
 
+            modelBuilder.Entity("Domain.TripTicket", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<Guid?>("ParticipantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Size")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid>("TripId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("UploadedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ParticipantId");
+
+                    b.HasIndex("TripId");
+
+                    b.ToTable("Tickets", (string)null);
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey", b =>
                 {
                     b.Property<int>("Id")
@@ -890,6 +940,15 @@ namespace Api.Data.Migrations
                     b.HasOne("Domain.FlightCheckIn", null)
                         .WithOne()
                         .HasForeignKey("Api.Data.BoardingPassData", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Api.Data.TicketFileData", b =>
+                {
+                    b.HasOne("Domain.TripTicket", null)
+                        .WithOne()
+                        .HasForeignKey("Api.Data.TicketFileData", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
@@ -1170,6 +1229,20 @@ namespace Api.Data.Migrations
                     b.Navigation("Rates");
                 });
 
+            modelBuilder.Entity("Domain.TripTicket", b =>
+                {
+                    b.HasOne("Domain.Participant", null)
+                        .WithMany()
+                        .HasForeignKey("ParticipantId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("Domain.Trip", null)
+                        .WithMany("Tickets")
+                        .HasForeignKey("TripId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("ParticipantFlight", b =>
                 {
                     b.HasOne("Domain.Flight", null)
@@ -1232,6 +1305,8 @@ namespace Api.Data.Migrations
                     b.Navigation("Participants");
 
                     b.Navigation("PlanItems");
+
+                    b.Navigation("Tickets");
                 });
 #pragma warning restore 612, 618
         }

@@ -131,6 +131,7 @@ app.MapGuestEndpoints();
 app.MapNearbyEndpoints();
 app.MapWeatherEndpoints();
 app.MapMeetingEndpoints();
+app.MapTicketEndpoints();
 app.MapMapEndpoints();
 app.MapFallbackToFile("{*path:regex(^(?!api/).*$)}", "index.html").AllowAnonymous();
 

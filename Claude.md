@@ -111,6 +111,8 @@ Używana na komputerze i w przeglądarce telefonu, często w podróży przy sła
   najbliższego wyjazdu i na górze wyjazdu, nowe od ostatniej wizyty wyróżnione (pamięć telefonu). Ogłoszenie można skopiować na WhatsAppa.
 - „Co zabrać”: lista organizatora (jedna rzecz w linii, „Podpowiedz” – pozycje do motywu, lotu i wyjazdu za granicę liczy Domain);
   w panelu zakładka „🎒 Co zabrać”, odhaczanie tylko w telefonie uczestnika (organizator go nie widzi).
+- Bilety i vouchery: organizator wgrywa plik (PDF/JPG/PNG/WEBP rozpoznane po zawartości, do 5 MB, osobna tabela) dla jednej osoby
+  albo dla wszystkich; uczestnik widzi i pobiera tylko swoje i wspólne. Usunięcie osoby usuwa jej bilety; pliki usuwane 36 h po powrocie (jak karty pokładowe).
 - Wiadomości z panelu do organizatora (limit 20 na dobę na osobę; usunięcie osoby usuwa jej wiadomości); kontakt organizatora (imię, telefon → WhatsApp).
 - Dopóki aplikacja nie jest na serwerze, link działa tylko w sieci domowej.
 
