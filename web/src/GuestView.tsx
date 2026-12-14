@@ -38,7 +38,7 @@ export function GuestTripCard({ trip, organizer, notSigned = false }: { trip: Gu
       </span>
       {organizer.whatsApp && !trip.full && (
         <a className="button small-button" href={`https://wa.me/${organizer.whatsApp}?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer">
-          ✉️ Chcę jechać – napisz do organizatora
+          ✉️ Chcę jechać – napisz do organizatorów
         </a>
       )}
       </div>
@@ -63,7 +63,7 @@ export function GuestView({ token }: { token: string }) {
         <div className="hero-text">
           <h1>Jedź z nami! ✈️</h1>
           <p>Zobacz nasze najbliższe wyjazdy – terminy, hotele, ceny i wolne miejsca.
-             Chcesz dołączyć? Napisz do organizatora{page.organizer.name ? ` (${page.organizer.name})` : ''} – zapisy tylko u niego.</p>
+             Chcesz dołączyć? Napisz do organizatorów – zapisy tylko u nich.</p>
         </div>
       </header>
       {page.trips.length === 0
