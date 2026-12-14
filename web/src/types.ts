@@ -189,6 +189,9 @@ export type ForecastDay = { date: string; day: string; icon: string; text: strin
 export type WeatherPlace = { name: string; from: string; to: string; mode: 'forecast' | 'climate' | 'none'; climateText: string | null; days: ForecastDay[] }
 export type WeatherInfo = { places: WeatherPlace[] }
 
+export type Meeting = { place: string; date: string | null; time: string | null; note: string; text: string | null; mapsLink: string | null }
+export type Announcement = { id: string; text: string; createdAt: string; whatsApp: string; pending?: boolean }
+
 export type WikiSummary = { title: string; extract: string; imageUrl: string | null; url: string }
 
 export type NearbyResult = {
@@ -239,6 +242,9 @@ export type TripDetails = {
   guests: GuestInfo
   /** Motyw ilustracji: theme – używany, chosen – wybrany ręcznie (null – dobierany sam). */
   theme: { theme: string; chosen: string | null }
+  /** Zbiórka i ogłoszenia dla uczestników (panel). */
+  meeting?: Meeting | null
+  announcements?: Announcement[]
   /** Liczba zmian w kolejce – podsumowanie jest wtedy nieaktualne. */
   pendingChanges?: number
   /** Kiedy pobrano dane z serwera. */
@@ -328,6 +334,8 @@ export type PanelTrip = {
   theme: string
   /** „Zaliczka 500 zł do 20.03.2027” (organizator – brak). */
   depositText?: string | null
+  meeting?: Meeting | null
+  announcements?: { id: string; text: string; createdAt: string }[]
 }
 export type Panel = {
   firstName: string; fullName: string; organizer: Organizer

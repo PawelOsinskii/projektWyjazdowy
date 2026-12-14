@@ -308,6 +308,12 @@ export const api = {
     online<GuestTripDetails>({ method: 'GET', url: `/api/panel/${token}/other/${tripId}` }, 'Brak internetu – spróbuj za chwilę.'),
   setTheme: (tripId: string, theme: string | null) =>
     tripChange(tripId, { kind: 'setTheme', targetId: tripId, body: { theme }, label: 'Motyw wyjazdu' }),
+  setMeeting: (tripId: string, b: { place: string; date: string | null; time: string | null; note: string }) =>
+    tripChange(tripId, { kind: 'setMeeting', targetId: tripId, body: b, label: 'Zbiórka' }),
+  addAnnouncement: (tripId: string, text: string) =>
+    tripChange(tripId, { kind: 'addAnnouncement', targetId: uuid(), body: { text }, label: 'Ogłoszenie' }),
+  deleteAnnouncement: (tripId: string, id: string) =>
+    tripChange(tripId, { kind: 'deleteAnnouncement', targetId: id, label: 'Usunięcie ogłoszenia' }),
   setGuestInfo: (tripId: string, b: GuestInfoInput) =>
     tripChange(tripId, { kind: 'setGuests', targetId: tripId, body: b, label: 'Udostępnianie' }),
   saveOrganizer: (b: { name: string; phone: string }) =>

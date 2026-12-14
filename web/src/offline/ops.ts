@@ -11,6 +11,7 @@ export type Kind =
   | 'savePlanItem' | 'deletePlanItem' | 'movePlanItem'
   | 'setRate' | 'deleteRate' | 'setInsurance' | 'saveBooking' | 'deleteBooking'
   | 'markCheckIn' | 'undoCheckIn' | 'markAllCheckIns' | 'setPrice' | 'setGuests' | 'setTheme'
+  | 'setMeeting' | 'addAnnouncement' | 'deleteAnnouncement'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export type Op = {
@@ -76,6 +77,9 @@ export function request(op: Op): Request {
     case 'setPrice': return { method: 'POST', url: `${t}/price`, body: op.body }
     case 'setGuests': return { method: 'PUT', url: `${t}/guests`, body: op.body }
     case 'setTheme': return { method: 'PUT', url: `${t}/theme`, body: op.body }
+    case 'setMeeting': return { method: 'PUT', url: `${t}/meeting`, body: op.body }
+    case 'addAnnouncement': return { method: 'POST', url: `${t}/announcements`, body: withId }
+    case 'deleteAnnouncement': return { method: 'DELETE', url: `${t}/announcements/${op.targetId}` }
     case 'addCategory': return { method: 'POST', url: '/api/cost-categories', body: withId }
     case 'deleteCategory': return { method: 'DELETE', url: `/api/cost-categories/${op.targetId}` }
   }
@@ -173,6 +177,11 @@ export function applyToTrip(d: TripDetails, op: Op, categories: Category[]): Tri
       return { ...d, checkIns }
     }
     case 'setTheme': return { ...d, theme: { theme: op.body.theme ?? d.theme.theme, chosen: op.body.theme } }
+    case 'setMeeting': return { ...d, meeting: { ...op.body, text: d.meeting?.text ?? null, mapsLink: d.meeting?.mapsLink ?? null } }
+    case 'addAnnouncement':
+      return { ...d, announcements: [{ id: op.targetId, text: op.body.text, createdAt: op.createdAt, whatsApp: op.body.text, pending: true },
+        ...(d.announcements ?? []).filter(a => a.id !== op.targetId)] }
+    case 'deleteAnnouncement': return { ...d, announcements: (d.announcements ?? []).filter(a => a.id !== op.targetId) }
     case 'setGuests': return { ...d, guests: { ...d.guests, ...op.body, guestPrice: op.body.guestPrice > 0 ? op.body.guestPrice : null } }
     case 'setPrice':
       // Podgląd: nowa cena i (opcjonalnie) bez kwot indywidualnych – bilanse przeliczy serwer.

@@ -107,6 +107,8 @@ Używana na komputerze i w przeglądarce telefonu, często w podróży przy sła
 - Karta pokładowa tylko po odprawie (PDF/JPG/PNG/WEBP rozpoznane po zawartości, do 5 MB, w bazie w osobnej tabeli);
   uczestnik widzi i wgrywa tylko swoje; cofnięcie odprawy usuwa kartę. Karty usuwane 36 h po powrocie
   (później z: ostatni przylot, koniec ostatniego dnia) – po tym terminie niedostępne od razu, fizycznie kasowane co godzinę.
+- Zbiórka (miejsce, dzień, godzina, opis) i ogłoszenia organizatora: zakładka Uczestnicy → „Dla uczestników”; w panelu na karcie
+  najbliższego wyjazdu i na górze wyjazdu, nowe od ostatniej wizyty wyróżnione (pamięć telefonu). Ogłoszenie można skopiować na WhatsAppa.
 - Wiadomości z panelu do organizatora (limit 20 na dobę na osobę; usunięcie osoby usuwa jej wiadomości); kontakt organizatora (imię, telefon → WhatsApp).
 - Dopóki aplikacja nie jest na serwerze, link działa tylko w sieci domowej.
 

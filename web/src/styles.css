@@ -470,3 +470,13 @@ a.trip-card:hover { transform: translateY(-2px); box-shadow: 0 6px 22px rgb(15 2
 .price-lists h3 { margin: 0 0 0.25rem; }
 .price-lists ul, .guest-day ul { margin: 0.2rem 0 0.5rem; padding-left: 1.2rem; }
 @media (min-width: 40rem) { .price-lists { grid-template-columns: 1fr 1fr; } }
+
+.news { display: grid; gap: 0.5rem; }
+.news h3, .news p { margin: 0; }
+.announcements { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
+.announcement { padding: 0.5rem 0.6rem; border-radius: 10px; background: var(--badge); white-space: pre-line; }
+.announcement.fresh { outline: 2px solid var(--accent); }
+.new-badge { color: var(--accent); }
+.banner-chip.inline { position: static; display: inline-block; margin: 0.25rem 0; }
+.for-participants h3 { margin: 0.5rem 0 0; }
+.link-button.danger { color: var(--danger); }

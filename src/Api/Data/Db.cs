@@ -122,6 +122,15 @@ public class Db(DbContextOptions<Db> options, TimeProvider? clock = null) : DbCo
             e.HasMany(x => x.Flights).WithOne().HasForeignKey("TripId").IsRequired().OnDelete(DeleteBehavior.Cascade);
             e.HasMany(x => x.Hotels).WithOne().HasForeignKey("TripId").IsRequired().OnDelete(DeleteBehavior.Cascade);
             e.HasMany(x => x.PlanItems).WithOne().HasForeignKey("TripId").IsRequired().OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(x => x.Announcements).WithOne().HasForeignKey("TripId").IsRequired().OnDelete(DeleteBehavior.Cascade);
+            e.Property(x => x.MeetingPlace).HasMaxLength(300);
+            e.Property(x => x.MeetingNote).HasMaxLength(1000);
+        });
+        b.Entity<Announcement>(e =>
+        {
+            e.ToTable("Announcements");
+            e.Property(x => x.Text).HasMaxLength(Meetings.MaxAnnouncementLength);
+            e.Property(x => x.Id).ValueGeneratedNever();
         });
         b.Entity<PlanItem>(e =>
         {

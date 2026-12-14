@@ -97,6 +97,29 @@ namespace Api.Data.Migrations
                     b.ToTable("BookingParticipant");
                 });
 
+            modelBuilder.Entity("Domain.Announcement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<Guid>("TripId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TripId");
+
+                    b.ToTable("Announcements", (string)null);
+                });
+
             modelBuilder.Entity("Domain.Booking", b =>
                 {
                     b.Property<Guid>("Id")
@@ -751,6 +774,22 @@ namespace Api.Data.Migrations
                         .HasColumnType("integer")
                         .HasDefaultValue(20);
 
+                    b.Property<DateOnly?>("MeetingDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("MeetingNote")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("MeetingPlace")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<TimeOnly?>("MeetingTime")
+                        .HasColumnType("time without time zone");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -876,6 +915,15 @@ namespace Api.Data.Migrations
                     b.HasOne("Domain.Participant", null)
                         .WithMany()
                         .HasForeignKey("ParticipantsId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Domain.Announcement", b =>
+                {
+                    b.HasOne("Domain.Trip", null)
+                        .WithMany("Announcements")
+                        .HasForeignKey("TripId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
@@ -1166,6 +1214,8 @@ namespace Api.Data.Migrations
 
             modelBuilder.Entity("Domain.Trip", b =>
                 {
+                    b.Navigation("Announcements");
+
                     b.Navigation("Bookings");
 
                     b.Navigation("Costs");

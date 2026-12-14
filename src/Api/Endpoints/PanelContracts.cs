@@ -36,7 +36,10 @@ public record GuestTripDetailsDto(GuestTripDto Trip, IEnumerable<string> Include
 public record PanelTripDto(Guid Id, string Name, PeriodDto Period, IEnumerable<PanelFlightDto> Flights, IEnumerable<PanelHotelDto> Hotels,
     IEnumerable<string> Companions, InsuranceDto? Insurance, string OwnPolicy,
     IEnumerable<DateOnly> Days, IEnumerable<PlanItemDto> PlanItems, IEnumerable<DayRouteDto> DayRoutes,
-    int? DaysUntil, Guid? NextDepartureId, PanelToPayDto? ToPay, string Theme, string? DepositText = null);
+    int? DaysUntil, Guid? NextDepartureId, PanelToPayDto? ToPay, string Theme, string? DepositText = null,
+    MeetingDto? Meeting = null, IEnumerable<PanelAnnouncementDto>? Announcements = null);
+
+public record PanelAnnouncementDto(Guid Id, string Text, DateTimeOffset CreatedAt);
 
 public record PanelFlightDto(Guid Id, string Number, string Airline, string FromCode, string FromCity, string ToCode, string ToCity,
     DateOnly DepartureDate, TimeOnly? DepartureTime, DateOnly? ArrivalDate, TimeOnly? ArrivalTime, string TimeText, string RouteText,
@@ -99,6 +102,8 @@ public static class PanelMap
                 .Select(r => new DayRouteDto(r.Date, r.Link!, r.Stops.Count, r.Skipped)),
             x.DaysUntil, x.NextDeparture?.Flight.Id,
             Guests.Payment(x.Me, t) is { } pay ? new PanelToPayDto(pay.Confirmed, pay.Remaining, pay.Paid) : null,
-            ThemeDto.Name(TripThemes.For(t)), x.Me.Organizer ? null : Guests.DepositText(t));
+            ThemeDto.Name(TripThemes.For(t)), x.Me.Organizer ? null : Guests.DepositText(t),
+            Meetings.Has(t) ? MeetingDto.From(t) : null,
+            Meetings.Sorted(t).Take(20).Select(a => new PanelAnnouncementDto(a.Id, a.Text, a.CreatedAt)));
     }
 }

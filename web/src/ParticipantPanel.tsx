@@ -106,6 +106,7 @@ function TripPage({ trip, home, nearest }: { trip: PanelTrip; home: string; near
   return <>
     <a className="back" href={home}>‹ Moje wyjazdy</a>
     <NextUp trip={trip} nearest={nearest} />
+    <MeetingAndNews trip={trip} />
     <ToPayLine trip={trip} />
     <nav className="tabs" role="tablist">
       {tabs.map(([key, label]) => (
@@ -183,6 +184,8 @@ function NearestCard({ trip, href }: { trip: PanelTrip; href: string }) {
             {' '}· {f.fromCity || f.fromCode}{f.fromCode && f.fromCity ? ` (${f.fromCode})` : ''}</span>
           {f.airport?.beAt && <span className="be-at block">⏰ Bądź na lotnisku najpóźniej o {timeText(f.airport.beAt)}</span>}
         </>}
+        {trip.meeting?.text && <span className="block">📍 Zbiórka: <strong>{trip.meeting.text}</strong></span>}
+        {newCount(trip) > 0 && <span className="banner-chip inline">📢 {newCount(trip) === 1 ? 'nowe ogłoszenie' : `nowe ogłoszenia: ${newCount(trip)}`}</span>}
         <span className="small block open-hint">Kliknij, aby zobaczyć szczegóły ›</span>
         </div>
       </a>
@@ -463,6 +466,45 @@ function CalendarCard({ token }: { token: string }) {
         {copied ? 'Skopiowano ✓' : 'Kopiuj adres (Kalendarz Google: „Dodaj kalendarz → Z adresu URL”)'}
       </button>
       <p className="small muted">Subskrypcja sama pobiera zmiany planu. Plik to jednorazowa kopia – po zmianach pobierz go ponownie.</p>
+    </section>
+  )
+}
+
+/** Ostatnio obejrzane ogłoszenia wyjazdu (w telefonie) – „nowe” od tej chwili. */
+const seenKey = (tripId: string) => `wyjazdy.panel.seen.${tripId}`
+const newCount = (trip: PanelTrip) => {
+  const seen = localStorage.getItem(seenKey(trip.id)) ?? ''
+  return (trip.announcements ?? []).filter(a => a.createdAt > seen).length
+}
+
+/** Zbiórka (z mapą) i ogłoszenia organizatora; nowe od ostatniej wizyty – wyróżnione. */
+function MeetingAndNews({ trip }: { trip: PanelTrip }) {
+  const [seen] = useState(() => localStorage.getItem(seenKey(trip.id)) ?? '')
+  const list = trip.announcements ?? []
+  useEffect(() => {
+    if (list.length > 0) localStorage.setItem(seenKey(trip.id), list[0].createdAt)
+  }, [trip.id, list])
+  const m = trip.meeting
+  if (!m?.text && list.length === 0) return null
+  return (
+    <section className="card news">
+      {m?.text && <p className="meeting">
+        📍 <strong>Zbiórka: {m.text}</strong>
+        {m.note && <span className="small block">{m.note}</span>}
+        {m.mapsLink && <a className="small" href={m.mapsLink} target="_blank" rel="noreferrer">Mapa ↗</a>}
+      </p>}
+      {list.length > 0 && <>
+        <h3>📢 Ogłoszenia</h3>
+        <ul className="announcements">
+          {list.map(a => (
+            <li key={a.id} className={a.createdAt > seen ? 'announcement fresh' : 'announcement'}>
+              <span className="small muted">{new Date(a.createdAt).toLocaleString('pl-PL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                {a.createdAt > seen && <strong className="new-badge"> nowe</strong>}</span>
+              <span className="block">{a.text}</span>
+            </li>
+          ))}
+        </ul>
+      </>}
     </section>
   )
 }

@@ -170,6 +170,7 @@ public static class TripEndpoints
          .Include(t => t.Flights)
          .Include(t => t.Hotels).ThenInclude(h => h.Rooms).ThenInclude(r => r.Participants)
          .Include(t => t.PlanItems)
+         .Include(t => t.Announcements)
          .Include(t => t.Bookings).ThenInclude(b => b.Participants)
          .Include(t => t.Bookings).ThenInclude(b => b.Flights)
          .AsSplitQuery();

@@ -41,6 +41,13 @@ public class Trip
     public decimal? GuestPrice { get; set; }
     /// <summary>Wyjazd widoczny na stronie gościa (tylko organizowany).</summary>
     public bool ShowToGuests { get; set; }
+    /// <summary>Zbiórka dla uczestników: miejsce, dzień, godzina, opis (np. „przy kasach LOT”).</summary>
+    public string MeetingPlace { get; set; } = "";
+    public DateOnly? MeetingDate { get; set; }
+    public TimeOnly? MeetingTime { get; set; }
+    public string MeetingNote { get; set; } = "";
+    /// <summary>Ogłoszenia organizatora dla uczestników.</summary>
+    public List<Announcement> Announcements { get; set; } = [];
     /// <summary>„Co w cenie” dla gości – jedna pozycja w linii.</summary>
     public string IncludedText { get; set; } = "";
     /// <summary>„Poza ceną” dla gości – jedna pozycja w linii.</summary>

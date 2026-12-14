@@ -150,4 +150,30 @@ public class PanelApiTests(ApiFactory api)
         await c.PutAsJsonAsync($"/api/trips/{near.Id}/guests", new GuestInfoInput(20, null, false, false)).Ok<TripDetails>();
         Assert.Equal(HttpStatusCode.NotFound, (await anon.GetAsync($"/api/panel/{token}/trips/{near.Id}/weather")).StatusCode);
     }
+
+    [Fact]
+    public async Task Meeting_and_announcements_show_in_panel()
+    {
+        var last = Unique("Zbiórka");
+        var me = (await c.PostAsJsonAsync("/api/people", new PersonInput("Ola", last, null, null, "", "", [])).Ok<List<PersonDto>>()).Single(x => x.LastName == last);
+        var t = await c.CreateTrip(price: 0);
+        await c.PostAsJsonAsync($"/api/trips/{t.Id}/participants", new ParticipantInput(null, null, PersonId: me.Id)).Ok<TripDetails>();
+        var d = await c.PutAsJsonAsync($"/api/trips/{t.Id}/meeting", new MeetingInput(" Lotnisko Chopina, Terminal A ", Day, new(12, 30), "przy kasach LOT")).Ok<TripDetails>();
+        Assert.Equal("Lotnisko Chopina, Terminal A", d.Meeting!.Place);
+        await c.PutAsJsonAsync($"/api/trips/{t.Id}/meeting", new MeetingInput(new string('x', 301), null, null, null)).Invalid("place");
+        var id = Guid.NewGuid();
+        d = await c.PostAsJsonAsync($"/api/trips/{t.Id}/announcements", new AnnouncementInput("Kolacja o 20:00", id)).Ok<TripDetails>();
+        d = await c.PostAsJsonAsync($"/api/trips/{t.Id}/announcements", new AnnouncementInput("Kolacja o 20:00", id)).Ok<TripDetails>();   // powtórzenie
+        Assert.Single(d.Announcements!);
+        await c.PostAsJsonAsync($"/api/trips/{t.Id}/announcements", new AnnouncementInput(" ")).Invalid("text");
+
+        var token = (await c.GetFromJsonAsync<LinkDto>($"/api/people/{me.Id}/link"))!.Token;
+        var p = (await api.CreateAnonymousClient().GetFromJsonAsync<PanelDto>($"/api/panel/{token}"))!;
+        var trip = new[] { p.Nearest }.Concat(p.Upcoming).Concat(p.History).Single(x => x is not null && x.Id == t.Id)!;
+        Assert.Contains("Lotnisko Chopina", trip.Meeting!.Text);
+        Assert.Equal("Kolacja o 20:00", Assert.Single(trip.Announcements!).Text);
+
+        d = await c.DeleteAsync($"/api/trips/{t.Id}/announcements/{id}").Ok<TripDetails>();
+        Assert.Empty(d.Announcements!);
+    }
 }

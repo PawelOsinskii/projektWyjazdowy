@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from './api'
+import { ForParticipants } from './ForParticipants'
 import { amountText, formatDate, money, today } from './format'
 import type { Participant, TripDetails } from './types'
 import { Field, FormError, readAmount, amountProps, useSubmit } from './ui'
@@ -74,6 +75,8 @@ export function Participants({ trip, onTrip }: Props) {
           </li>
         ))}
       </ul>
+
+      <ForParticipants key={trip.id} trip={trip} onTrip={onTrip} />
     </section>
   )
 }
