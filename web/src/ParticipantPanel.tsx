@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { createContext, lazy, Suspense, useContext, useEffect, useState } from 'react'
 import { api } from './api'
 import { copyText, formatDate, timeText } from './format'
 import { ALL, DaySelect, dayLabel, dayOption, durationText, kinds } from './Days'
@@ -8,6 +8,9 @@ import { FormError, useSubmit } from './ui'
 const MapView = lazy(() => import('./MapView'))
 const kindIcon = (k: string) => kinds.find(x => x[0] === k)?.[2] ?? '📌'
 const docName = { idCard: 'Dowód osobisty', passport: 'Paszport' } as const
+
+/** Kod linku i aktualizacja panelu po zmianie (odprawa, karta pokładowa). */
+const PanelCtx = createContext<{ token: string; setPanel: (p: Panel) => void }>({ token: '', setPanel: () => {} })
 
 /** Panel uczestnika (osobisty link): tylko do odczytu, bez kwot i danych wrażliwych – dane przygotowuje serwer. */
 type Tab = 'flights' | 'hotels' | 'plan' | 'info'
@@ -32,11 +35,13 @@ export function ParticipantPanel({ token, tripId }: { token: string; tripId?: st
   const all = [...(panel.nearest ? [panel.nearest] : []), ...panel.upcoming, ...panel.history]
   const trip = tripId ? all.find(t => t.id === tripId) : undefined
   return (
-    <main className="panel">
-      {offline && <p className="small muted">Bez internetu – pokazuję ostatnio pobrane informacje.</p>}
-      {trip ? <TripPage trip={trip} home={home} nearest={trip === panel.nearest} />
-        : <Home panel={panel} token={token} offline={offline} home={home} />}
-    </main>
+    <PanelCtx.Provider value={{ token, setPanel: p => { setPanel(p); setOffline(false) } }}>
+      <main className="panel">
+        {offline && <p className="small muted">Bez internetu – pokazuję ostatnio pobrane informacje.</p>}
+        {trip ? <TripPage trip={trip} home={home} nearest={trip === panel.nearest} />
+          : <Home panel={panel} token={token} offline={offline} home={home} />}
+      </main>
+    </PanelCtx.Provider>
   )
 }
 
@@ -129,16 +134,58 @@ function NearestCard({ trip, href }: { trip: PanelTrip; href: string }) {
         </>}
         <span className="small block open-hint">Kliknij, aby zobaczyć szczegóły ›</span>
       </a>
-      {f && <CheckInButton f={f} />}
+      {f && <CheckInButton tripId={trip.id} f={f} />}
     </div>
   )
 }
 
-/** Odprawa online: dostępna od 32 h przed wylotem (liczy serwer), wcześniej tylko informacja od kiedy. */
-function CheckInButton({ f, small = false }: { f: PanelFlight; small?: boolean }) {
-  return f.checkInOpen
-    ? <a className={'button primary' + (small ? ' small-button' : ' wide')} href={f.checkInUrl} target="_blank" rel="noreferrer">✅ Odprawa dostępna – odpraw się</a>
-    : <span className={'button disabled' + (small ? ' small-button' : ' wide')} aria-disabled>🕓 Odprawa od {dateTimeText(f.checkInOpensAt)}</span>
+/**
+ * Odprawa online (otwiera się wg linii – liczy serwer): link do linii i „Zaznacz: odprawa zrobiona” (nie zaznacza się sama,
+ * bo na stronie linii coś może się nie udać). Po odprawie: „Odprawa zrobiona” i karta pokładowa (pokaż albo wgraj).
+ */
+function CheckInButton({ tripId, f, small = false }: { tripId: string; f: PanelFlight; small?: boolean }) {
+  const { token, setPanel } = useContext(PanelCtx)
+  const s = useSubmit()
+  const size = small ? ' small-button' : ' wide'
+  const save = (call: () => Promise<Panel>) => s.run(async () => setPanel(await call()))
+  const undo = () => {
+    if (f.hasPass && !confirm('Cofnąć odprawę? Wgrana karta pokładowa też zostanie usunięta.')) return
+    void save(() => api.panelCheckIn(token, tripId, f.id, false))
+  }
+  const upload = (file: File | undefined) => file && void save(() => api.panelUploadPass(token, tripId, f.id, file))
+  return (
+    <div className={'checkin-box' + (small ? ' small' : '')}>
+      {f.checkInDone
+        ? <p className="checkin-done">✓ Odprawa zrobiona{' '}
+            <button type="button" className="link-button small" disabled={s.busy} onClick={undo}>cofnij</button></p>
+        : f.checkInOpen
+          ? <>
+              <a className={'button primary' + size} href={f.checkInUrl} target="_blank" rel="noreferrer">✅ Odprawa dostępna – odpraw się ↗</a>
+              <button type="button" className={size.trim()} disabled={s.busy}
+                onClick={() => void save(() => api.panelCheckIn(token, tripId, f.id, true))}>☑️ Zaznacz: odprawa zrobiona</button>
+            </>
+          : <span className={'button disabled' + size} aria-disabled>🕓 Odprawa od {dateTimeText(f.checkInOpensAt)}</span>}
+      {f.checkInDone && (f.hasPass
+        ? <a className={'button' + size} href={api.panelPassUrl(token, tripId, f.id)} target="_blank" rel="noreferrer">🎫 Karta pokładowa</a>
+        : f.canUploadPass && (
+          <label className={'button file-button' + size}>
+            {s.busy ? 'Wgrywanie…' : '📤 Wgraj kartę pokładową'}
+            <input type="file" accept="application/pdf,image/*" hidden disabled={s.busy}
+              onChange={e => { upload(e.target.files?.[0]); e.target.value = '' }} />
+          </label>
+        ))}
+      {f.checkInDone && f.hasPass && (
+        <p className="small muted">
+          <label className="link-button small">wgraj inną<input type="file" accept="application/pdf,image/*" hidden
+            onChange={e => { upload(e.target.files?.[0]); e.target.value = '' }} /></label>
+          {' · '}
+          <button type="button" className="link-button small" disabled={s.busy}
+            onClick={() => confirm('Usunąć kartę pokładową?') && void save(() => api.panelDeletePass(token, tripId, f.id))}>usuń kartę</button>
+        </p>
+      )}
+      <FormError error={s.error} />
+    </div>
+  )
 }
 
 const period = (t: PanelTrip) =>
@@ -176,7 +223,7 @@ function NextUp({ trip, nearest }: { trip: PanelTrip; nearest: boolean }) {
 function FlightsSection({ trip }: { trip: PanelTrip }) {
   return <>
     {trip.flights.length === 0 && <p className="muted small">Loty jeszcze nie są przypisane – organizator je doda.</p>}
-    <ul className="list">{trip.flights.map(f => <li key={f.id}><FlightCard f={f} /></li>)}</ul>
+    <ul className="list">{trip.flights.map(f => <li key={f.id}><FlightCard tripId={trip.id} f={f} /></li>)}</ul>
   </>
 }
 
@@ -252,7 +299,7 @@ function InfoSection({ trip }: { trip: PanelTrip }) {
   </>
 }
 
-function FlightCard({ f }: { f: PanelFlight }) {
+function FlightCard({ tripId, f }: { tripId: string; f: PanelFlight }) {
   const [copied, setCopied] = useState('')
   return (
     <div className="card">
@@ -267,10 +314,8 @@ function FlightCard({ f }: { f: PanelFlight }) {
           </button>
         </span>
       ))}
-      <div className="actions">
-        <CheckInButton f={f} small />
-        <a className="small" href={f.link} target="_blank" rel="noreferrer">Śledź lot ↗</a>
-      </div>
+      <CheckInButton tripId={tripId} f={f} small />
+      <a className="small" href={f.link} target="_blank" rel="noreferrer">Śledź lot ↗</a>
     </div>
   )
 }

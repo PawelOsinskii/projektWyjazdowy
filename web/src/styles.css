@@ -319,3 +319,35 @@ a.button.wide { display: flex; width: 100%; justify-content: center; box-sizing:
 .button.disabled.wide { display: flex; width: 100%; }
 .main-nav .nav-icon { flex: 0 0 3rem; }
 .login { max-width: 26rem; margin: 0 auto; }
+
+/* --- Odprawy i karty pokładowe --- */
+.reminders { list-style: none; padding: 0; margin: 0.5rem 0; display: grid; gap: 0.4rem; }
+.reminder { width: 100%; text-align: left; min-height: 44px; border-radius: 10px; font-weight: 600;
+  background: var(--accent-soft); color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); }
+.reminder.open { background: color-mix(in srgb, #d97706 14%, var(--card, transparent)); color: inherit;
+  border-color: color-mix(in srgb, #d97706 55%, transparent); }
+.checkin-tag { display: inline-block; font-size: 0.8rem; padding: 0.1rem 0.5rem; border-radius: 999px; margin: 0.2rem 0;
+  background: var(--accent-soft); color: var(--accent); }
+.checkin-tag.open { background: color-mix(in srgb, #d97706 18%, transparent); color: inherit; font-weight: 600; }
+.checkins { margin-bottom: 1rem; }
+.checkin-flight { margin-bottom: 0.5rem; }
+.checkin-flight.attention { border-color: color-mix(in srgb, #d97706 60%, transparent); }
+.checkin-open { color: #b45309; font-weight: 600; }
+@media (prefers-color-scheme: dark) { .checkin-open { color: #fbbf24; } }
+.checkin-people { list-style: none; padding: 0; margin: 0.5rem 0; }
+.checkin-people li { padding: 0.35rem 0; border-bottom: 1px solid var(--border); }
+.checkin-people li:last-child { border-bottom: 0; }
+.checkin-people li.pending { opacity: 0.7; }
+.checkin-people .check { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 36px; cursor: pointer; }
+.checkin-people .check input { width: 22px; height: 22px; }
+.pass-actions label, .checkin-box label { cursor: pointer; }
+.checkin-box { display: grid; gap: 0.4rem; margin-top: 0.5rem; }
+.checkin-box.small { justify-items: start; }
+.checkin-box p { margin: 0; }
+.checkin-done { color: var(--positive); font-weight: 600; }
+.file-button { text-align: center; }
+label.button { display: inline-flex; align-items: center; justify-content: center; min-height: var(--tap); padding: 0 1rem; border-radius: 10px;
+  border: 1px solid var(--border); background: var(--card, transparent); color: var(--accent); font-weight: 600; box-sizing: border-box; }
+label.button.wide { display: flex; width: 100%; }
+a.button.small-button, label.button.small-button { min-height: 36px; background: var(--accent-soft); color: var(--accent); border: 0; font-weight: 600; }
+.checkin-tag { width: fit-content; }

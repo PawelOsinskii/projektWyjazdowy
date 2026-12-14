@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState } from 'react'
+import { CheckInChecklist } from './CheckIns'
 import { api, ApiError } from './api'
 import { amountText, copyText, dateValue, formatDate, money, timeText, timeValue } from './format'
 import { ClaudePlan } from './ClaudePlan'
@@ -51,6 +52,8 @@ export function Travel({ trip, onTrip }: Props) {
 
   return (
     <section>
+
+      <CheckInChecklist trip={trip} onTrip={onTrip} />
 
       <InsuranceCard trip={trip} onTrip={onTrip} />
 

@@ -11,7 +11,7 @@ const trip = (patch: Partial<TripDetails> = {}): TripDetails => ({
   id: 't1', name: 'Narty', organized: true, plannedPayers: 8, organizers: 2, pricePerPerson: 700,
   targetProfit: 0, summary, costs: [], participants: [], flights: [], hotels: [],
   startDate: null, endDate: null, suggestedStart: null, suggestedEnd: null, days: [], planItems: [], toPay: { items: [], autoPln: 0, manualPln: 0, totalPln: 0 }, dayRoutes: [],
-  period: { start: null, end: null, status: 'noDates' }, rates: [], missingRates: [], currencies: [], insurance: { company: '', policy: '', phone: '' }, bookings: [], ...patch,
+  period: { start: null, end: null, status: 'noDates' }, rates: [], missingRates: [], currencies: [], insurance: { company: '', policy: '', phone: '' }, bookings: [], checkIns: [], checkInReminders: [], ...patch,
 })
 
 const categories = [{ id: 'c-loty', name: 'Loty', builtIn: true, inUse: false }]

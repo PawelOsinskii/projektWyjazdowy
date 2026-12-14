@@ -18,7 +18,16 @@ export type Summary = {
 
 /** pending – zmiana czeka w kolejce na wysłanie (dane z serwera jeszcze jej nie uwzględniają). */
 export type Period = { start: string | null; end: string | null; status: 'upcoming' | 'ongoing' | 'past' | 'noDates' }
-export type TripListItem = { id: string; name: string; organized: boolean; summary: Summary; period: Period; pending?: boolean }
+export type TripListItem = { id: string; name: string; organized: boolean; summary: Summary; period: Period; pending?: boolean
+  /** Najpilniejsze przypomnienie o odprawie (open – odprawa już otwarta). */
+  checkIn?: { text: string; open: boolean } | null }
+
+/** Odprawa osoby na lot (checklista organizatora). */
+export type CheckInPerson = { participantId: string; fullName: string; done: boolean; doneBy: 'organizer' | 'participant' | null
+  doneAt: string | null; hasPass: boolean; pending?: boolean }
+export type FlightCheckIns = { flightId: string; number: string; routeText: string; timeText: string; opensAt: string
+  opensBeforeHours: number; state: 'notYet' | 'open' | 'departed'; statusText: string; pending: number; people: CheckInPerson[] }
+export type CheckInReminder = { flightId: string; text: string; open: boolean }
 
 export type Cost = {
   id: string
@@ -206,6 +215,9 @@ export type TripDetails = {
   period: Period
   /** Trasa dnia w Mapach Google (tylko dni z miejscami). */
   dayRoutes: DayRoute[]
+  /** Checklista odpraw (każdy lot z lecącymi) i przypomnienia. */
+  checkIns: FlightCheckIns[]
+  checkInReminders: CheckInReminder[]
   /** Liczba zmian w kolejce – podsumowanie jest wtedy nieaktualne. */
   pendingChanges?: number
   /** Kiedy pobrano dane z serwera. */
@@ -258,6 +270,7 @@ export type PersonSecret = { pesel: string; documents: { id: string; number: str
 export type Organizer = { name: string; phone: string; whatsApp: string }
 export type PanelFlight = Omit<Flight, 'passengers' | 'bookings' | 'withoutBooking' | 'airport' | 'pending'> & {
   airport: AirportNote | null; bookingCodes: string[]; checkInUrl: string; checkInOpensAt: string; checkInOpen: boolean
+  checkInOpensBeforeHours: number; checkInDone: boolean; hasPass: boolean; canUploadPass: boolean
 }
 export type PanelHotel = {
   id: string; name: string; fullAddress: string; checkIn: string | null; checkOut: string | null

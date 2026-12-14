@@ -78,7 +78,14 @@ Używana na komputerze i w przeglądarce telefonu, często w podróży przy sła
 - Link `#/u/{kod}`: kod 24 losowe bajty; w bazie skrót SHA-256 (wyszukiwanie) + kod zaszyfrowany (ponowne wysłanie). „Nowy link” unieważnia stary.
 - API `/api/panel/{kod}` zwraca osobny, okrojony DTO (PanelContracts) – test pilnuje, że nie ma w nim kwot, PESEL-u, numerów dokumentów
   ani cudzych rezerwacji. Wybór danych (najbliższy wyjazd, loty osoby, pokój, ostrzeżenia dokumentów, strona odprawy linii) liczy Domain.
-- Strona główna panelu: lista wyjazdów, wyróżniony najbliższy (licznik dni, wylot, „bądź na lotnisku”); odprawa dostępna od 32 h przed wylotem.
+- Strona główna panelu: lista wyjazdów, wyróżniony najbliższy (licznik dni, wylot, „bądź na lotnisku”).
+- Odprawa online otwiera się wg linii (liczy Domain `CheckIns`): Ryanair (FR, RK) 72 h, Wizz Air (W6, W4, W9) 24 h, pozostałe 36 h przed wylotem;
+  otwarta do wylotu. Status odprawy osobno dla każdej osoby i lotu. Uczestnik: link do linii + „Zaznacz: odprawa zrobiona”
+  (NIE zaznacza się sama po kliknięciu linku), „cofnij”. Organizator: checklista przy lotach, „Wszyscy odprawieni”,
+  przypomnienia (odprawa otwarta albo w ciągu 48 h i ktoś bez odprawy) na górze wyjazdu i na liście wyjazdów.
+- Karta pokładowa tylko po odprawie (PDF/JPG/PNG/WEBP rozpoznane po zawartości, do 5 MB, w bazie w osobnej tabeli);
+  uczestnik widzi i wgrywa tylko swoje; cofnięcie odprawy usuwa kartę. Karty usuwane 36 h po powrocie
+  (później z: ostatni przylot, koniec ostatniego dnia) – po tym terminie niedostępne od razu, fizycznie kasowane co godzinę.
 - Wiadomości z panelu do organizatora (limit 20 na dobę na osobę; usunięcie osoby usuwa jej wiadomości); kontakt organizatora (imię, telefon → WhatsApp).
 - Dopóki aplikacja nie jest na serwerze, link działa tylko w sieci domowej.
 

@@ -68,6 +68,7 @@ function TripItems({ trips }: { trips: TripListItem[] }) {
               📅 {periodText(periodOf(t))}
               {statusText[periodOf(t).status] && <span className="now-tag"> {statusText[periodOf(t).status]}</span>}
             </div>
+            {t.checkIn && <span className={'checkin-tag' + (t.checkIn.open ? ' open' : '')}>🛂 {t.checkIn.text}</span>}
             {t.pending && <span className="pending-tag">czeka na wysłanie</span>}
             <div className="muted small">
               Koszty {money(t.summary.totalCost)} · {t.organized ? 'na płacącego' : 'na osobę'} {money(t.summary.costPerPayer)}

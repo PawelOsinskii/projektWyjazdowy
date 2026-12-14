@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { api, tripInput } from './api'
+import { CheckInReminders } from './CheckIns'
 import { Costs } from './Costs'
 import { useCategories, useTrip } from './data'
 import { money, people } from './format'
@@ -45,6 +46,8 @@ export function TripView({ id, tab: initialTab }: { id: string; tab?: string }) 
         <h1>{trip.name}</h1>
         <span className={'badge' + (trip.organized ? '' : ' family')}>{trip.organized ? 'Organizowany' : 'Rodzinny'}</span>
       </div>
+
+      <CheckInReminders trip={trip} onOpen={() => setTab('travel')} />
 
       <SummaryCard trip={trip} onTrip={setTrip} />
 

@@ -40,6 +40,27 @@ async function online<T>(req: Request, offline = 'Brak internetu – wpisz dane 
   return r.data as T
 }
 
+/** Wgranie pliku (karta pokładowa) – surowa zawartość w treści żądania; tylko z internetem. */
+async function upload<T>(url: string, file: File): Promise<T> {
+  if (file.size > 5 * 1024 * 1024) throw new ApiError('Plik jest za duży – najwyżej 5 MB.')
+  let r: Response
+  try {
+    r = await fetch(url, { method: 'PUT', body: file, headers: { 'Content-Type': file.type || 'application/octet-stream' } })
+  } catch {
+    throw new ApiError('Wgranie karty wymaga internetu.')
+  }
+  const data = await r.json().catch(() => null)
+  if (!r.ok) { const p = problem(r.status, data); throw new ApiError(p.message, p.fields) }
+  return data as T
+}
+
+/** Panel po zmianie – zapamiętany jak przy wczytaniu (do otwarcia bez internetu). */
+async function panelSaved(token: string, call: Promise<Panel>): Promise<Panel> {
+  const data = await call
+  localStorage.setItem(`wyjazdy.panel.${token}`, JSON.stringify(data))
+  return data
+}
+
 const label = (what: string, name?: string | null) => (name?.trim() ? `${what} „${name.trim()}”` : what)
 
 const PEOPLE_KEY = 'wyjazdy.people'
@@ -128,6 +149,26 @@ export const api = {
   importPreview: (tripId: string, text: string) =>
     online<ImportPreview>({ method: 'POST', url: `/api/trips/${tripId}/plan/import/preview`, body: { text } }, 'Import planu wymaga internetu.'),
   /** Po imporcie odświeża wyjazd w pamięci offline (inaczej widok wróciłby do starej wersji). */
+  // --- Odprawy i karty pokładowe (organizator) ---
+  markCheckIn: (tripId: string, flightId: string, participantId: string) =>
+    tripChange(tripId, { kind: 'markCheckIn', targetId: flightId, parentId: participantId, label: 'Odprawa zrobiona' }),
+  undoCheckIn: (tripId: string, flightId: string, participantId: string) =>
+    tripChange(tripId, { kind: 'undoCheckIn', targetId: flightId, parentId: participantId, label: 'Cofnięcie odprawy' }),
+  markAllCheckIns: (tripId: string, flightId: string) =>
+    tripChange(tripId, { kind: 'markAllCheckIns', targetId: flightId, label: 'Wszyscy odprawieni' }),
+  passUrl: (tripId: string, flightId: string, participantId: string) =>
+    `/api/trips/${tripId}/flights/${flightId}/check-ins/${participantId}/pass`,
+  uploadPass: async (tripId: string, flightId: string, participantId: string, file: File) => {
+    await upload(api.passUrl(tripId, flightId, participantId), file)
+    await engine.refreshTrip(tripId)
+    return (await engine.tripView(tripId))!
+  },
+  deletePass: async (tripId: string, flightId: string, participantId: string) => {
+    await online<TripDetails>({ method: 'DELETE', url: api.passUrl(tripId, flightId, participantId) }, 'Usunięcie karty wymaga internetu.')
+    await engine.refreshTrip(tripId)
+    return (await engine.tripView(tripId))!
+  },
+
   importPlan: async (tripId: string, text: string, replace: boolean, pins: boolean) => {
     const done = await online<ImportDone>({ method: 'POST', url: `/api/trips/${tripId}/plan/import`, body: { text, replace, pins } },
       'Import planu wymaga internetu.')
@@ -186,6 +227,15 @@ export const api = {
       throw e
     }
   },
+  // Odprawa i karta pokładowa w panelu uczestnika (tylko z internetem); odpowiedź – świeży panel.
+  panelPassUrl: (token: string, tripId: string, flightId: string) => `/api/panel/${token}/trips/${tripId}/flights/${flightId}/pass`,
+  panelCheckIn: (token: string, tripId: string, flightId: string, done: boolean) =>
+    panelSaved(token, online<Panel>({ method: done ? 'POST' : 'DELETE', url: `/api/panel/${token}/trips/${tripId}/flights/${flightId}/check-in` },
+      'Zapis odprawy wymaga internetu.')),
+  panelUploadPass: (token: string, tripId: string, flightId: string, file: File) =>
+    panelSaved(token, upload<Panel>(api.panelPassUrl(token, tripId, flightId), file)),
+  panelDeletePass: (token: string, tripId: string, flightId: string) =>
+    panelSaved(token, online<Panel>({ method: 'DELETE', url: api.panelPassUrl(token, tripId, flightId) }, 'Usunięcie karty wymaga internetu.')),
   sendPanelMessage: (token: string, text: string, tripId: string | null) =>
     online<void>({ method: 'POST', url: `/api/panel/${token}/messages`, body: { text, tripId } }, 'Wysłanie wiadomości wymaga internetu.'),
   organizer: () => online<Organizer>({ method: 'GET', url: '/api/organizer' }),

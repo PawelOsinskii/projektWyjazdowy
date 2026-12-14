@@ -10,6 +10,7 @@ export type Kind =
   | 'addCategory' | 'deleteCategory'
   | 'savePlanItem' | 'deletePlanItem' | 'movePlanItem'
   | 'setRate' | 'deleteRate' | 'setInsurance' | 'saveBooking' | 'deleteBooking'
+  | 'markCheckIn' | 'undoCheckIn' | 'markAllCheckIns'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export type Op = {
@@ -68,6 +69,10 @@ export function request(op: Op): Request {
     case 'deleteBooking': return { method: 'DELETE', url: `${t}/bookings/${op.targetId}` }
     case 'setRate': return { method: 'PUT', url: `${t}/rates/${op.targetId}`, body: op.body }
     case 'deleteRate': return { method: 'DELETE', url: `${t}/rates/${op.targetId}` }
+    // Odprawy: targetId – lot, parentId – uczestnik.
+    case 'markCheckIn': return { method: 'POST', url: `${t}/flights/${op.targetId}/check-ins/${op.parentId}` }
+    case 'undoCheckIn': return { method: 'DELETE', url: `${t}/flights/${op.targetId}/check-ins/${op.parentId}` }
+    case 'markAllCheckIns': return { method: 'POST', url: `${t}/flights/${op.targetId}/check-ins` }
     case 'addCategory': return { method: 'POST', url: '/api/cost-categories', body: withId }
     case 'deleteCategory': return { method: 'DELETE', url: `/api/cost-categories/${op.targetId}` }
   }
@@ -87,7 +92,7 @@ export function tripFromCreate(op: Op): TripDetails {
     id: op.targetId, name: b.name, organized: b.organized, plannedPayers: b.plannedPayers, organizers: b.organizers ?? 0,
     pricePerPerson: b.pricePerPerson ?? 0, targetProfit: b.targetProfit ?? 0, rates: [], missingRates: [], currencies: [], insurance: { company: '', policy: '', phone: '' }, bookings: [],
     summary: emptySummary, costs: [], participants: [], flights: [], hotels: [],
-    startDate: b.startDate ?? null, endDate: b.endDate ?? null, suggestedStart: null, suggestedEnd: null, days: [], planItems: [], toPay: { items: [], autoPln: 0, manualPln: 0, totalPln: 0 }, dayRoutes: [], period: noPeriod,
+    startDate: b.startDate ?? null, endDate: b.endDate ?? null, suggestedStart: null, suggestedEnd: null, days: [], planItems: [], toPay: { items: [], autoPln: 0, manualPln: 0, totalPln: 0 }, dayRoutes: [], period: noPeriod, checkIns: [], checkInReminders: [],
   }
 }
 
@@ -150,6 +155,17 @@ export function applyToTrip(d: TripDetails, op: Op, categories: Category[]): Tri
         bookingCodes: b.bookingCode == null ? old?.bookingCodes ?? [] : b.bookingCode.trim() ? [b.bookingCode.replace(/\s/g, '').toUpperCase()] : [],
       })
       return { ...d, participants: upsert(d.participants, op.targetId, make) }
+    }
+    case 'markCheckIn':
+    case 'undoCheckIn':
+    case 'markAllCheckIns': {
+      // Podgląd: znacznik przy osobie (liczniki i przypomnienia przeliczy serwer).
+      const done = op.kind !== 'undoCheckIn'
+      const checkIns = (d.checkIns ?? []).map(l => l.flightId !== op.targetId ? l : {
+        ...l, people: l.people.map(p => op.kind === 'markAllCheckIns' || p.participantId === op.parentId
+          ? { ...p, done: op.kind === 'markAllCheckIns' ? true : done, hasPass: done && p.hasPass, pending: true } : p),
+      })
+      return { ...d, checkIns }
     }
     case 'assignAllFlights':
       return { ...d, participants: d.participants.map(p => ({ ...p, flightIds: d.flights.map(f => f.id) })) }
