@@ -100,6 +100,9 @@ app.UseStaticFiles(new StaticFileOptions
     OnPrepareResponse = c => c.Context.Response.Headers.CacheControl =
         c.Context.Request.Path.StartsWithSegments("/assets") ? "public, max-age=31536000, immutable" : "no-cache",
 });
+// Routing jawnie PO plikach statycznych: inaczej trasa zapasowa (index.html) zostaje wybrana wcześniej
+// i pliki statyczne są pomijane – przeglądarka dostaje index.html zamiast JS/CSS (biały ekran).
+app.UseRouting();
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
