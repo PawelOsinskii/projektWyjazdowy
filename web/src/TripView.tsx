@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Scene } from './Scene'
 import { api, tripInput } from './api'
 import { CheckInReminders } from './CheckIns'
 import { Costs } from './Costs'
@@ -43,10 +44,13 @@ export function TripView({ id, tab: initialTab }: { id: string; tab?: string }) 
   return (
     <main>
       {back}
-      <div className="row title">
-        <h1>{trip.name}</h1>
-        <span className={'badge' + (trip.organized ? '' : ' family')}>{trip.organized ? 'Organizowany' : 'Rodzinny'}</span>
-      </div>
+      <header className="trip-hero">
+        <Scene theme={trip.theme?.theme} />
+        <div className="trip-hero-text">
+          <span className={'banner-chip type static' + (trip.organized ? '' : ' family')}>{trip.organized ? 'Organizowany' : 'Rodzinny'}</span>
+          <h1>{trip.name}</h1>
+        </div>
+      </header>
 
       <CheckInReminders trip={trip} onOpen={() => setTab('travel')} />
 

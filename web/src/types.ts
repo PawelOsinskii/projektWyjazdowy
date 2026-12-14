@@ -27,7 +27,9 @@ export type TripListItem = { id: string; name: string; organized: boolean; summa
   /** Najpilniejsze przypomnienie o odprawie (open – odprawa już otwarta). */
   checkIn?: { text: string; open: boolean } | null
   /** Ile dni do wyjazdu (tylko nadchodzące; 0 – dziś). */
-  daysUntil?: number | null }
+  daysUntil?: number | null
+  /** Motyw ilustracji (stadium, mountains, beach, city, islands, lake). */
+  theme?: string }
 
 /** Odprawa osoby na lot (checklista organizatora). */
 export type CheckInPerson = { participantId: string; fullName: string; done: boolean; doneBy: 'organizer' | 'participant' | null
@@ -227,6 +229,8 @@ export type TripDetails = {
   checkInReminders: CheckInReminder[]
   /** Udostępnianie: strona gościa i „Budżet potwierdzony” w panelu. */
   guests: GuestInfo
+  /** Motyw ilustracji: theme – używany, chosen – wybrany ręcznie (null – dobierany sam). */
+  theme: { theme: string; chosen: string | null }
   /** Liczba zmian w kolejce – podsumowanie jest wtedy nieaktualne. */
   pendingChanges?: number
   /** Kiedy pobrano dane z serwera. */
@@ -313,6 +317,7 @@ export type PanelTrip = {
   daysUntil: number | null; nextDepartureId: string | null
   /** Własna dopłata: confirmed=false – „do potwierdzenia”; null – organizator. */
   toPay: { confirmed: boolean; remaining: number | null; paid: number | null } | null
+  theme: string
 }
 export type Panel = {
   firstName: string; fullName: string; organizer: Organizer
@@ -327,7 +332,7 @@ export type GuestInfo = { maxPeople: number; guestPrice: number | null; showToGu
 export type GuestInfoInput = Omit<GuestInfo, 'signed'>
 /** Wyjazd na stronie gościa – bez imion, lotów i kosztów. */
 export type GuestTrip = { id: string; name: string; period: Period; daysUntil: number | null; cities: string[]; hotels: string[]
-  guestPrice: number | null; signed: number; maxPeople: number; full: boolean }
+  guestPrice: number | null; signed: number; maxPeople: number; full: boolean; theme: string }
 export type GuestPage = { organizer: Organizer; trips: GuestTrip[] }
 export type MessageItem = { id: string; personId: string; personName: string; tripId: string | null; tripName: string | null
   text: string; createdAt: string; read: boolean }

@@ -2,6 +2,7 @@ import { createContext, lazy, Suspense, useContext, useEffect, useState } from '
 import { api } from './api'
 import { copyText, formatDate, money, timeText } from './format'
 import { GuestTripCard } from './GuestView'
+import { Scene } from './Scene'
 import { ALL, DaySelect, dayLabel, dayOption, durationText, kinds } from './Days'
 import type { Panel, PanelFlight, PanelTrip, TripDetails } from './types'
 import { FormError, useSubmit } from './ui'
@@ -52,10 +53,16 @@ function Home({ panel, token, offline, home }: { panel: Panel; token: string; of
   const [writing, setWriting] = useState(false)
   const card = (t: PanelTrip) => (
     <li key={t.id}>
-      <a className={'card item' + (t.period.status === 'past' ? ' past' : '')} href={`${home}/t/${t.id}`}>
-        <strong>{t.name}</strong>
-        <span className="small block trip-dates">📅 {period(t) || 'daty wkrótce'}{t.period.status === 'ongoing' && <span className="now-tag"> trwa</span>}
-          {t.daysUntil !== null && <span className="muted"> · {countdown(t.daysUntil)}</span>}</span>
+      <a className={'card item trip-card compact' + (t.period.status === 'past' ? ' past' : '')} href={`${home}/t/${t.id}`}>
+        <div className="trip-banner">
+          <Scene theme={t.theme} />
+          {t.period.status === 'ongoing' ? <span className="banner-chip when now">● trwa</span>
+            : t.daysUntil !== null ? <span className="banner-chip when">⏳ {countdown(t.daysUntil)}</span> : null}
+        </div>
+        <div className="trip-body">
+          <strong className="trip-name">{t.name}</strong>
+          <span className="small block muted">📅 {period(t) || 'daty wkrótce'}</span>
+        </div>
       </a>
     </li>
   )
@@ -140,21 +147,28 @@ const nextFlight = (t: PanelTrip) => t.flights.find(f => f.id === t.nextDepartur
 function NearestCard({ trip, href }: { trip: PanelTrip; href: string }) {
   const f = nextFlight(trip)
   return (
-    <div className="card next-up">
+    <div className="card next-up trip-card featured">
       <a className="next-link" href={href}>
-        <span className="muted small block">{trip.period.status === 'ongoing' ? 'Trwa teraz' : 'Najbliższy wyjazd'}</span>
+        <div className="trip-banner">
+          <Scene theme={trip.theme} />
+          {trip.daysUntil !== null && <span className="banner-chip when big">⏳ {countdown(trip.daysUntil)}</span>}
+        </div>
+        <div className="trip-body">
+        <span className="eyebrow">{trip.period.status === 'ongoing' ? 'Trwa teraz' : 'Najbliższy wyjazd'}</span>
         <strong className="next-name block">{trip.name}</strong>
-        <span className="small block trip-dates">📅 {period(trip) || 'daty wkrótce'}</span>
-        {trip.daysUntil !== null && <span className="countdown block">⏳ {countdown(trip.daysUntil)}</span>}
+        <span className="small block muted">📅 {period(trip) || 'daty wkrótce'}</span>
         {f && <>
           <span className="block">✈️ Wylot: <strong>{dayLabel(f.departureDate)}{f.departureTime && ` o ${timeText(f.departureTime)}`}</strong>
             {' '}· {f.fromCity || f.fromCode}{f.fromCode && f.fromCity ? ` (${f.fromCode})` : ''}</span>
           {f.airport?.beAt && <span className="be-at block">⏰ Bądź na lotnisku najpóźniej o {timeText(f.airport.beAt)}</span>}
         </>}
         <span className="small block open-hint">Kliknij, aby zobaczyć szczegóły ›</span>
+        </div>
       </a>
-      <ToPayLine trip={trip} />
-      {f && <CheckInButton tripId={trip.id} f={f} />}
+      <div className="trip-body">
+        <ToPayLine trip={trip} />
+        {f && <CheckInButton tripId={trip.id} f={f} />}
+      </div>
     </div>
   )
 }
@@ -216,8 +230,9 @@ function NextUp({ trip, nearest }: { trip: PanelTrip; nearest: boolean }) {
   const first = nextFlight(trip)
   const hotel = trip.hotels[0]
   return (
-    <section className="card next-up">
-      <p className="muted small">{trip.period.status === 'ongoing' ? 'Trwa wyjazd' : nearest ? 'Najbliższy wyjazd' : trip.period.status === 'past' ? 'Wyjazd zakończony' : 'Wyjazd'}</p>
+    <section className="card next-up with-banner">
+      <Scene theme={trip.theme} className="card-banner" />
+      <p className="eyebrow">{trip.period.status === 'ongoing' ? 'Trwa wyjazd' : nearest ? 'Najbliższy wyjazd' : trip.period.status === 'past' ? 'Wyjazd zakończony' : 'Wyjazd'}</p>
       <h2>{trip.name}</h2>
       <p className="small">{period(trip)}{trip.daysUntil !== null && <> · <strong>{countdown(trip.daysUntil)}</strong></>}</p>
       {first && (

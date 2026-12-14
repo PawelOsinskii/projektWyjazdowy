@@ -17,7 +17,8 @@ public static class TripEndpoints
                 .Select(x => new TripListItem(x.Trip.Id, x.Trip.Name, x.Trip.Organized, TripCalculator.Summarize(x.Trip), PeriodDto.From(x.Period),
                     x.Period.Status == TripStatus.Past ? null : CheckInAlertDto.From(x.Trip, db.Now),
                     ParticipantPanel.DaysUntil(x.Period, db.Today),
-                    x.Trip.Organized ? Guests.Signed(x.Trip) : null, x.Trip.Organized ? x.Trip.MaxPeople : null));
+                    x.Trip.Organized ? Guests.Signed(x.Trip) : null, x.Trip.Organized ? x.Trip.MaxPeople : null,
+                    ThemeDto.Name(TripThemes.For(x.Trip))));
         });
 
         trips.MapGet("/{id:guid}", async (Guid id, Db db) =>
@@ -73,6 +74,17 @@ public static class TripEndpoints
                 if (value?.Trim().Length > max) v.Error(field, $"Najwyżej {max} znaków.");
             if (!v.IsValid) return v.Problem();
             t.Insurance = new Insurance { Company = n.Company?.Trim() ?? "", Policy = n.Policy?.Trim() ?? "", Phone = n.Phone?.Trim() ?? "" };
+            await db.SaveChangesAsync();
+            return Results.Ok(await db.Details(t));
+        });
+
+        // Motyw ilustracji: ręczny wybór albo null (dobierany sam z nazwy i planu).
+        trips.MapPut("/{id:guid}/theme", async (Guid id, ThemeInput n, Db db) =>
+        {
+            if (await db.LoadTrip(id) is not { } t) return Validation.NotFound("wyjazd");
+            if (string.IsNullOrEmpty(n.Theme)) t.Theme = null;
+            else if (Enum.TryParse<TripTheme>(n.Theme, ignoreCase: true, out var theme) && Enum.IsDefined(theme)) t.Theme = theme;
+            else return new Validation().Error("theme", "Nieznany motyw.").Problem();
             await db.SaveChangesAsync();
             return Results.Ok(await db.Details(t));
         });

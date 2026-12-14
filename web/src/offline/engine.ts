@@ -166,8 +166,10 @@ export class SyncEngine {
       const d = data as TripDetails
       await this.store.put(`trip:${d.id}`, d, now)
       if (list) {
-        const item: TripListItem = { id: d.id, name: d.name, organized: d.organized, summary: d.summary, period: d.period }
-        const items = list.data.some(t => t.id === d.id) ? list.data.map(t => (t.id === d.id ? item : t)) : [...list.data, item]
+        // Pola liczone tylko w liście (licznik dni, odprawy) zostają do następnego pobrania listy.
+        const item = (old?: TripListItem): TripListItem => ({ ...old, id: d.id, name: d.name, organized: d.organized,
+          summary: d.summary, period: d.period, theme: d.theme?.theme ?? old?.theme })
+        const items = list.data.some(t => t.id === d.id) ? list.data.map(t => (t.id === d.id ? item(t) : t)) : [...list.data, item()]
         await this.store.put('trips', items, list.savedAt)
       }
     }

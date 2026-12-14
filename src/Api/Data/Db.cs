@@ -91,6 +91,7 @@ public class Db(DbContextOptions<Db> options, TimeProvider? clock = null) : DbCo
         b.Entity<Trip>(e =>
         {
             e.Property(x => x.GuestPrice).HasColumnType("numeric(12,2)");
+            e.Property(x => x.Theme).HasConversion<string>().HasMaxLength(20);
             e.Property(x => x.MaxPeople).HasDefaultValue(Guests.DefaultMaxPeople);
             e.Property(x => x.Name).HasMaxLength(200);
             e.Ignore(x => x.EurRate);

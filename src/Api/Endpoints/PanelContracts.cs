@@ -16,16 +16,16 @@ public record PanelToPayDto(bool Confirmed, decimal? Remaining, decimal? Paid);
 public record GuestDto(OrganizerDto Organizer, IEnumerable<GuestTripDto> Trips);
 
 public record GuestTripDto(Guid Id, string Name, PeriodDto Period, int? DaysUntil, IEnumerable<string> Cities, IEnumerable<string> Hotels,
-    decimal? GuestPrice, int Signed, int MaxPeople, bool Full)
+    decimal? GuestPrice, int Signed, int MaxPeople, bool Full, string Theme)
 {
     public static GuestTripDto From(GuestTrip g) => new(g.Trip.Id, g.Trip.Name, PeriodDto.From(g.Period), g.DaysUntil, g.Cities, g.Hotels,
-        g.Price, g.Signed, g.MaxPeople, g.Full);
+        g.Price, g.Signed, g.MaxPeople, g.Full, ThemeDto.Name(TripThemes.For(g.Trip)));
 }
 
 public record PanelTripDto(Guid Id, string Name, PeriodDto Period, IEnumerable<PanelFlightDto> Flights, IEnumerable<PanelHotelDto> Hotels,
     IEnumerable<string> Companions, InsuranceDto? Insurance, string OwnPolicy,
     IEnumerable<DateOnly> Days, IEnumerable<PlanItemDto> PlanItems, IEnumerable<DayRouteDto> DayRoutes,
-    int? DaysUntil, Guid? NextDepartureId, PanelToPayDto? ToPay);
+    int? DaysUntil, Guid? NextDepartureId, PanelToPayDto? ToPay, string Theme);
 
 public record PanelFlightDto(Guid Id, string Number, string Airline, string FromCode, string FromCity, string ToCode, string ToCity,
     DateOnly DepartureDate, TimeOnly? DepartureTime, DateOnly? ArrivalDate, TimeOnly? ArrivalTime, string TimeText, string RouteText,
@@ -87,6 +87,7 @@ public static class PanelMap
             Itinerary.Days(t).Select(d => DayRoute.For(t, d)).Where(r => r.Link is not null)
                 .Select(r => new DayRouteDto(r.Date, r.Link!, r.Stops.Count, r.Skipped)),
             x.DaysUntil, x.NextDeparture?.Flight.Id,
-            Guests.Payment(x.Me, t) is { } pay ? new PanelToPayDto(pay.Confirmed, pay.Remaining, pay.Paid) : null);
+            Guests.Payment(x.Me, t) is { } pay ? new PanelToPayDto(pay.Confirmed, pay.Remaining, pay.Paid) : null,
+            ThemeDto.Name(TripThemes.For(t)));
     }
 }

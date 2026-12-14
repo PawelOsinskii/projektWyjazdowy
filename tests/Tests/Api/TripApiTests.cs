@@ -129,4 +129,18 @@ public class TripApiTests(ApiFactory api)
         var family = await c.CreateTrip(organized: false);
         await c.PostAsJsonAsync($"/api/trips/{family.Id}/price/preview", new PriceInput(100)).Invalid("price");
     }
+
+    [Fact]
+    public async Task Theme_is_detected_and_can_be_chosen()
+    {
+        var t = await c.PostAsJsonAsync("/api/trips", new TripInput("Narty – Alpy", false, 2, 0)).Ok<TripDetails>(System.Net.HttpStatusCode.Created);
+        Assert.Equal(new ThemeDto("mountains", null), t.Theme);
+        t = await c.PutAsJsonAsync($"/api/trips/{t.Id}/theme", new ThemeInput("beach")).Ok<TripDetails>();
+        Assert.Equal(new ThemeDto("beach", "beach"), t.Theme);
+        var list = await c.GetFromJsonAsync<List<TripListItem>>("/api/trips");
+        Assert.Equal("beach", list!.Single(x => x.Id == t.Id).Theme);
+        t = await c.PutAsJsonAsync($"/api/trips/{t.Id}/theme", new ThemeInput(null)).Ok<TripDetails>();
+        Assert.Equal(new ThemeDto("mountains", null), t.Theme);
+        await c.PutAsJsonAsync($"/api/trips/{t.Id}/theme", new ThemeInput("kosmos")).Invalid("theme");
+    }
 }

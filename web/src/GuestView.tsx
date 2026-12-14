@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Scene } from './Scene'
 import { api } from './api'
 import { copyText, formatDate, money } from './format'
 import type { GuestPage, GuestTrip, Organizer, Period } from './types'
@@ -18,12 +19,17 @@ const countdown = (n: number) => (n <= 0 ? 'dziś' : n === 1 ? 'jutro' : `za ${n
 export function GuestTripCard({ trip, organizer, notSigned = false }: { trip: GuestTrip; organizer: Organizer; notSigned?: boolean }) {
   const text = `Cześć! Chcę jechać na wyjazd „${trip.name}” (${periodText(trip.period)}). Są jeszcze miejsca?`
   return (
-    <li className="card guest-trip">
-      <strong className="block">{trip.name}</strong>
+    <li className="card guest-trip trip-card">
+      <div className="trip-banner">
+        <Scene theme={trip.theme} />
+        {trip.period.status === 'ongoing' ? <span className="banner-chip when now">● trwa</span>
+          : trip.daysUntil != null ? <span className="banner-chip when">⏳ {countdown(trip.daysUntil)}</span> : null}
+        {trip.full && <span className="banner-chip type full">brak miejsc</span>}
+      </div>
+      <div className="trip-body">
+      <strong className="trip-name">{trip.name}</strong>
       {notSigned && <span className="not-signed block">✗ Nie jesteś zapisany</span>}
-      <span className="small block trip-dates">📅 {periodText(trip.period)}
-        {trip.period.status === 'ongoing' && <span className="now-tag"> trwa</span>}
-        {trip.daysUntil != null && <span className="muted"> · {countdown(trip.daysUntil)}</span>}</span>
+      <span className="small block muted">📅 {periodText(trip.period)}</span>
       {trip.cities.length > 0 && <span className="small block">📍 {trip.cities.join(', ')}</span>}
       {trip.hotels.length > 0 && <span className="small block">🏨 {trip.hotels.join(', ')}</span>}
       <span className="guest-facts block">
@@ -35,6 +41,7 @@ export function GuestTripCard({ trip, organizer, notSigned = false }: { trip: Gu
           ✉️ Chcę jechać – napisz do organizatora
         </a>
       )}
+      </div>
     </li>
   )
 }
@@ -44,15 +51,21 @@ export function GuestView({ token }: { token: string }) {
   const [page, setPage] = useState<GuestPage | null>(null)
   const [error, setError] = useState('')
   useEffect(() => {
-    document.title = 'Wyjazdy'
+    document.title = 'Jedź z nami – wyjazdy'
     api.guestPage(token).then(setPage, e => setError(e.message))
   }, [token])
   if (error) return <main><p className="error card">{error}</p></main>
   if (!page) return <main><p className="muted">Wczytywanie…</p></main>
   return (
     <main className="panel">
-      <header className="bar"><h1>Wyjazdy{page.organizer.name && ` – ${page.organizer.name}`}</h1></header>
-      <p className="muted small">Chcesz jechać? Napisz do organizatora – zapisy tylko przez niego.</p>
+      <header className="hero">
+        <Scene theme={page.trips[0]?.theme ?? 'city'} className="hero-scene" />
+        <div className="hero-text">
+          <h1>Jedź z nami! ✈️</h1>
+          <p>Zobacz nasze najbliższe wyjazdy – terminy, hotele, ceny i wolne miejsca.
+             Chcesz dołączyć? Napisz do organizatora{page.organizer.name ? ` (${page.organizer.name})` : ''} – zapisy tylko u niego.</p>
+        </div>
+      </header>
       {page.trips.length === 0
         ? <p className="card">Na razie nie ma zaplanowanych wyjazdów.</p>
         : <ul className="list">{page.trips.map(t => <GuestTripCard key={t.id} trip={t} organizer={page.organizer} />)}</ul>}

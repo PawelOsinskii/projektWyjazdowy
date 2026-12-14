@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { api } from './api'
 import { amountText, dateValue, formatDate } from './format'
 import { CurrencySelect } from './Currency'
+import { Scene, themes } from './Scene'
 import type { Category, Rate, TripDetails } from './types'
 import { Field, FormError, readAmount, readCount, amountProps, useSubmit } from './ui'
 
@@ -87,6 +88,7 @@ export function Settings({ trip, categories, onTrip, onCategories }: Props) {
         <button className="primary wide" disabled={s.busy}>{s.busy ? 'Zapisywanie…' : 'Zapisz'}</button>
       </form>
 
+      <ThemeCard trip={trip} onTrip={onTrip} />
       {trip.organized && <SharingCard key={JSON.stringify(trip.guests)} trip={trip} onTrip={onTrip} />}
 
       <RatesCard trip={trip} onTrip={onTrip} />
@@ -128,6 +130,30 @@ export function Settings({ trip, categories, onTrip, onCategories }: Props) {
  * Udostępnianie: strona gościa (limit miejsc, cena dla gości – tylko informacja, „Pokaż gościom”)
  * i „Budżet potwierdzony” – dopiero wtedy uczestnik widzi w panelu swoją kwotę do dopłaty.
  */
+/** Ilustracja wyjazdu: „Automatycznie” (z nazwy i planu – liczy serwer) albo wybrana ręcznie. */
+function ThemeCard({ trip, onTrip }: { trip: TripDetails; onTrip: (t: TripDetails) => void }) {
+  const s = useSubmit()
+  const chosen = trip.theme?.chosen ?? null
+  const pick = (theme: string | null) => s.run(async () => onTrip(await api.setTheme(trip.id, theme)))
+  return (
+    <section className="card">
+      <h2>Ilustracja wyjazdu</h2>
+      <p className="hint">Widać ją na liście wyjazdów, w panelu uczestnika i na stronie gościa.</p>
+      <div className="theme-grid">
+        <button type="button" className={'theme-option' + (chosen === null ? ' selected' : '')} disabled={s.busy} onClick={() => pick(null)}>
+          <Scene theme={trip.theme?.theme} /><span>✨ Automatycznie</span>
+        </button>
+        {themes.map(([key, label, icon]) => (
+          <button key={key} type="button" className={'theme-option' + (chosen === key ? ' selected' : '')} disabled={s.busy} onClick={() => pick(key)}>
+            <Scene theme={key} /><span>{icon} {label}</span>
+          </button>
+        ))}
+      </div>
+      <FormError error={s.error} />
+    </section>
+  )
+}
+
 function SharingCard({ trip, onTrip }: { trip: TripDetails; onTrip: (t: TripDetails) => void }) {
   const g = trip.guests
   const [max, setMax] = useState(String(g.maxPeople))

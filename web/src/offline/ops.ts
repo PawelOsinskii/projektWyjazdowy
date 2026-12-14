@@ -10,7 +10,7 @@ export type Kind =
   | 'addCategory' | 'deleteCategory'
   | 'savePlanItem' | 'deletePlanItem' | 'movePlanItem'
   | 'setRate' | 'deleteRate' | 'setInsurance' | 'saveBooking' | 'deleteBooking'
-  | 'markCheckIn' | 'undoCheckIn' | 'markAllCheckIns' | 'setPrice' | 'setGuests'
+  | 'markCheckIn' | 'undoCheckIn' | 'markAllCheckIns' | 'setPrice' | 'setGuests' | 'setTheme'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export type Op = {
@@ -75,6 +75,7 @@ export function request(op: Op): Request {
     case 'markAllCheckIns': return { method: 'POST', url: `${t}/flights/${op.targetId}/check-ins` }
     case 'setPrice': return { method: 'POST', url: `${t}/price`, body: op.body }
     case 'setGuests': return { method: 'PUT', url: `${t}/guests`, body: op.body }
+    case 'setTheme': return { method: 'PUT', url: `${t}/theme`, body: op.body }
     case 'addCategory': return { method: 'POST', url: '/api/cost-categories', body: withId }
     case 'deleteCategory': return { method: 'DELETE', url: `/api/cost-categories/${op.targetId}` }
   }
@@ -96,6 +97,7 @@ export function tripFromCreate(op: Op): TripDetails {
     summary: emptySummary, costs: [], participants: [], flights: [], hotels: [],
     startDate: b.startDate ?? null, endDate: b.endDate ?? null, suggestedStart: null, suggestedEnd: null, days: [], planItems: [], toPay: { items: [], autoPln: 0, manualPln: 0, totalPln: 0 }, dayRoutes: [], period: noPeriod, checkIns: [], checkInReminders: [],
     guests: { maxPeople: 20, guestPrice: null, showToGuests: !!b.organized, budgetConfirmed: false, signed: 0 },
+    theme: { theme: 'city', chosen: null },
   }
 }
 
@@ -170,6 +172,7 @@ export function applyToTrip(d: TripDetails, op: Op, categories: Category[]): Tri
       })
       return { ...d, checkIns }
     }
+    case 'setTheme': return { ...d, theme: { theme: op.body.theme ?? d.theme.theme, chosen: op.body.theme } }
     case 'setGuests': return { ...d, guests: { ...d.guests, ...op.body, guestPrice: op.body.guestPrice > 0 ? op.body.guestPrice : null } }
     case 'setPrice':
       // Podgląd: nowa cena i (opcjonalnie) bez kwot indywidualnych – bilanse przeliczy serwer.

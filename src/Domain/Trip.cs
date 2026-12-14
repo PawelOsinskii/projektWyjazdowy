@@ -43,6 +43,8 @@ public class Trip
     public bool ShowToGuests { get; set; }
     /// <summary>Budżet potwierdzony: uczestnik widzi w panelu swoją kwotę do dopłaty (wcześniej „do potwierdzenia”).</summary>
     public bool BudgetConfirmed { get; set; }
+    /// <summary>Motyw ilustracji wybrany ręcznie; null – dobierany sam (<see cref="TripThemes.Detect"/>).</summary>
+    public TripTheme? Theme { get; set; }
 }
 
 /// <summary>Polisa wyjazdu: ubezpieczyciel, numer polisy, telefon alarmowy (centrum pomocy).</summary>

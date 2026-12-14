@@ -76,6 +76,10 @@ Używana na komputerze i w przeglądarce telefonu, często w podróży przy sła
    = dokładna pinezka w Mapach Google; bez miniaturek). Tylko darmowe usługi bez podpinania karty.
    Klucze tylko w user-secrets. Zawsze możliwe wpisanie ręczne.
 
+## Wygląd
+- Ilustracje wyjazdów to własne SVG (`web/src/Scene.tsx`: stadion, góry, morze, miasto, wyspy, jezioro) – bez zdjęć z internetu,
+  działają offline. Motyw dobiera Domain (`TripThemes`: słowa z nazwy, potem z planu i hoteli; domyślnie miasto), można go wybrać ręcznie.
+
 ## Panel uczestnika
 - Link `#/u/{kod}`: kod 24 losowe bajty; w bazie skrót SHA-256 (wyszukiwanie) + kod zaszyfrowany (ponowne wysłanie). „Nowy link” unieważnia stary.
 - API `/api/panel/{kod}` zwraca osobny, okrojony DTO (PanelContracts) – test pilnuje, że nie ma w nim kosztów, ceny wyjazdu, cudzych kwot,

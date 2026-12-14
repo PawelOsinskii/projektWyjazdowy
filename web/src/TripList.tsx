@@ -1,4 +1,5 @@
 import { MainNav } from './PeopleView'
+import { Scene } from './Scene'
 import { useState } from 'react'
 import { api } from './api'
 import { useTrips } from './data'
@@ -30,7 +31,7 @@ export function TripList() {
       {trips === null && loading && <p className="muted">Wczytywanie…</p>}
       {trips?.length === 0 && !adding && <p className="empty">Nie masz jeszcze wyjazdów. Dodaj pierwszy przyciskiem „+ Nowy wyjazd”.</p>}
 
-      <TripItems trips={trips?.filter(t => periodOf(t).status !== 'past') ?? []} />
+      <TripItems featureFirst trips={trips?.filter(t => periodOf(t).status !== 'past') ?? []} />
 
       {past.length > 0 && (
         <section className="past-trips">
@@ -47,42 +48,46 @@ export function TripList() {
 // Lista zapisana w telefonie przed dodaniem dat nie ma pola period – do czasu odświeżenia traktujemy ją jak „bez dat”.
 const periodOf = (t: TripListItem): Period => t.period ?? { start: null, end: null, status: 'noDates' }
 
-const statusText = { ongoing: 'trwa', upcoming: '', past: '', noDates: '' }
-
 function periodText(p: Period) {
   if (!p.start || !p.end) return 'Bez dat'
   return p.start === p.end ? formatDate(p.start) : `${formatDate(p.start)} – ${formatDate(p.end)}`
 }
 
-function TripItems({ trips }: { trips: TripListItem[] }) {
+export const countdownText = (d: number) => (d <= 0 ? 'dziś' : d === 1 ? 'jutro' : `za ${d} dni`)
+
+function TripItems({ trips, featureFirst = false }: { trips: TripListItem[]; featureFirst?: boolean }) {
   return (
-    <ul className="list">
-      {trips.map(t => (
-        <li key={t.id}>
-          <a className={'card item' + (periodOf(t).status === 'past' ? ' past' : '')} href={`#/trip/${t.id}`}>
-            <div className="row">
-              <strong>{t.name}</strong>
-              <span className={'badge' + (t.organized ? '' : ' family')}>{t.organized ? 'Organizowany' : 'Rodzinny'}</span>
-            </div>
-            <div className="small trip-dates">
-              📅 {periodText(periodOf(t))}
-              {statusText[periodOf(t).status] && <span className="now-tag"> {statusText[periodOf(t).status]}</span>}
-              {t.daysUntil != null && <span className="countdown-tag"> · ⏳ {t.daysUntil <= 0 ? 'dziś' : t.daysUntil === 1 ? 'jutro' : `za ${t.daysUntil} dni`}</span>}
-            </div>
-            {t.checkIn && <span className={'checkin-tag' + (t.checkIn.open ? ' open' : '')}>🛂 {t.checkIn.text}</span>}
-            {t.pending && <span className="pending-tag">czeka na wysłanie</span>}
-            <div className="muted small">
-              Koszty {money(t.summary.totalCost)} · {t.organized ? 'na płacącego' : 'na osobę'} {money(t.summary.costPerPayer)}
-            </div>
-            {t.organized && (
-              <div className="small">
-                Wpłacono {money(t.summary.paid)} · zysk po wpłatach <Signed value={t.summary.profitAtFullPayment} />
-                {t.signed != null && t.maxPeople != null && <span className="signed-tag"> · 👥 {t.signed}/{t.maxPeople}</span>}
+    <ul className="list trips">
+      {trips.map((t, i) => {
+        const p = periodOf(t)
+        const featured = featureFirst && i === 0 && p.status !== 'noDates'
+        return (
+          <li key={t.id}>
+            <a className={'card item trip-card' + (p.status === 'past' ? ' past' : '') + (featured ? ' featured' : '')} href={`#/trip/${t.id}`}>
+              <div className="trip-banner">
+                <Scene theme={t.theme} />
+                <span className={'banner-chip type' + (t.organized ? '' : ' family')}>{t.organized ? 'Organizowany' : 'Rodzinny'}</span>
+                {p.status === 'ongoing' ? <span className="banner-chip when now">● trwa</span>
+                  : t.daysUntil != null ? <span className="banner-chip when">⏳ {countdownText(t.daysUntil)}</span> : null}
               </div>
-            )}
-          </a>
-        </li>
-      ))}
+              <div className="trip-body">
+                {featured && <span className="eyebrow">Najbliższy wyjazd</span>}
+                <strong className="trip-name">{t.name}</strong>
+                <div className="small muted">📅 {periodText(p)}</div>
+                {t.checkIn && <span className={'checkin-tag' + (t.checkIn.open ? ' open' : '')}>🛂 {t.checkIn.text}</span>}
+                {t.pending && <span className="pending-tag">czeka na wysłanie</span>}
+                <div className="trip-stats">
+                  <span><small>Koszty</small>{money(t.summary.totalCost)}</span>
+                  <span><small>{t.organized ? 'Na płacącego' : 'Na osobę'}</small>{money(t.summary.costPerPayer)}</span>
+                  {t.organized && <span><small>Zysk po wpłatach</small><Signed value={t.summary.profitAtFullPayment} /></span>}
+                  {t.organized && t.signed != null && t.maxPeople != null && <span><small>Zapisani</small>👥 {t.signed}/{t.maxPeople}</span>}
+                </div>
+                {t.organized && <div className="small muted">Wpłacono {money(t.summary.paid)}</div>}
+              </div>
+            </a>
+          </li>
+        )
+      })}
     </ul>
   )
 }

@@ -78,6 +78,14 @@ public record MoveInput(int Delta);
 public record GuestInfoDto(int MaxPeople, decimal? GuestPrice, bool ShowToGuests, bool BudgetConfirmed, int Signed);
 public record GuestInfoInput(int MaxPeople, decimal? GuestPrice, bool ShowToGuests, bool BudgetConfirmed);
 
+/// <summary>Motyw ilustracji: Theme – używany (ręczny albo dobrany), Chosen – wybrany ręcznie (null = sam).</summary>
+public record ThemeDto(string Theme, string? Chosen)
+{
+    public static ThemeDto From(Trip t) => new(Name(TripThemes.For(t)), t.Theme is { } c ? Name(c) : null);
+    public static string Name(TripTheme t) => TripDetails.CamelName(t);
+}
+public record ThemeInput(string? Theme);
+
 /// <summary>„Sprawdź cenę” / „Ustaw dla wszystkich”: cena od osoby; OverrideIndividual – także zamiast kwot indywidualnych.</summary>
 public record PriceInput(decimal Price, bool OverrideIndividual = false);
 
@@ -92,7 +100,7 @@ public record CategoryInput(string? Name, Guid? Id = null);
 
 /// <summary>DaysUntil – ile dni do wyjazdu (tylko nadchodzące; 0 – dziś), liczy Domain.</summary>
 public record TripListItem(Guid Id, string Name, bool Organized, Summary Summary, PeriodDto Period, CheckInAlertDto? CheckIn = null,
-    int? DaysUntil = null, int? Signed = null, int? MaxPeople = null);
+    int? DaysUntil = null, int? Signed = null, int? MaxPeople = null, string Theme = "city");
 
 /// <summary>Znaczek na liście wyjazdów: najpilniejsze przypomnienie o odprawie (Open – odprawa już otwarta).</summary>
 public record CheckInAlertDto(string Text, bool Open)
@@ -121,7 +129,8 @@ public record TripDetails(Guid Id, string Name, bool Organized, int PlannedPayer
     PeriodDto Period, IEnumerable<RateDto> Rates, IEnumerable<string> MissingRates, IEnumerable<CurrencyDto> Currencies,
     InsuranceDto Insurance, IEnumerable<BookingDto> Bookings,
     IEnumerable<FlightCheckInsDto> CheckIns, IEnumerable<CheckInReminderDto> CheckInReminders,
-    GuestInfoDto Guests)
+    GuestInfoDto Guests,
+    ThemeDto Theme)
 {
     public static TripDetails From(Trip t, IReadOnlyCollection<CostCategory> categories, DateOnly today, DateTime now) => new(
         t.Id, t.Name, t.Organized, t.PlannedPayers, t.Organizers, t.PricePerPerson, t.TargetProfit,
@@ -181,7 +190,8 @@ public record TripDetails(Guid Id, string Name, bool Organized, int PlannedPayer
             x.People.Select(p => new CheckInPersonDto(p.Participant.Id, p.Participant.FullName, p.CheckIn is not null,
                 p.CheckIn is { } c ? Camel(c.DoneBy) : null, p.CheckIn?.DoneAt, p.PassAvailable)))),
         Domain.CheckIns.Reminders(t, now).Select(r => new CheckInReminderDto(r.Flight.Flight.Id, r.Text, r.Flight.State == CheckInState.Open)),
-        new GuestInfoDto(t.MaxPeople, t.GuestPrice, t.ShowToGuests, t.BudgetConfirmed, Domain.Guests.Signed(t)));
+        new GuestInfoDto(t.MaxPeople, t.GuestPrice, t.ShowToGuests, t.BudgetConfirmed, Domain.Guests.Signed(t)),
+        ThemeDto.From(t));
 
     static string Camel<T>(T e) where T : Enum { var s = e.ToString(); return char.ToLowerInvariant(s[0]) + s[1..]; }
     internal static string CamelName<T>(T e) where T : Enum => Camel(e);

@@ -297,6 +297,8 @@ export const api = {
   guestLink: (renew = false) =>
     online<{ token: string }>({ method: renew ? 'POST' : 'GET', url: '/api/guest-link' }, 'Link gościa wymaga internetu.'),
   guestPage: (token: string) => online<GuestPage>({ method: 'GET', url: `/api/guest/${token}` }, 'Brak internetu – spróbuj za chwilę.'),
+  setTheme: (tripId: string, theme: string | null) =>
+    tripChange(tripId, { kind: 'setTheme', targetId: tripId, body: { theme }, label: 'Motyw wyjazdu' }),
   setGuestInfo: (tripId: string, b: GuestInfoInput) =>
     tripChange(tripId, { kind: 'setGuests', targetId: tripId, body: b, label: 'Udostępnianie' }),
   saveOrganizer: (b: { name: string; phone: string }) =>
